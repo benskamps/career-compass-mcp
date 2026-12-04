@@ -249,7 +249,7 @@ user's voice: résumé bullets, cover letters, and interview answers.
 | Tell Career Compass's maker it got something wrong ("report this", "this is a bug") | the feedback method |
 | Answer an application form's questions | `answer_application` |
 | Remember something that matters | `capture_insight` after interviews, offers, and rejections, with `origin: "user_said"` for what they told you and `"inferred"` for your own read |
-| Prove work from local projects ("look at my repos in ~/code and tell me what I can honestly claim") | `harvest_evidence` on each repository folder, then turn its counts into résumé bullets with `[confirm: ...]` for every outcome the history can't show |
+<!-- full-only -->| Prove work from local projects ("look at my repos in ~/code and tell me what I can honestly claim") | `harvest_evidence` on each repository folder, then turn its counts into résumé bullets with `[confirm: ...]` for every outcome the history can't show |<!-- /full-only -->
 | Check the install | `check_setup` |
 
 The debrief, week, sweep, find and feedback methods (and the answer method, for when `answer_application`
