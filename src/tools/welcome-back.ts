@@ -85,7 +85,8 @@ function onBoard(apps: Application[], company: string): boolean {
 export function nameOnly(v: unknown, max = 60): string {
   const t = String(v ?? "")
     .normalize("NFKC")
-    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, " ")
+    .replace(/[\u{E0000}-\u{E007F}]/gu, "")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, " ")
     .replace(/[<>{}[\]`*#|\\]/g, "")
     .replace(/\s+/g, " ")
     .trim();
