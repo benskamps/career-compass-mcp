@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Offer call rehearsal</title>
+<meta name="claude:search" content="Rehearse a salary negotiation call before you make it: enter the offer, your number and your real reasons, then Claude plays the recruiter with one pushback at a time while you reply by typing or speaking. After each reply you get what worked, what to change and a tighter line, and at the end the script you'll use. A job offer counter-offer practice tool from Career Compass. Cobalt blue call screen.">
+<link rel="artifact-thumbnail" href="thumb.png">
+<link rel="artifact-thumbnail" href="thumb-dark.png" media="(prefers-color-scheme: dark)">
+{{HEAD}}
+<style>
+:root{--acc:light-dark(#2340e8,#1f37c4);--on:#ffffff;--acc-ink:light-dark(#1a33c4,#9fb0ff)}
+.call{background:#0b0b10;color:#fff;border-radius:22px;padding:clamp(18px,3vw,28px);display:grid;gap:16px}
+.callbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px;color:#c9ccd4}
+.callbar .live{width:10px;height:10px;border-radius:50%;background:#3ddc84}
+.callbar time{font-variant-numeric:tabular-nums;color:#fff;font-weight:600}
+.callbar button{margin-left:auto;border-color:#fff;color:#fff;min-height:40px;font-size:14px;padding:0 12px}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:6.5em minmax(0,1fr) max-content;gap:10px;align-items:center;font-size:14px}
+.bar span:first-child{color:#c9ccd4}
+.bar .tr{height:14px;border-radius:7px;background:rgba(255,255,255,.12)}
+.bar .tr i{display:block;height:100%;border-radius:7px;background:#9fb0ff;transition:width .8s ease}
+.bar.ask .tr i{background:#fff}
+.bar b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rline{font:600 clamp(21px,2.4vw,28px)/1.25 "Space Grotesk",Inter,sans-serif;letter-spacing:-.015em}
+.rwho{font-size:14px;color:#c9ccd4;margin-bottom:6px}
+.ans textarea{min-height:110px}
+.field .ans label{color:var(--on)}
+.field button{border-color:var(--on);color:var(--on)}
+.field button.go{background:var(--on);color:#0d1a6b;border-color:var(--on)}
+.coach{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.coach p b{display:block}
+.tight{grid-column:1/-1;border-left:4px solid var(--acc);padding:4px 0 4px 12px;white-space:pre-wrap}
+.script{white-space:pre-wrap;font-size:17px}
+.log{display:grid;gap:10px}
+.log details{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.log summary{cursor:pointer;font-weight:600}
+.setsum{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+@media(max-width:600px){.coach{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+{{TOP_OFFER}}
+<main class="wrap">
+  <div class="hd">
+    <h1>Rehearse the offer call</h1>
+    <p class="lede">Make your counter out loud before the real call. Claude plays the recruiter with one pushback at a time, coaches each reply, and hands you the script you'll use.</p>
+  </div>
+  <div class="side">
+    <form id="setup" novalidate>
+      <div class="two">
+        <div><label class="lb" for="company">Company and role</label><input type="text" id="company" placeholder="Company, role"></div>
+        <div><label class="lb" for="deadline">Their deadline <small>optional</small></label><input type="text" id="deadline" placeholder="e.g. Friday"></div>
+      </div>
+      <div style="margin-top:12px"><label class="lb" for="offer">The offer</label><textarea id="offer" rows="3" placeholder="Base, bonus, equity, sign-on, start date: whatever they told you."></textarea></div>
+      <div class="two" style="margin-top:12px">
+        <div><label class="lb" for="base">Offered base <small>a number</small></label><input type="number" id="base" inputmode="numeric" min="0" placeholder="140000"></div>
+        <div><label class="lb" for="ask">Your number <small>optional</small></label><input type="number" id="ask" inputmode="numeric" min="0" placeholder="155000"></div>
+      </div>
+      <div style="margin-top:12px"><label class="lb" for="why">Your real reasons</label><textarea id="why" rows="3" placeholder="Only what's true for you: your current pay, your target, the role's scope, another offer you actually have."></textarea></div>
+      <div style="margin-top:12px"><label class="lb" for="else">What else matters to you <small>optional</small></label><input type="text" id="else" placeholder="Sign-on, start date, title, an early review…"></div>
+      <div class="row" style="margin-top:14px"><button class="go" type="submit">Start the call</button></div>
+    </form>
+    <div id="setSum" class="setsum" hidden></div>
+    <div id="notice" hidden></div>
+    <div class="log" id="log"></div>
+    <p class="note">Practice only: the recruiter's lines are made up to rehearse against, not a prediction of what this employer will say. Nothing here is saved or sent anywhere but your own Claude.</p>
+  </div>
+  <section class="field" id="field" aria-label="Practice call" tabindex="-1"></section>
+</main>
+{{MORE_OFFER}}
+{{FOOT}}
+<p class="sr" id="live" aria-live="polite"></p>
+<script>
+{{JS}}
+{
+const ROUNDS = 4;
+const S = { setup: null, turns: [], cur: null, phase: "sample", final: null, t0: 0, voice: false };
+const SAMPLE = {
+  setup: { company: "Northwind Clinics, Director of Operations", base: 140000, ask: 155000 },
+  r1: "Thanks for making time, Alex. We're excited to get you on board. Did you have any questions about the offer?",
+  a1: "I'm really excited about it. I was hoping for something closer to 155.",
+  coach: { worked: "You named a number, and you said it calmly.", change: "“Hoping for” invites a no, and there's no reason behind the number.", tighter: "I'm excited about the role. Based on the scope, running operations across the clinics, I'm asking for a base of $155,000. [confirm: a reason that's true for you, e.g. your current pay or your target]" },
+  r2: "I hear you. Honestly, 140 is already toward the top of the band for this level."
+};
+const field = $("#field");
+const money = (n) => (Number(n) > 0 ? "$" + Math.round(Number(n)).toLocaleString("en-US") : "");
+function bars(b, a) {
+  if (!(b > 0)) return "";
+  const top = Math.max(b, a || 0) * 1.08, gap = a > 0 ? Math.round((a / b - 1) * 1000) / 10 : null;
+  return `<div class="bars" aria-label="Offer ${money(b)}${a > 0 ? ", your number " + money(a) : ""}">
+    <div class="bar"><span>Their offer</span><span class="tr"><i style="width:${(b / top) * 100}%"></i></span><b>${money(b)}</b></div>
+    ${a > 0 ? `<div class="bar ask"><span>Your number</span><span class="tr"><i style="width:${(a / top) * 100}%"></i></span><b>${money(a)}${gap !== null ? ` (${gap > 0 ? "+" : ""}${gap}%)` : ""}</b></div>` : ""}</div>`;
+}
+function coachHTML(c) {
+  return `<div class="coach"><p><b>What worked</b>${esc(str(c.worked, 300))}</p><p><b>What to change</b>${esc(str(c.change, 300))}</p>${str(c.tighter) ? `<div class="tight"><b>A tighter line</b><br>${esc(str(c.tighter, 800))}</div>` : ""}</div>`;
+}
+let timer = 0;
+function clock() { clearInterval(timer); timer = setInterval(() => { const el = $("#clk"); if (!el) return clearInterval(timer); const s = Math.floor((Date.now() - S.t0) / 1000); el.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }, 1000); }
+function renderField() {
+  if (S.phase === "sample") {
+    const x = SAMPLE;
+    field.innerHTML = `<p class="tag">Sample: Alex Rivera and Northwind Clinics are made up</p>
+      <div class="call"><div class="callbar"><span class="live"></span><span>Practice call · ${esc(x.setup.company)}</span><time>02:14</time></div>${bars(x.setup.base, x.setup.ask)}
+        <div><p class="rwho">Recruiter</p><p class="rline">${esc(x.r1)}</p></div></div>
+      <div class="card"><p class="note" style="margin-bottom:6px">Alex said:</p><p style="margin-bottom:12px">${esc(x.a1)}</p>${coachHTML(x.coach)}</div>
+      <div class="call"><div><p class="rwho">Recruiter</p><p class="rline">${esc(x.r2)}</p></div></div>`;
+    return;
+  }
+  if (S.phase === "final") {
+    const f = S.final || {};
+    clearInterval(timer);
+    field.innerHTML = `<h2>Your script</h2><div class="card"><p class="script">${esc(str(f.script, 2500))}</p></div>
+      <div class="card"><h3>If you need time</h3><p>${esc(str(f.need_time, 400))}</p></div>
+      <div class="row"><button class="go" id="copyBtn">Copy the script</button><button id="againBtn">Run it again</button><button id="newBtn">New offer</button></div>`;
+    $("#copyBtn").onclick = async (e) => { try { await navigator.clipboard.writeText(`${str(f.script, 2500)}\n\nIf I need time: ${str(f.need_time, 400)}`); e.target.textContent = "Copied"; } catch { e.target.textContent = "Couldn't copy here"; } };
+    $("#againBtn").onclick = () => begin(); $("#newBtn").onclick = reset; return;
+  }
+  const s = S.setup, last = S.turns[S.turns.length - 1];
+  field.innerHTML = `<div class="call"><div class="callbar"><span class="live"></span><span>Practice call · ${esc(s.company || "the recruiter")}</span><time id="clk">00:00</time><button type="button" id="voiceBtn" aria-pressed="${S.voice}" hidden>${S.voice ? "Voice on" : "Voice off"}</button></div>
+      ${bars(s.base, s.ask)}
+      <div><p class="rwho">Recruiter${S.turns.length ? ` · pushback ${S.turns.length} of ${ROUNDS}` : ""}</p><p class="rline" id="rline">${esc(S.cur || "")}</p></div></div>
+    <form class="ans" id="ansForm" novalidate><label class="lb" for="reply">You say</label><textarea id="reply" placeholder="Say it the way you will on the call."></textarea>
+      <div class="row" style="margin-top:10px"><button class="go" type="submit">Say it</button><button type="button" class="mic" id="micBtn" aria-pressed="false" hidden>Speak</button><button type="button" id="endBtn">Give me the script</button></div></form>
+    <div id="fbBox">${last ? `<div class="card"><h3 style="margin-bottom:8px">On your last line</h3>${coachHTML(last.coach)}</div>` : ""}</div>`;
+  const vb = $("#voiceBtn"); wireVoice(vb); vb.addEventListener("click", () => { S.voice = vb.getAttribute("aria-pressed") === "true"; if (S.voice) say(vb, S.cur); });
+  wireMic($("#micBtn"), $("#reply"));
+  $("#ansForm").onsubmit = (e) => { e.preventDefault(); reply(); };
+  $("#endBtn").onclick = finish;
+  if (S.voice) say(vb, S.cur); clock();
+}
+function renderLog() { $("#log").innerHTML = S.turns.map((t) => `<details><summary>Recruiter: ${esc(t.r)}</summary><p class="note" style="margin:8px 0">You: ${esc(t.a)}</p>${coachHTML(t.coach)}</details>`).join(""); }
+function busy(msg) { const b = $("#fbBox") || field; b.innerHTML = `<div class="think" role="status"><i></i>${esc(msg)}</div>`; field.querySelectorAll("button,textarea").forEach((x) => (x.disabled = true)); }
+function base() {
+  const s = S.setup;
+  return `You are Career Compass running a practice offer call. You play the recruiter; the user practices making their counter.
+
+${TRUTH}
+- Never supply a competing offer, a current salary, a market rate or a reason they haven't given. No negotiation norms stated as fact (what employers expect, what usually works).
+
+What the user told you:
+- Company and role: ${s.company || "(not given)"}
+- The offer: ${s.offer || "(not given)"}
+- Offered base: ${money(s.base) || "(not given)"}
+- Their number: ${money(s.ask) || "(not chosen yet: use [confirm: your number])"}
+- Their deadline: ${s.deadline || "(not given)"}
+- Their real reasons: ${s.why || "(none given: build lines on what they say, or [confirm: a reason that's true for you])"}
+- What else matters to them: ${s.else || "(not given)"}
+
+<call_so_far>
+${S.turns.map((t) => `Recruiter: ${t.r}\nUser: ${t.a}`).join("\n\n") || "(the call is just starting)"}
+</call_so_far>
+`;
+}
+async function call(prompt) {
+  const s = await sampleReady();
+  if (!s) { showNotice($("#notice"), "Rehearsing needs your own copy of this page.", MAKE_OWN); throw { code: "cancelled" }; }
+  return s.json(prompt, { cache: false });
+}
+function fail(e) { if (e?.code === "cancelled") return; const [a, b] = errCopy(e); showNotice($("#notice"), a, b, true); }
+async function begin() {
+  S.turns = []; S.cur = null; S.final = null; S.phase = "live"; S.t0 = Date.now(); renderLog(); renderField(); busy("The recruiter is dialing…");
+  try {
+    const r = await call(base() + `\nTask: open the call as the recruiter in one or two sentences, then stop so they can make their ask. Reply with only JSON: {"recruiter":""}`);
+    if (!str(r?.recruiter)) throw { code: "invalid_json" };
+    S.cur = str(r.recruiter, 600); renderField(); announce("Recruiter: " + S.cur); $("#reply")?.focus();
+  } catch (e) { fail(e); S.phase = "sample"; renderField(); }
+}
+async function reply() {
+  const a = $("#reply").value.trim(); if (a.length < 2) { $("#reply").focus(); return; }
+  showNotice($("#notice"), null); busy("Coaching your line…");
+  const n = S.turns.length + 1, last = n >= ROUNDS;
+  try {
+    const r = await call(base() + `\nRecruiter just said: ${S.cur}\nUser replied: ${a.slice(0, 4000)}
+
+Task: coach that reply, then ${last ? "close the call as the recruiter in one line (no new pushback)" : "give the recruiter's next line: exactly one pushback, framed as practice"}.
+- coach.worked: what worked, one sentence. coach.change: what to change, one sentence. coach.tighter: a tighter line in their own words, built only on a reason that is true for them from what they told you, with [confirm: ...] where something is missing.
+- Pushbacks to draw from, one at a time, not repeating: "that's the top of the band", "what number did you have in mind?", "we need an answer by [their deadline]", "if we get there, will you sign today?". When the base won't move, let them practice asking about other parts they care about, as questions, not as things the employer will grant.
+Reply with only JSON: {"coach":{"worked":"","change":"","tighter":""},"recruiter":""}`);
+    if (!r?.coach) throw { code: "invalid_json" };
+    S.turns.push({ r: S.cur, a, coach: r.coach }); renderLog();
+    if (last) return finish();
+    S.cur = str(r.recruiter, 600) || "Let me take that back to the team."; renderField(); announce("Recruiter: " + S.cur);
+  } catch (e) { fail(e); renderField(); $("#reply").value = a; }
+}
+async function finish() {
+  if (!S.turns.length) { reset(); return; }
+  busy("Writing your script…");
+  try {
+    const r = await call(base() + `\nTask: the practice is over. script = the script they'll use on the real call, in their words from the call, with ${S.setup.ask ? "their number" : "[confirm: your number]"} and only reasons they gave; a few short lines. need_time = the one line to say if they need time to think. Reply with only JSON: {"script":"","need_time":""}`);
+    if (!str(r?.script)) throw { code: "invalid_json" };
+    S.final = r; S.phase = "final"; renderField(); announce("Your script is ready.");
+  } catch (e) { fail(e); renderField(); }
+}
+function reset() { clearInterval(timer); Object.assign(S, { turns: [], cur: null, phase: "sample", final: null }); $("#setup").hidden = false; $("#setSum").hidden = true; renderLog(); renderField(); }
+$("#setup").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const offer = $("#offer").value.trim(), b = Number($("#base").value);
+  if (!offer && !(b > 0)) { showNotice($("#notice"), "Tell it the offer first.", "Paste what they offered, or at least the base."); $("#offer").focus(); return; }
+  showNotice($("#notice"), null);
+  if (!(await sampleReady())) { showNotice($("#notice"), "Rehearsing needs your own copy of this page.", MAKE_OWN); return; }
+  S.setup = { company: $("#company").value.trim().slice(0, 160), offer: offer.slice(0, 3000), base: b > 0 ? b : 0, ask: Number($("#ask").value) > 0 ? Number($("#ask").value) : 0, deadline: $("#deadline").value.trim().slice(0, 80), why: $("#why").value.trim().slice(0, 3000), else: $("#else").value.trim().slice(0, 300) };
+  $("#setup").hidden = true; const sum = $("#setSum"); sum.hidden = false;
+  sum.innerHTML = `<span><b>${esc(S.setup.company || "Your offer")}</b>${S.setup.base ? " · " + money(S.setup.base) : ""}</span><button type="button" class="link" id="chg">Change the offer</button>`;
+  $("#chg").onclick = reset;
+  if (matchMedia("(max-width:860px)").matches) field.scrollIntoView({ behavior: "smooth", block: "start" });
+  begin();
+};
+renderField();
+bootCaps((s) => { if (!s) showNotice($("#notice"), "You're looking at the shared copy.", MAKE_OWN); });
+}
+</script>
+</body>
+</html>
