@@ -13,3 +13,5 @@ Three small, single-purpose Claude artifacts for Explore, each a quick way into 
 - Visitors to a shared copy can't ask Claude: each page opens on a marked sample (Alex Rivera, fictional) and says "Make your own" when `sample` is unavailable.
 
 Build: `node mini-apps/build.mjs` writes `dist/<app>/index.html` from `src/` (shared CSS and JS inlined; cross-links from `links.json`). Covers live in `thumbs/<app>/`. Republish each with the artifacts server's `publish_files` (index.html, thumb.png, thumb-dark.png).
+
+Tests (Playwright, mocked `window.claude`): `test/flows.cjs` runs all three flows and checks for sideways scroll at 1280/720/390; `test/injection.cjs` feeds script-injection payloads through every field Claude returns and every input, and fails if any handler, `javascript:` link or script runs. No page renders markdown: all model and pasted text goes through `esc()` or `textContent`.
