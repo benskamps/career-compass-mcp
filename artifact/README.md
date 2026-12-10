@@ -15,6 +15,9 @@ One HTML page that runs Career Compass inside claude.ai, with no install.
 
 Build: `npm run build:artifact` writes `artifact/dist/index.html` (ignored by
 git). Publish that file to the artifact. esbuild comes in through tsx.
+After building, run `node artifact/check-browser.mjs` with Playwright Chromium installed,
+or set `PLAYWRIGHT_CHANNEL=msedge` to use Microsoft Edge. The browser check uses
+a stubbed Claude response and blocks HTTP requests.
 
 What differs from the plugin: no web search (find and company research give
 searches to run), no local repos, dashboard or file paths, mail and calendar

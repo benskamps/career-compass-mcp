@@ -29,6 +29,12 @@ try {
         use: async (capability) => capability === "sample"
           ? async (messages, options) => {
             window.testRequests.push({ messages, tools: options.tools.map(({ name }) => name) });
+            if (messages.at(-1).content.includes("Test save approvals")) {
+              const add = options.tools.find(({ name }) => name === "pipeline_add");
+              await add.execute({ company: "Second Co", role: "Analyst" });
+              await add.execute({ company: "Third Co", role: "Analyst" });
+              return { text: "Done checking approvals." };
+            }
             return { text: "**Stretch**. Platform ownership is unclear." };
           }
           : null,
@@ -74,6 +80,16 @@ try {
     assert.equal(saved.status, "discovered");
     assert.equal(saved.dateApplied, undefined);
     assert.equal(saved.dateDiscovered, undefined);
+    await page.getByRole("tab", { name: "Ask" }).click();
+    await page.locator("#input").fill("Test save approvals");
+    await page.locator("#sendBtn").click();
+    await page.getByRole("button", { name: "Allow", exact: true }).click();
+    await page.getByRole("button", { name: "Don't allow", exact: true }).click();
+    await page.getByText("Done checking approvals.").waitFor();
+    await page.getByRole("tab", { name: "Board" }).click();
+    await page.getByText("Second Co", { exact: true }).waitFor();
+    assert.equal(await page.getByText("Third Co", { exact: true }).count(), 0);
+
     assert.deepEqual(errors, []);
     await page.close();
   }

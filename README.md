@@ -464,7 +464,7 @@ prompt in most clients; **Write** tools ask before touching your files.
 | Tool | Access | What it does |
 |------|--------|-------------|
 | `pipeline_view` | Read | Lists applications, funnel stats, what needs attention, or one application by id |
-| `pipeline_add` | Write | Adds one application, dated the day you applied (`dateApplied`, defaults to today). Optional starting `status` (defaults to `applied`); unknown statuses are rejected with a did-you-mean suggestion |
+| `pipeline_add` | Write | Tracks a role. Defaults to `discovered` when the starting status and application date are both omitted. Unstated dates stay blank. Unknown statuses are rejected with a did-you-mean suggestion |
 | `pipeline_update` | Write | Updates one application — status, notes, follow-up date, a contact, an interview round and how it went, or an offer's terms and answer deadline |
 | `classify_email` | Read | Classifies a job-search email and extracts contacts, dates, and suggested pipeline updates |
 

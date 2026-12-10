@@ -12,8 +12,9 @@ const localISO = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)
 const longDate = (d = new Date()) => d.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 
 let srv = null;
+const messageImages = new WeakMap();
 const cap = { sample: null, db: null, user: null, mcp: null, downloads: null, dictation: null };
-const state = { chat: [], loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [] }, allowAlways: {}, abort: null, storage: "loading" };
+const state = { chat: [], loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [] }, abort: null, storage: "loading" };
 
 // ─── Markdown (escaped first; links only https) ─────────────────────────────
 function inline(t) {
@@ -260,11 +261,11 @@ function serverTools(turn) {
     name: t.name, description: t.description, inputSchema: strip(t.inputSchema),
     async execute(input) {
       if (needsOK(t.name, input)) {
-        const ok = state.allowAlways[t.name] || await askUser(turn, describeWrite(t.name, input || {}), JSON.stringify(input, null, 2), null, t.name);
+        const ok = await askUser(turn, describeWrite(t.name, input || {}), JSON.stringify(input, null, 2), null, t.name);
         if (!ok) { turn.log.push(`${t.name}: declined by the user`); return "The user declined. Nothing was written."; }
       }
-      addToolLine(turn, toolVerb(t.name, input));
       const r = await srv.call(t.name, input || {});
+      addToolLine(turn, r.isError ? "Couldn't complete " + (t.title || t.name) : toolVerb(t.name, input));
       const text = (r.content || []).map((c) => c.text ?? "").join("\n");
       turn.log.push(`${t.name}(${JSON.stringify(input || {}).slice(0, 200)}) → ${text.slice(0, 300).replace(/\s+/g, " ")}`);
       if (WRITE.has(t.name) || t.name === "generate_rejection_response") { persist(); renderAllData(); }
@@ -312,11 +313,11 @@ function apiMessages() {
   return merged;
 }
 
-async function send({ text = "", api = null, display = null, cmd = null, files = [], pastedFit = false } = {}) {
+async function send({ text = "", api = null, display = null, cmd = null, files = [], pastedFit = false, retryImages = [] } = {}) {
   display = display ?? null;
   if (state.busy) return;
   if (!cap.sample) { toast("Career Compass couldn't reach Claude from this page. Open it on claude.ai, signed in, and try again."); return; }
-  const images = files.filter((f) => f.kind === "image").map((f) => f.blob);
+  const images = [...retryImages, ...files.filter((f) => f.kind === "image").map((f) => f.blob)];
   const attachText = files.filter((f) => f.kind === "text").map((f) => `\n\nAttached file "${f.name}":\n"""\n${f.text}\n"""`).join("");
   let body = text.trim();
   if (cmd) {
@@ -324,7 +325,8 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
     body = `[The user ran the Career Compass ${cmd} command]\n\n${sk}\n\nWhat they typed (their $ARGUMENTS):\n${text.trim() || "(nothing)"}`;
   }
   const apiText = (api || body) + attachText + (images.length ? `\n\n(${images.length} image${images.length > 1 ? "s" : ""} attached.)` : "");
-  const userMsg = { role: "user", text: display ?? text.trim(), cmd, files: files.map((f) => f.name), api: apiText, pastedFit, at: Date.now() };
+  const userMsg = { role: "user", text: display ?? text.trim(), cmd, files: files.map((f) => f.name), api: apiText, pastedFit, imageCount: images.length, at: Date.now() };
+  if (images.length) messageImages.set(userMsg, images);
   state.chat.push(userMsg);
   const turn = { role: "bot", text: "", log: [], lines: [], downloads: [], asks: [], at: Date.now(), pending: true };
   state.chat.push(turn);
@@ -334,7 +336,12 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
   try {
     const tools = pastedFit ? [] : [...serverTools(turn), ...(await connectorTools(turn))];
     const opts = { tools, signal: ctrl.signal, cache: false, onText: ({ text: t }) => { turn.text = t; schedule(turn); } };
-    if (images.length) { try { if ((await cap.sample.limits()).images) opts.images = images; } catch { /* no images */ } }
+    if (images.length) {
+      if (!(await cap.sample.limits()).images) {
+        throw new Error("Image attachments are unavailable. Paste the text or attach a text document and try again.");
+      }
+      opts.images = images;
+    }
     const res = await cap.sample(apiMessages(), opts);
     turn.text = res.text || turn.text;
     if (res.truncated) turn.note = "This reply hit its length limit. Say “continue” for the rest.";
@@ -375,7 +382,7 @@ function renderTurn(turn) {
   const lines = (turn.lines || []).map((l) => `<div class="tool">${esc(l)}</div>`).join("");
   const asks = (turn.asks || []).map((a, k) => a.done
     ? `<div class="ask done small">${esc(a.title)} <b>${a.ok ? "Allowed" : "Not allowed"}</b></div>`
-    : `<div class="ask" data-ask="${k}"><b>${esc(a.title)}</b>${a.note ? `<div class="small muted">${esc(a.note)}</div>` : ""}<details><summary>Exactly what will be ${a.toolName ? "saved" : "run"}</summary><pre>${esc(a.detail)}</pre></details><div class="acts"><button class="btn small" data-ok="1">Allow</button><button class="btn ghost small" data-ok="0">Don't allow</button>${a.toolName ? `<label class="small"><input type="checkbox" data-always> Don't ask again for this kind of change</label>` : ""}</div></div>`).join("");
+    : `<div class="ask" data-ask="${k}"><b>${esc(a.title)}</b>${a.note ? `<div class="small muted">${esc(a.note)}</div>` : ""}<details><summary>Exactly what will be ${a.toolName ? "saved" : "run"}</summary><pre>${esc(a.detail)}</pre></details><div class="acts"><button class="btn small" data-ok="1">Allow</button><button class="btn ghost small" data-ok="0">Don't allow</button></div></div>`).join("");
   const dls = (turn.downloads || []).map((d, k) => `<button class="btn ghost small dl" data-dl="${k}">Download ${esc(d.filename)}</button>`).join("");
   const body = turn.text ? `<div class="md">${md(turn.text)}</div>` : (turn.pending && !(turn.asks || []).some((a) => !a.done) ? `<span class="dots" aria-label="Thinking"><i></i><i></i><i></i></span>` : "");
   el.innerHTML = `<div class="who">${needleSVG()} Career Compass</div>${lines}${body}${asks}${dls ? `<div>${dls}</div>` : ""}${turn.note ? `<p class="muted small">${esc(turn.note)}</p>` : ""}${turn.error ? `<div class="err">${esc(turn.error)} <button class="link" data-retry>Try again</button></div>` : ""}`;
@@ -383,7 +390,6 @@ function renderTurn(turn) {
     const a = turn.asks[+box.dataset.ask];
     $$("[data-ok]", box).forEach((b) => b.onclick = () => {
       a.ok = b.dataset.ok === "1"; a.done = true;
-      if (a.ok && a.toolName && $("[data-always]", box)?.checked) state.allowAlways[a.toolName] = true;
       a.resolve(a.ok); renderTurn(turn);
     });
   });
@@ -396,8 +402,11 @@ function retryLast() {
   if (state.busy) return;
   let ui = -1; for (let i = state.chat.length - 1; i >= 0; i--) if (state.chat[i].role === "user") { ui = i; break; }
   if (ui < 0) return;
-  const u = state.chat[ui]; state.chat.splice(ui);
-  send({ api: u.api, display: u.text, cmd: null, files: [], pastedFit: u.pastedFit });
+  const u = state.chat[ui];
+  const images = messageImages.get(u);
+  if (u.imageCount && !images) { toast("Start a new chat and attach the images again to retry."); return; }
+  state.chat.splice(ui);
+  send({ api: u.api, display: u.text, cmd: null, pastedFit: u.pastedFit, retryImages: images });
   const m = state.chat[ui]; if (m) { m.cmd = u.cmd; m.files = u.files; renderThread(); }
 }
 function showChat() {
