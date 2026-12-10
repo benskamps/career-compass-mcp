@@ -25,20 +25,18 @@ try {
 
     await page.addInitScript(() => {
       window.testRequests = [];
-      window.claude = {
-        use: async (capability) => capability === "sample"
-          ? async (messages, options) => {
-            window.testRequests.push({ messages, tools: options.tools.map(({ name }) => name) });
-            if (messages.at(-1).content.includes("Test save approvals")) {
-              const add = options.tools.find(({ name }) => name === "pipeline_add");
-              await add.execute({ company: "Second Co", role: "Analyst" });
-              await add.execute({ company: "Third Co", role: "Analyst" });
-              return { text: "Done checking approvals." };
-            }
-            return { text: "**Stretch**. Platform ownership is unclear." };
-          }
-          : null,
+      const sample = async (messages, options) => {
+        window.testRequests.push({ messages, tools: options.tools.map(({ name }) => name) });
+        if (messages.at(-1).content.includes("Test save approvals")) {
+          const add = options.tools.find(({ name }) => name === "pipeline_add");
+          await add.execute({ company: "Second Co", role: "Analyst" });
+          await add.execute({ company: "Third Co", role: "Analyst" });
+          return { text: "Done checking approvals." };
+        }
+        return { text: "**Stretch**. Platform ownership is unclear." };
       };
+      sample.limits = async () => ({ images: false });
+      window.claude = { use: async (capability) => capability === "sample" ? sample : null };
     });
     await page.reload();
     await page.locator('#saveState[title*="browser only"]').waitFor();
@@ -89,6 +87,17 @@ try {
     await page.getByRole("tab", { name: "Board" }).click();
     await page.getByText("Second Co", { exact: true }).waitFor();
     assert.equal(await page.getByText("Third Co", { exact: true }).count(), 0);
+
+    await page.getByRole("tab", { name: "Ask" }).click();
+    await page.locator("#newChat").click();
+    const chooser = page.waitForEvent("filechooser");
+    await page.locator('[data-attach="resume"]').click();
+    await (await chooser).setFiles({ name: "resume.png", mimeType: "image/png", buffer: Buffer.from([1, 2, 3]) });
+    await page.locator("#resumeFiles").getByText("resume.png", { exact: false }).waitFor();
+    await posting.fill("Platform engineer at Example Co");
+    await submit.click();
+    await page.getByText(/Image attachments are unavailable/).waitFor();
+    assert.equal(await page.evaluate(() => window.testRequests.length), 2);
 
     assert.deepEqual(errors, []);
     await page.close();
