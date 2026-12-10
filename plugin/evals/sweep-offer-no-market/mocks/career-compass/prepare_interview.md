@@ -57,11 +57,11 @@ No saved stories yet. For each new story you write, offer once to save it to `st
 ## Recent Career Signals (from your journal — 5 of 5)
 Patterns captured from real interactions. Weave in recurring **strengths**; be mindful of noted **gaps/patterns**. Treat as context — don't fabricate claims from these.
 
-- 2026-11-07 · **interview_insight** · Veridian Health — Director of Operations — Capacity-optimization story landed well; stumbled on a regulatory/compliance question. _[stakeholder-management, healthcare-domain]_ (neutral)
-- 2026-10-31 · **fit_signal** · Veridian Health — Director of Operations — Strong ops-scale and process match for the role; the thin spot is clinical/healthcare domain depth. _[ops-scale, healthcare-domain]_ (neutral)
-- 2026-11-09 · **rejection_pattern** · Cascade Health Partners — Director of Operations — Reached the final round but lost to a candidate with direct healthcare-operations experience. _[healthcare-domain]_ (hard)
-- 2026-11-03 · **win** · Northwind Logistics — Senior Operations Manager — Renegotiated a core vendor contract, cutting spend 18% without cutting scope. _[negotiation]_ (positive)
-- 2026-10-13 · **skill_evidence** · Northwind Logistics — Senior Operations Manager — Cited in a performance review for cross-functional stakeholder alignment across 4 departments. _[stakeholder-management, data-storytelling]_ (positive)
+- 2026-11-30 · **interview_insight** · Veridian Health — Director of Operations — Capacity-optimization story landed well; stumbled on a regulatory/compliance question. _[stakeholder-management, healthcare-domain]_ (neutral)
+- 2026-11-23 · **fit_signal** · Veridian Health — Director of Operations — Strong ops-scale and process match for the role; the thin spot is clinical/healthcare domain depth. _[ops-scale, healthcare-domain]_ (neutral)
+- 2026-12-02 · **rejection_pattern** · Cascade Health Partners — Director of Operations — Reached the final round but lost to a candidate with direct healthcare-operations experience. _[healthcare-domain]_ (hard)
+- 2026-11-26 · **win** · Northwind Logistics — Senior Operations Manager — Renegotiated a core vendor contract, cutting spend 18% without cutting scope. _[negotiation]_ (positive)
+- 2026-11-05 · **skill_evidence** · Northwind Logistics — Senior Operations Manager — Cited in a performance review for cross-functional stakeholder alignment across 4 departments. _[stakeholder-management, data-storytelling]_ (positive)
 
 **Recurring signals:** healthcare-domain ×3, stakeholder-management ×2
 
@@ -76,14 +76,14 @@ Generate complete interview prep tailored to a phone screen at this company:
 "Tell me about yourself" — tailored specifically to this role and company. Bridge my background to their context.
 
 ### 2. STAR Stories
-Start from the story bank: where a saved story fits a likely question, use it verbatim and say it is a saved one. Only then build new ones, each from a real achievement in the Career KB, written out in full, and offer once to save the new ones to `stories`. For each story, provide:
-- **Situation:** Brief context
-- **Task:** What I was responsible for
-- **Action:** What I specifically did (not "we")
+Start from the story bank: where a saved story fits a likely question, use it verbatim and say it is a saved one. Only then build new ones, each from a specific achievement, project, testimonial or note in my résumé or Career KB above (or something I told you in this conversation), written out in full, naming the item each one rests on, and offer once to save the new ones to `stories`. Every part of a story comes from that source: don't invent a situation, a stakeholder, a conflict, a setback, or a turning point to make it read like a story. For each story, provide:
+- **Situation:** The context the source records. If it records none, write [confirm: what was the situation?]
+- **Task:** What I was responsible for, as the source states it, else [confirm: your part in it?]
+- **Action:** What I specifically did (not "we"), as the source states it, else [confirm: what did you do?]
 - **Result:** The outcome as the Career KB records it, numbers copied exactly. If it records none, write [confirm: result?] rather than a number
 - **Best used for:** Which question types this answers
 
-Write 3-5 stories by default, the ones that best match the likely questions; more only if the KB has more strong ones.
+Write 3-5 stories by default, the ones that best match the likely questions; more only if the KB has more strong ones. If a likely theme has no matching evidence in my résumé, Career KB or notes, don't build a story for it: list it as a slot, e.g. "[confirm: a time you handled conflict — tell me one and I'll shape it]", and ask me for one.
 
 Match stories to the likely question themes for phone_screen:
 

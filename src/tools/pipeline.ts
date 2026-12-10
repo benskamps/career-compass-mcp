@@ -13,6 +13,7 @@ import { ACTIVE_STATUSES, computeStats, patternLines } from "../pipeline-stats.j
 import { buildTodayDigest, nextOnBoard, nextOnBoardLine } from "./today-digest.js";
 import { clockNow } from "../clock.js";
 import { normalizeName } from "./names.js";
+import { findWeekdayMismatches, formatWeekdayMismatches } from "./email-dates.js";
 import type {
   PipelineAddArgs,
   PipelineUpdateArgs,
@@ -174,6 +175,22 @@ export const FIRST_APPLICATION_BRIEFING =
 
 // ─── Extracted Handler Functions ──────────────────────────────────────────────
 
+/** What pipeline_add says when it was not told the application date and will not guess it. */
+export const DATE_APPLIED_UNKNOWN =
+  "date unknown, so it is left blank and not counted in this week's applications. If the user knows when they applied, " +
+  "record it with `pipeline_update` (`dateApplied`, YYYY-MM-DD).";
+
+/** A contact to record: the single contactName fields and the contacts list, merged by name. */
+function contactsFromArgs(args: PipelineUpdateArgs): Array<{ name: string; title?: string; email?: string }> {
+  const list = [
+    ...(args.contactName?.trim() ? [{ name: args.contactName, title: args.contactTitle, email: args.contactEmail }] : []),
+    ...(args.contacts ?? []),
+  ];
+  return list
+    .map((c) => ({ name: c.name.trim(), title: c.title?.trim() || undefined, email: c.email?.trim() || undefined }))
+    .filter((c) => c.name);
+}
+
 export async function handleAdd(args: PipelineAddArgs, pipeline: Pipeline): Promise<ToolResponse> {
   // Before this, `status` was ignored and every new record was "applied" — so a
   // job you had only found could not be tracked as `discovered`, which is the
@@ -206,7 +223,14 @@ export async function handleAdd(args: PipelineAddArgs, pipeline: Pipeline): Prom
   }
   const id = randomUUID().slice(0, 8);
   const now = new Date().toISOString();
-  const today = args.dateApplied?.trim() || now.slice(0, 10);
+  const given = args.dateApplied?.trim() || undefined;
+  // Today is a fair default for "I just applied" and "I just found this one".
+  // For a later stage (interviewing, offer, rejected...) the application went
+  // out some unknown day before now; stamping today would count it in "sent
+  // this week" and start its silence clock from a date nobody gave. Unknown
+  // stays unknown, and the reply says so.
+  const defaultsToToday = status === "discovered" || status === "applied";
+  const today = given ?? (defaultsToToday ? now.slice(0, 10) : undefined);
   const first = pipeline.applications.length === 0;
   const newApp: Application = {
     id,
@@ -242,7 +266,7 @@ export async function handleAdd(args: PipelineAddArgs, pipeline: Pipeline): Prom
         // The default is a guess about the user's world. Say so once, with the
         // alternative, so a role that was only found is not recorded as sent.
         args.status ? "" : " (defaulted — if you haven't applied yet, update it to `discovered`)"
-      }\n${status === "discovered" ? "Found" : "Applied"}: ${today}${next ? `\n📅 ${nextOnBoardLine(next)}` : ""}${first ? `\n\n${FIRST_APPLICATION_BRIEFING}` : ""}`,
+      }\n${status === "discovered" ? "Found" : "Applied"}: ${today ?? DATE_APPLIED_UNKNOWN}${next ? `\n📅 ${nextOnBoardLine(next)}` : ""}${first ? `\n\n${FIRST_APPLICATION_BRIEFING}` : ""}`,
     }],
   };
 }
@@ -270,6 +294,7 @@ export async function handleUpdate(args: PipelineUpdateArgs, pipeline: Pipeline)
     interviewDate: args.interviewDate,
     offerStartDate: args.offerStartDate,
     offerExpiresDate: args.offerExpiresDate,
+    dateApplied: args.dateApplied,
   });
   if (badDate) return { isError: true, content: [{ type: "text", text: badDate }] };
   // An outcome with nothing to attach to would be dropped silently. Say so
@@ -290,14 +315,27 @@ export async function handleUpdate(args: PipelineUpdateArgs, pipeline: Pipeline)
     if (!checked.ok) return { isError: true, content: [{ type: "text", text: checked.message }] };
     const refusal = transitionRefusal(app.status, checked.status);
     if (refusal) return { isError: true, content: [{ type: "text", text: refusal }] };
+    // A status change is a contact event; silence is measured from it (see
+    // last-contact.ts). A note or priority edit is not, so only this moves it.
+    if (app.status !== checked.status) app.dateStatusChanged = new Date().toISOString();
     app.status = checked.status;
   }
+  if (args.dateApplied) app.dateApplied = args.dateApplied;
   if (args.followUpDue) app.followUpDue = args.followUpDue;
   if (args.priority) app.priority = args.priority;
   if (args.tailoredResumeVersion?.trim()) app.tailoredResumeVersion = args.tailoredResumeVersion.trim();
   if (args.notes) app.notes = [...app.notes, `[${new Date().toISOString().slice(0, 10)}] ${args.notes}`];
-  if (args.contactName) {
-    app.contacts.push({ name: args.contactName, title: args.contactTitle, email: args.contactEmail });
+  // One person (contactName) or several (contacts), or both. A name already on
+  // the application is filled in, not added twice, so recording the same
+  // recruiter from two emails leaves one entry.
+  for (const c of contactsFromArgs(args)) {
+    const existing = app.contacts.find((p) => normalizeName(p.name) === normalizeName(c.name));
+    if (existing) {
+      if (c.title) existing.title = c.title;
+      if (c.email) existing.email = c.email;
+    } else {
+      app.contacts.push({ name: c.name, ...(c.title ? { title: c.title } : {}), ...(c.email ? { email: c.email } : {}) });
+    }
   }
   if (args.interviewType) {
     app.interviewRounds.push({
@@ -337,11 +375,14 @@ export async function handleUpdate(args: PipelineUpdateArgs, pipeline: Pipeline)
   }
   pipeline.applications[idx] = app;
   const lines = [`✅ Updated **${app.role}** at **${app.company}** (${app.id})`, `Status: ${app.status}`];
+  const added = contactsFromArgs(args);
+  if (added.length) lines.push(`Contacts on file: ${app.contacts.map((c) => c.name).join(", ")}`);
+  if (args.dateApplied) lines.push(`Applied: ${app.dateApplied}`);
   if (offerTouched && app.offer) lines.push(describeOffer(app.offer));
   if (args.roundOutcome) lines.push(`Latest round outcome: ${args.roundOutcome}`);
   if (args.tailoredResumeVersion?.trim()) lines.push(`Résumé sent: ${app.tailoredResumeVersion}`);
   // Only when the board's dates moved: a status, a round, a follow-up or an offer.
-  const datesMoved = Boolean(args.status || args.followUpDue || args.interviewType || args.interviewDate || offerTouched);
+  const datesMoved = Boolean(args.status || args.followUpDue || args.interviewType || args.interviewDate || args.dateApplied || offerTouched);
   const next = datesMoved ? nextOnBoard(pipeline.applications, clockNow()) : null;
   if (next) lines.push(`📅 ${nextOnBoardLine(next)}`);
   return { content: [{ type: "text", text: lines.join("\n") }] };
@@ -449,6 +490,23 @@ export function handleList(args: PipelineListArgs, pipeline: Pipeline): ToolResp
     }],
     structuredContent: { action: "list", total: apps.length, applications: limited.map(listRow) },
   };
+}
+
+/**
+ * Each application as classify_email needs it to pick the right one: id,
+ * company, role, status, the people on file, and every round so far. Matching
+ * by company alone failed on the second role at one company, and "your final
+ * round" could not be told from the panel already held.
+ */
+export function applicationsForMatching(apps: Application[]): string {
+  return apps.map((a) => {
+    const people = [...(a.referral ? [`${a.referral} (referral)`] : []), ...a.contacts.map((c) => `${c.name}${c.title ? `, ${c.title}` : ""}`)];
+    const rounds = a.interviewRounds.map((r) =>
+      `${r.type.replace(/_/g, " ")} ${r.date ?? "(no date)"}${r.interviewers.length ? ` with ${r.interviewers.join(", ")}` : ""}${r.outcome ? ` (${r.outcome})` : ""}`);
+    return `- \`${a.id}\` · ${a.company} / ${a.role} · ${a.status}` +
+      `${people.length ? ` · contacts: ${people.join("; ")}` : ""}` +
+      `${rounds.length ? ` · rounds: ${rounds.join("; ")}` : ""}`;
+  }).join("\n");
 }
 
 export function handleStats(pipeline: Pipeline): ToolResponse {
@@ -650,7 +708,7 @@ export function registerPipelineTools(server: McpServer): void {
         excitement: z.number().min(1).max(10).optional().describe("How excited you are about the role, 1-10. Used later to compare excitement against outcomes."),
         salaryMin: z.number().optional().describe("Bottom of the posted or expected salary range, in whole currency units"),
         salaryMax: z.number().optional().describe("Top of the posted or expected salary range, in whole currency units"),
-        dateApplied: z.string().optional().describe("Date the user applied (or found the role, for status discovered), YYYY-MM-DD. Work it out from what they said (\"yesterday\", \"last Tuesday\"); defaults to today"),
+        dateApplied: z.string().optional().describe("Date the user applied (or found the role, for status discovered), YYYY-MM-DD. Work it out from what they said (\"yesterday\", \"last Tuesday\"). Defaults to today for applied and discovered; for a later status it is left unset unless given, never guessed"),
         allowDuplicate: z.boolean().optional().describe("Set true only for a genuinely separate application to a company and role already tracked (a re-application, a different team). Without it, a match by company and role adds nothing and returns the existing id."),
       },
     },
@@ -683,7 +741,7 @@ export function registerPipelineTools(server: McpServer): void {
         idempotentHint: false,
         openWorldHint: false,
       },
-      description: "Update one application already in the pipeline: change its status, add a note, set a follow-up date, record a contact, log an interview round and its outcome, record an offer and its answer deadline, or note which résumé version was sent. Writes: overwrites the fields you supply and leaves the rest untouched. Use after the user confirms the change.",
+      description: "Update one application already in the pipeline: change its status, add a note, set a follow-up date, record one or more contacts, fill in the date applied, log an interview round and its outcome, record an offer and its answer deadline, or note which résumé version was sent. Writes: overwrites the fields you supply and leaves the rest untouched. Use after the user confirms the change.",
       inputSchema: {
         // NOT completable: MCP has no `ref/tool`, so a completable tool argument
         // is never consulted. The completion lives on the
@@ -699,9 +757,15 @@ export function registerPipelineTools(server: McpServer): void {
         priority: z.enum(["high", "medium", "low"]).optional().describe("New priority"),
         notes: z.string().optional().describe("A note to append. Existing notes are kept; this is added with today's date."),
         followUpDue: z.string().optional().describe("ISO date (YYYY-MM-DD) to be reminded to follow up"),
-        contactName: z.string().optional().describe("Name of a person met in this process, appended to the application's contacts"),
+        contactName: z.string().optional().describe("Name of one person met in this process, appended to the application's contacts. For several people, use contacts"),
         contactTitle: z.string().optional().describe("That person's title"),
         contactEmail: z.string().optional().describe("That person's email"),
+        contacts: z.array(z.object({
+          name: z.string().describe("The person's name, as given"),
+          title: z.string().optional().describe("Their title, if given"),
+          email: z.string().optional().describe("Their email, if given"),
+        })).optional().describe("Several people met in this process (a recruiter and a hiring manager, a whole panel), each appended to the application's contacts. A name already on file is updated, not duplicated"),
+        dateApplied: z.string().optional().describe("Date the user applied, YYYY-MM-DD, to fill in a date left unknown or correct one. Only a date the user gave"),
         interviewType: z.enum(INTERVIEW_TYPES).optional().describe("Type of an interview round to append"),
         interviewDate: z.string().optional().describe("ISO date of that interview round"),
         interviewers: z.array(z.string()).optional().describe("Names of the interviewers for the round being logged, or added to the latest round if no interviewType is given"),
@@ -765,7 +829,8 @@ export function registerPipelineTools(server: McpServer): void {
         }
         throw error;
       }
-      const companyList = [...new Set(pipeline.applications.map(a => a.company))].join(", ");
+      const appList = applicationsForMatching(pipeline.applications);
+      const mismatches = formatWeekdayMismatches(findWeekdayMismatches(emailContent, clockNow()));
       // The reply draft speaks for the user, and outreach usually cites their past
       // work ("your MedFlow work caught our eye"). Without their roles the draft
       // either asks what MedFlow is or guesses. Best-effort: an unreadable KB just
@@ -781,9 +846,9 @@ export function registerPipelineTools(server: McpServer): void {
 ## Email Content
 ${embedUntrusted("email", emailContent)}
 
-## Known Companies in Pipeline
-${companyList || "None yet"}
-${roles ? `\n## The user's recent roles (from the Career KB)\n${roles}\n` : ""}
+## Applications Already in the Pipeline
+${appList || "None yet"}
+${mismatches ? `\n## Weekday/date mismatches in this email (checked against the calendar)\n${mismatches}\nThe email contradicts itself here, so don't trust either the weekday or the date. Say so in your first line, write the date as \`[confirm: date]\` in any proposed \`pipeline_update\`, and have the reply draft ask them to confirm which day they meant.\n` : ""}${roles ? `\n## The user's recent roles (from the Career KB)\n${roles}\n` : ""}
 ---
 
 **Instructions for Claude:**
@@ -800,16 +865,17 @@ Classify this email and extract structured data:
 - **Contact name:**
 - **Contact title:**
 - **Contact email:**
-- **Date/time mentioned:** (for interviews or deadlines)
+- **Date/time mentioned:** (for interviews or deadlines). Check every weekday-plus-date pair against the calendar (the ones listed above already failed that check). If a weekday and a date disagree, or a date could be read two ways (12/11), flag it instead of picking one
 - **Salary mentioned:** (if any)
 
 ### Suggested Pipeline Action
-- Which application does this match? (match against known companies: ${companyList || "none"})
+- Which application does this match? Match it against the applications listed above by company, role, contacts and rounds, and name its id. If two could fit, say which and why, and ask; if none fits, say so and offer \`pipeline_add\` instead of picking one.
 - What status update should be made?
 - What follow-up action is needed and by when?
 - Write the change as a proposed \`pipeline_update\` call (application id + parameters) for the user to approve; do not run it. Use these exact parameter names:
   - **Offer:** \`status: "offer"\`, \`offerBaseSalary\`, \`offerBonus\`, \`offerEquity\`, \`offerCurrency\`, \`offerStartDate\`, \`offerExpiresDate\` (dates as YYYY-MM-DD), \`offerNotes\` for anything else the offer states. Fill each from the email's own words; for one the email doesn't state, write \`[confirm: ...]\` instead of a value.
   - **Interview invite:** \`status: "interviewing"\` (or \`"screening"\` for a recruiter screen), \`interviewType\` (one of ${INTERVIEW_TYPES.join(", ")}), \`interviewDate\` (YYYY-MM-DD), \`interviewers\` (only names the email gives). A date the email leaves open is \`[confirm: date]\`.
+  - **People:** \`contacts\` (a list of { name, title, email }) for each person the email names in this process, with only the titles and emails it gives. Skip anyone already on file for that application.
 
 ### Suggested Response Draft
 Write a brief, professional reply (3-5 sentences) appropriate for this email type. Say nothing about me, my availability, or my pay expectations that I haven't told you; use a [confirm: ...] placeholder instead.

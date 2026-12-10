@@ -50,3 +50,6 @@ plugin/evals/results/
 plugin/evals-chat/results/
 plugin-mcp-only/
 plugin/evals-folder/results/
+
+# Career Compass artifact page (built by npm run build:artifact)
+artifact/dist/

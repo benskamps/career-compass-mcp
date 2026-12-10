@@ -11,7 +11,7 @@
 {{input.emailContent}}
 END_UNTRUSTED_0E7A1C55>>>
 
-## Known Companies in Pipeline
+## Applications Already in the Pipeline
 None yet
 
 ---
@@ -30,16 +30,17 @@ Classify this email and extract structured data:
 - **Contact name:**
 - **Contact title:**
 - **Contact email:**
-- **Date/time mentioned:** (for interviews or deadlines)
+- **Date/time mentioned:** (for interviews or deadlines). Check every weekday-plus-date pair against the calendar (the ones listed above already failed that check). If a weekday and a date disagree, or a date could be read two ways (12/11), flag it instead of picking one
 - **Salary mentioned:** (if any)
 
 ### Suggested Pipeline Action
-- Which application does this match? (match against known companies: none)
+- Which application does this match? Match it against the applications listed above by company, role, contacts and rounds, and name its id. If two could fit, say which and why, and ask; if none fits, say so and offer `pipeline_add` instead of picking one.
 - What status update should be made?
 - What follow-up action is needed and by when?
 - Write the change as a proposed `pipeline_update` call (application id + parameters) for the user to approve; do not run it. Use these exact parameter names:
   - **Offer:** `status: "offer"`, `offerBaseSalary`, `offerBonus`, `offerEquity`, `offerCurrency`, `offerStartDate`, `offerExpiresDate` (dates as YYYY-MM-DD), `offerNotes` for anything else the offer states. Fill each from the email's own words; for one the email doesn't state, write `[confirm: ...]` instead of a value.
   - **Interview invite:** `status: "interviewing"` (or `"screening"` for a recruiter screen), `interviewType` (one of phone_screen, behavioral, technical, panel, final, offer_call, other), `interviewDate` (YYYY-MM-DD), `interviewers` (only names the email gives). A date the email leaves open is `[confirm: date]`.
+  - **People:** `contacts` (a list of { name, title, email }) for each person the email names in this process, with only the titles and emails it gives. Skip anyone already on file for that application.
 
 ### Suggested Response Draft
 Write a brief, professional reply (3-5 sentences) appropriate for this email type. Say nothing about me, my availability, or my pay expectations that I haven't told you; use a [confirm: ...] placeholder instead.

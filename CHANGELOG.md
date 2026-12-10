@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.17.1 (2026-12-10)
+
+### Fixed
+
+- **Follow-up timing** runs from the last real contact with a company, so editing an
+  application no longer resets how long it has gone quiet.
+- **No invented dates.** Adding a role you already applied to no longer sets
+  `dateApplied` to today. `pipeline_update` takes `dateApplied` and a `contacts[]` list.
+- **Offer review** compares only against market data you gave it, and drafts no longer
+  say "I'm excited" on your behalf.
+- **Cover letters and STAR stories** take their reasons and situations from your record,
+  or leave a `[confirm]` slot to fill in.
+- **`classify_email`** lists the ids and interview rounds it matched and flags a weekday
+  that doesn't fit its date. `interview_arc` reads an upcoming round from the board, and
+  `explore_opportunity` shows its context and the tools it used.
+- **Skills:** every reply ends with one offer, thank-you notes state only what you said,
+  eligibility answers always get a placeholder, and the example name is a placeholder.
+- **Directory bundle:** the build refuses `~/` paths in skills, README and PRIVACY, and
+  the `~/code` example row ships in the full version only.
+
+### Added
+
+- **Career Compass as a Claude app** (`artifact/`): the same tools and skills in one page
+  in Claude, with no install. Not part of the npm package.
+
 ## 2.17.0 (2026-11-17)
 
 ### Added

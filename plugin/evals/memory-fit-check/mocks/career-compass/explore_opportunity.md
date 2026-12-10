@@ -10,15 +10,20 @@
 - **Operations Manager @ Apex Logistics Partners** (2018-06 to 2021-02): Managed end-to-end operations for a regional 3PL serving 120+ retail clients, overseeing warehouse operations, carrier relationships, and a team of 42.
 - **Customer Success Manager @ Brightline Software (acquired by Salesforce)** (2016-01 to 2018-05): Owned post-sale relationship for enterprise accounts in the $100K–$500K ARR range, driving adoption, expansion, and retention across a 22-account portfolio.
 
-**Evidence (achievements by role):**
-- **Senior Program Manager @ MedFlow Health Systems**: Reduced average patient onboarding time from 47 days to 11 days → Enabled 3x faster revenue recognition and eliminated $2.1M in compliance penalties over 18 months
-- **Senior Program Manager @ MedFlow Health Systems**: Launched real-time capacity dashboard adopted by 94% of clinical staff within 60 days → Reduced emergency diversion incidents by 34% across 6 facilities
-- **Senior Program Manager @ MedFlow Health Systems**: Rebuilt vendor evaluation framework, reducing tool procurement cycle from 9 months to 6 weeks → Unlocked $4.3M in modernization budget and reduced vendor cost overruns by 22%
-- **Operations Manager @ Apex Logistics Partners**: Grew on-time delivery rate from 81% to 97.3% in 14 months → Retained 3 major retail accounts worth $6.8M annually that were at risk of churning
-- **Operations Manager @ Apex Logistics Partners**: Reduced headcount costs 18% while increasing throughput 31% → Avoided layoffs by restructuring shifts; saved $1.4M annually
-- **Operations Manager @ Apex Logistics Partners**: Implemented first warehouse automation system — ROI achieved in 11 months vs. 18-month projection → Set foundation for $12M Series A fundraise the following year
-- **Customer Success Manager @ Brightline Software (acquired by Salesforce)**: Maintained 118% net revenue retention across portfolio for 8 consecutive quarters → Recognized as top CS rep company-wide; accounts became pilot group for new product line
-- **Customer Success Manager @ Brightline Software (acquired by Salesforce)**: Identified and closed $1.2M in expansion revenue through QBR process redesign → Redesigned to ROI-focused format; 100% executive attendance within 2 quarters
+**Evidence (achievements by role, with their context and tools):**
+- **Senior Program Manager @ MedFlow Health Systems**: Reduced average patient onboarding time from 47 days to 11 days → Enabled 3x faster revenue recognition and eliminated $2.1M in compliance penalties over 18 months (context: Inherited a manual, paper-heavy onboarding process after acquisition of 3 regional health systems) [tools/keywords: process improvement, healthcare, compliance, onboarding, automation]
+- **Senior Program Manager @ MedFlow Health Systems**: Launched real-time capacity dashboard adopted by 94% of clinical staff within 60 days → Reduced emergency diversion incidents by 34% across 6 facilities (context: COVID surge created critical visibility gaps across ICU bed availability) [tools/keywords: stakeholder adoption, product launch, data visualization, cross-functional leadership]
+- **Senior Program Manager @ MedFlow Health Systems**: Rebuilt vendor evaluation framework, reducing tool procurement cycle from 9 months to 6 weeks → Unlocked $4.3M in modernization budget and reduced vendor cost overruns by 22% (context: Legacy RFP process was bottlenecking 7 technology initiatives simultaneously) [tools/keywords: vendor management, procurement, operations, frameworks, cost reduction]
+- **Operations Manager @ Apex Logistics Partners**: Grew on-time delivery rate from 81% to 97.3% in 14 months → Retained 3 major retail accounts worth $6.8M annually that were at risk of churning (context: Inherited an underperforming network with high carrier churn and manual routing) [tools/keywords: operations, logistics, KPI improvement, team leadership, process optimization]
+- **Operations Manager @ Apex Logistics Partners**: Reduced headcount costs 18% while increasing throughput 31% → Avoided layoffs by restructuring shifts; saved $1.4M annually (context: Executive leadership mandated cost reduction without service degradation) [tools/keywords: cost reduction, workforce optimization, leadership, change management]
+- **Operations Manager @ Apex Logistics Partners**: Implemented first warehouse automation system — ROI achieved in 11 months vs. 18-month projection → Set foundation for $12M Series A fundraise the following year (context: First-ever automation initiative for a $45M family-owned business) [tools/keywords: automation, ROI, project management, change management, stakeholder buy-in]
+- **Customer Success Manager @ Brightline Software (acquired by Salesforce)**: Maintained 118% net revenue retention across portfolio for 8 consecutive quarters → Recognized as top CS rep company-wide; accounts became pilot group for new product line (context: Joined during product pivot that created significant customer confusion) [tools/keywords: customer success, NRR, retention, enterprise, SaaS, ARR]
+- **Customer Success Manager @ Brightline Software (acquired by Salesforce)**: Identified and closed $1.2M in expansion revenue through QBR process redesign → Redesigned to ROI-focused format; 100% executive attendance within 2 quarters (context: Standard QBRs were perceived as low-value and skipped by 60% of customers) [tools/keywords: expansion revenue, QBR, executive relationships, SaaS, account management]
+
+**Saved tags by role:**
+- **Senior Program Manager @ MedFlow Health Systems**: healthcare, program management, executive stakeholders, cross-functional, remote
+- **Operations Manager @ Apex Logistics Partners**: logistics, operations, team leadership, automation, retail
+- **Customer Success Manager @ Brightline Software (acquired by Salesforce)**: saas, customer success, enterprise, revenue, retention
 
 **Education and certifications:**
 - B.S. Industrial Engineering, University of Texas at Austin (2015)
@@ -41,11 +46,11 @@
 ## Recent Career Signals (from your journal — 5 of 5)
 Patterns captured from real interactions. Weave in recurring **strengths**; be mindful of noted **gaps/patterns**. Treat as context — don't fabricate claims from these.
 
-- 2026-11-07 · **interview_insight** · Veridian Health — Director of Operations — Capacity-optimization story landed well; stumbled on a regulatory/compliance question. _[stakeholder-management, healthcare-domain]_ (neutral)
-- 2026-10-31 · **fit_signal** · Veridian Health — Director of Operations — Strong ops-scale and process match for the role; the thin spot is clinical/healthcare domain depth. _[ops-scale, healthcare-domain]_ (neutral)
-- 2026-11-09 · **rejection_pattern** · Cascade Health Partners — Director of Operations — Reached the final round but lost to a candidate with direct healthcare-operations experience. _[healthcare-domain]_ (hard)
-- 2026-11-03 · **win** · Northwind Logistics — Senior Operations Manager — Renegotiated a core vendor contract, cutting spend 18% without cutting scope. _[negotiation]_ (positive)
-- 2026-10-13 · **skill_evidence** · Northwind Logistics — Senior Operations Manager — Cited in a performance review for cross-functional stakeholder alignment across 4 departments. _[stakeholder-management, data-storytelling]_ (positive)
+- 2026-11-30 · **interview_insight** · Veridian Health — Director of Operations — Capacity-optimization story landed well; stumbled on a regulatory/compliance question. _[stakeholder-management, healthcare-domain]_ (neutral)
+- 2026-11-23 · **fit_signal** · Veridian Health — Director of Operations — Strong ops-scale and process match for the role; the thin spot is clinical/healthcare domain depth. _[ops-scale, healthcare-domain]_ (neutral)
+- 2026-12-02 · **rejection_pattern** · Cascade Health Partners — Director of Operations — Reached the final round but lost to a candidate with direct healthcare-operations experience. _[healthcare-domain]_ (hard)
+- 2026-11-26 · **win** · Northwind Logistics — Senior Operations Manager — Renegotiated a core vendor contract, cutting spend 18% without cutting scope. _[negotiation]_ (positive)
+- 2026-11-05 · **skill_evidence** · Northwind Logistics — Senior Operations Manager — Cited in a performance review for cross-functional stakeholder alignment across 4 departments. _[stakeholder-management, data-storytelling]_ (positive)
 
 **Recurring signals:** healthcare-domain ×3, stakeholder-management ×2
 

@@ -45,9 +45,9 @@ The user wants open roles to apply to. Anything they said about what they want i
 5. **One offer to close.** A full fit check on the top pick. If their history clearly
    supports a related title they didn't ask for, the closing line can instead name it
    once ("Your claims-reporting work also fits operations analyst roles; want me to search
-   those too?"). With the Career Compass tools,
-   offer to track the ones they choose with `pipeline_add` (status `discovered`), and add
-   nothing until they say which. In claude.ai chat, roles they pick go on their Career
+   those too?"). With the Career Compass tools, the closing offer can instead be to
+   track the ones they choose with `pipeline_add` (status `discovered`); never both, and
+   add nothing until they say which. In claude.ai chat, roles they pick go on their Career
    Compass card as "considering".
 
 Everything said about the user follows the truth rule: fit lines quote or plainly reword

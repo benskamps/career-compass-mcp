@@ -17,11 +17,16 @@ The user wants answers to an application form's questions. The questions are bel
   and the saved narrative. If the KB is empty, ask for a résumé and pass it as `resume`. Without the tools
   (claude.ai chat), answer from the résumé they paste.
 - **Each answer** in their voice, from facts in their history only, within its character
-  limit. Show the count after it, like "(412/500)".
+  limit. Show the count after it, like "(412/500)". "Why this company", "why this role" or
+  "why are you leaving" takes only a reason they gave you or a saved `narrative` entry;
+  otherwise `[confirm: your reason]`, never one you wrote for them.
 - **Eligibility is theirs to answer:** work authorization or sponsorship, relocation,
   salary expectation, start date or notice. Fill these only from a saved `narrative` entry
   or the profile (`salaryMin`/`salaryMax`, `openToRelocation`, `noticePeriod`), quoted as
-  saved; otherwise `[confirm: ...]`. Never guess.
+  saved; otherwise `[confirm: ...]`. Never guess. Each unanswered eligibility question,
+  and each years number left open below, always gets its placeholder; these don't count
+  toward the career-compass skill's placeholder limit for a draft, which applies to the
+  other answers only.
 - **"Years of experience with X":** count only from roles where their history names X.
   If it can't support the number, flag it and give what it does support; when no role
   names X, say so and leave the number as `[confirm: ...]`, never 0 or a guess. Never

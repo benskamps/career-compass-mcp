@@ -285,6 +285,8 @@ export const Application = z.object({
   dateDiscovered: z.string().optional(),
   dateApplied: z.string().optional(),
   dateUpdated: z.string(),
+  dateStatusChanged: z.string().optional()
+    .describe("ISO timestamp of the last status change made through the tools. Unlike dateUpdated, a note or priority edit does not move it, so silence is measured from real contact"),
   contacts: z.array(Contact).default([]),
   interviewRounds: z.array(InterviewRound).default([]),
   offer: Offer.optional(),

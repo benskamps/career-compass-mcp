@@ -341,6 +341,14 @@ const NO_PREFERENCES = `**Salary band:** not set
 **Notice period:** not set
 **Target company size:** not set`;
 
+/** Each role's saved tags (often tools or domains), so a fit verdict can cite them. "" when none. */
+function roleTags(career: CareerData): string {
+  const lines = career.experience
+    .filter((e) => e.tags.length)
+    .map((e) => `- **${e.role} @ ${e.company}**: ${e.tags.join(", ")}`);
+  return lines.length ? `\n\n**Saved tags by role:**\n${lines.join("\n")}` : "";
+}
+
 function buildCareerSummary(career: Awaited<ReturnType<typeof loadCareerData>>): string {
   if (!career) return "No career data available.";
   const { profile, skills } = career;
@@ -353,8 +361,8 @@ function buildCareerSummary(career: Awaited<ReturnType<typeof loadCareerData>>):
 **Roles and scope:**
 ${formatRoles(career)}
 
-**Evidence (achievements by role):**
-${formatAchievements(career)}
+**Evidence (achievements by role, with their context and tools):**
+${formatAchievements(career, 3, 12, { detail: true })}${roleTags(career)}
 
 **Education and certifications:**
 ${formatCredentials(career)}

@@ -294,8 +294,10 @@ you don't already have it. The previous version is kept as a timestamped \`.bak\
             company = company ?? app.company;
             role = role ?? app.role;
             // Auto-update status to rejected
+            const stamp = new Date().toISOString();
+            if (app.status !== "rejected") app.dateStatusChanged = stamp;
             app.status = "rejected";
-            app.dateUpdated = new Date().toISOString();
+            app.dateUpdated = stamp;
             statusUpdated = true;
           });
         } catch (error) {
