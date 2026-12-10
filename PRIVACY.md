@@ -129,7 +129,9 @@ There:
 - the same tools run in your browser tab. What you save (your career history, your
   applications and the app's conversation) is stored by Claude's artifact storage under your
   own Claude account, in a per-person area that the page's owner cannot read. If that
-  storage is unavailable, the page keeps it in your browser's local storage instead;
+  storage is unavailable, the page keeps it in your browser's local storage instead. The
+  conversation, including any résumé or posting you paste, is saved as you go. "Delete
+  everything" in the app clears all of it, the conversation included;
 - when you ask for something, the page sends your request, the saved data it needs, and
   Career Compass's instructions to Claude under your own account. That is handled by
   Anthropic under its privacy policy (https://www.anthropic.com/legal/privacy), like any
