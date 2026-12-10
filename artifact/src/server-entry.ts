@@ -14,7 +14,9 @@ import { registerOpportunityTools } from "../../src/tools/opportunity.js";
 import { registerResumeTools } from "../../src/tools/resume.js";
 import { registerPipelineTools } from "../../src/tools/pipeline.js";
 import { registerInterviewTools } from "../../src/tools/interview.js";
-import { registerCareerKBTools } from "../../src/tools/career-kb.js";
+import { registerCareerKBTools, coerceSectionData } from "../../src/tools/career-kb.js";
+import { diffSection, losesData, describeDiff, entryLabel } from "../../src/tools/section-diff.js";
+import type { CareerSection } from "../../src/storage/file-store.js";
 import { installWelcomeBack } from "../../src/tools/welcome-back.js";
 import { appText } from "./app-text.js";
 import { SERVER_INSTRUCTIONS } from "../../src/server-instructions.js";
@@ -70,6 +72,24 @@ export async function start() {
       if (cur !== undefined) await saveCareerSection(section, cur); // keeps the current version as a backup
       delete __rawStore().career[section];
       __emit("career:" + section);
+    },
+    /** What a save_career_section call would change, for the Allow card (before the person decides). */
+    previewSection(section: string, data: unknown) {
+      const c = coerceSectionData(data);
+      if (!c.ok) return null;
+      const cur = __rawStore().career[section];
+      if (section === "profile") {
+        const before = (cur && typeof cur === "object" ? cur : {}) as Record<string, unknown>;
+        const after = (c.value && typeof c.value === "object" ? c.value : {}) as Record<string, unknown>;
+        const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+        const changed = keys.filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+        const removed = changed.filter((k) => after[k] === undefined && before[k] !== undefined);
+        return { summary: changed.length ? `Changes: ${changed.join(", ")}` : "No change to what's saved", added: [], removed, loses: removed.length > 0, before: keys.filter((k) => before[k] !== undefined).length, after: Object.keys(after).length };
+      }
+      const d = diffSection(section as CareerSection, cur, c.value);
+      if (!d) return null;
+      const list = (v: unknown) => (Array.isArray(v) ? v.map((e) => entryLabel(section as CareerSection, (e ?? {}) as Record<string, unknown>)) : []);
+      return { summary: describeDiff(d), added: d.added, removed: d.removed, loses: losesData(d), before: d.before, after: d.after, beforeList: list(cur), afterList: list(c.value) };
     },
     validateStore,
     getStore: __getStore,

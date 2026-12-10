@@ -65,7 +65,7 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) process
   ok(/Search your Gmail for “interview”/.test(await p.textContent('[data-ask]:not(.done)')), "mail card names the service and the exact search");
   await p.click('[data-ask]:not(.done) [data-ok="1"]'); await p.waitForTimeout(500);
   const asks = await p.$$eval('[data-ask]:not(.done)', (els) => els.map((e) => e.textContent));
-  ok(asks.length === 1 && /Track X at Evil/.test(asks[0]) && /hidden instructions/.test(asks[0]), "returned thread opened without a card; after the mail read the save asks again: " + asks.join(" | "));
+  ok(asks.length === 1 && /Track “X” at “Evil”/.test(asks[0]) && /hidden instructions/.test(asks[0]), "returned thread opened without a card; after the mail read the save asks again: " + asks.join(" | "));
   await p.click('[data-ask]:not(.done) [data-ok="0"]'); await p.waitForTimeout(500);
   const mailRes = await p.evaluate(() => window.__results.find((r) => r.name === "mail_and_calendar").result);
   ok(/^<untrusted-[a-z0-9]+ source="Gmail result">/.test(mailRes) && (mailRes.match(/<\/untrusted-/g) || []).length === 1, "mail result wrapped and defused");

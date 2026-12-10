@@ -201,13 +201,14 @@ window.CCPrivacy = (() => {
   // A run of 9 to 15 digits with phone punctuation, or tel:. Runs right after an id word
   // (ID, order, req, ref, card…) are left alone, as are dates and money.
   const PHONE = /(?<![\w$€£./-])(?:tel:)?\+?\(?\d[\d\s().-]{7,22}\d(?![\w/-])/g;
-  const IDWORD = /(?:\b(?:id|no|nr|number|order|req|requisition|ref|reference|case|ticket|invoice|account|acct|card|po|sku|isbn|job|#)\s*[:#.]?\s*)$/i;
+  const IDWORD = /(?:\b(?:id|no|nr|number|order|req|requisition|ref|reference|case|ticket|invoice|account|acct|card|po|sku|isbn|job|ip|#)\s*[:#.]?\s*)$/i;
   const PROFILE = /\b(?:https?:\/\/)?(?:[a-z]{2,3}\.)?(?:www\.)?(?:linkedin\.com\/(?:in|pub)\/|lnkd\.in\/|github\.com\/(?!features|about|pricing|orgs\/|topics|marketplace|enterprise)|(?:twitter|x)\.com\/(?!home|search|i\/))[^\s)\]>"']{1,200}/gi;
   function phone(m, off, all) {
     const digits = m.replace(/\D/g, "");
     if (digits.length < 9 || digits.length > 15) return m;
     if (/^\d{4}\s*[-–]\s*\d{4}$/.test(m.trim())) return m;                 // 2019-2024
     if (IDWORD.test(all.slice(Math.max(0, off - 24), off))) return m;     // Req ID 2024 5678 90123
+    if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(m.trim())) return m;               // 192.168.100.200: an IP address
     if (/^\d{4}(?:[\s-]\d{4}){2,3}$/.test(m.trim())) return m;            // 1234-5678-9012, card-shaped: not a phone
     if (digits.length < 10 && !/^\s*(?:tel:)?[+0(]/.test(m)) return m;     // 100 200 300
     if (!/[\s().+-]/.test(m) && !/^tel:/.test(m) && digits.length !== 10) return m; // bare 9/11+ digit ids

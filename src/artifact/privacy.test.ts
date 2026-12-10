@@ -144,6 +144,8 @@ describe("mail reads", () => {
     expect([...ids].sort()).toEqual(["18c2f0a9b1", "18c2f0a9b2", "calendar:///events/E9", "mail:///messages/AAMk-1"].sort());
   });
   it("offers mail only to a sweep or a mail ask in the person's own words", () => {
+    expect(PV.redact("server at IP 192.168.100.200 and 10.20.30.40")).toBe("server at IP 192.168.100.200 and 10.20.30.40");
+    expect(PV.redact("call 415.555.0123")).toContain("[phone left out]");
     expect(PV.wantsMail("sweep", "")).toBe(true);
     expect(PV.wantsMail("start", "My résumé and a posting")).toBe(false);
     expect(PV.wantsMail(null, "check my inbox for interview invites")).toBe(true);

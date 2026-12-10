@@ -340,22 +340,41 @@ const WRITE = new Set(["save_career_section", "pipeline_add", "pipeline_update",
 const NEVER_ALWAYS = new Set(["save_career_section", "generate_rejection_response"]);
 function needsOK(name, input) { return WRITE.has(name) || (name === "generate_rejection_response" && input?.applicationId); }
 function appLabel(id) { const a = srv.getStore().pipeline.applications.find((x) => x.id === id); return a ? `${a.role} at ${a.company}` : `application ${id}`; }
+// Every value Claude sends is shown on the Allow card: quoted, on one line, clamped, with
+// control and bidi characters removed, so a long or crafted value can't hide the rest.
+const FIELD = { company: "Company", role: "Role", status: "Stage", dateApplied: "Applied on", followUpDue: "Follow up on", notes: "Note", postingUrl: "Posting link", postingText: "Posting text", source: "Found via", referral: "Referral", priority: "Priority", excitement: "Excitement", salaryMin: "Salary from", salaryMax: "Salary to", contactName: "Contact", contactTitle: "Contact title", contactEmail: "Contact email", contacts: "Contacts", interviewType: "Interview", interviewDate: "Interview date", interviewers: "Interviewers", roundOutcome: "Round outcome", offerBaseSalary: "Offer base", offerBonus: "Offer bonus", offerEquity: "Offer equity", offerCurrency: "Offer currency", offerExpiresDate: "Offer expires", offerStartDate: "Offer start", offerNotes: "Offer notes", tailoredResumeVersion: "Résumé version", ghosted: "Ghosted", allowDuplicate: "Allow a duplicate", summary: "Note", type: "Kind", tags: "Tags", section: "Section", restoreFrom: "Restore from", replace: "Remove entries", applicationId: "Role", id: "Role", emailContent: "Email" };
+function clampQ(v, max = 90) {
+  let t = typeof v === "string" ? v : JSON.stringify(v);
+  t = String(t ?? "").normalize("NFKC").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, " ").replace(/\s+/g, " ").trim();
+  return "“" + (t.length > max ? t.slice(0, max - 1) + "…" : t) + "”";
+}
+function writeFields(name, a) {
+  const out = [];
+  for (const [k, v] of Object.entries(a || {})) {
+    if (v === undefined || v === null || v === "") continue;
+    if (name === "save_career_section" && (k === "data" || k === "section")) continue;
+    const val = k === "id" || k === "applicationId" ? clampQ(appLabel(String(v))) : k === "status" ? clampQ(stageLabel(v)) : clampQ(v);
+    out.push({ label: FIELD[k] || k, value: val });
+  }
+  return out.slice(0, 30);
+}
 function describeWrite(name, a) {
   switch (name) {
-    case "pipeline_add": return `Track ${a.role || "a role"} at ${a.company || "a company"} on your board${a.status ? ` (${stageLabel(a.status).toLowerCase()})` : ""}.`;
+    case "pipeline_add": return `Track ${clampQ(a.role || "a role", 60)} at ${clampQ(a.company || "a company", 60)} on your board.`;
     case "pipeline_update": {
-      const bits = [];
-      if (a.status) bits.push(`status → ${a.status}`); if (a.followUpDue) bits.push(`follow up ${a.followUpDue}`);
-      if (a.interviewType) bits.push(`log a ${a.interviewType.replace(/_/g, " ")}${a.interviewDate ? ` on ${a.interviewDate}` : ""}`);
-      if (a.notes) bits.push("add a note"); if (a.contactName) bits.push(`add contact ${a.contactName}`);
-      if (a.offerBaseSalary || a.offerExpiresDate) bits.push("record the offer");
-      return `Update ${appLabel(a.id)}${bits.length ? ": " + bits.join(", ") : ""}.`;
+      const keys = Object.keys(a).filter((k) => k !== "id" && a[k] !== undefined && a[k] !== null && a[k] !== "").map((k) => (FIELD[k] || k).toLowerCase());
+      return `Update ${clampQ(appLabel(a.id), 80)}${keys.length ? ": " + keys.join(", ") : ""}.`;
     }
-    case "capture_insight": return `Add a note to your journal: “${a.summary || ""}”.`;
-    case "save_career_section": return a.restoreFrom ? `Restore your ${a.section} from ${a.restoreFrom}.` : `Save your ${a.section} (replaces what's saved there now).`;
-    case "generate_rejection_response": return `Mark ${appLabel(a.applicationId)} as rejected.`;
+    case "capture_insight": return `Add a note to your journal: ${clampQ(a.summary || "", 120)}.`;
+    case "save_career_section": return a.restoreFrom ? `Restore your ${clampQ(a.section, 30)} from ${clampQ(a.restoreFrom, 60)}.` : `Save your ${clampQ(a.section, 30)} (replaces what's saved there now).`;
+    case "generate_rejection_response": return `Mark ${clampQ(appLabel(a.applicationId), 80)} as rejected.`;
   }
   return `Run ${name}.`;
+}
+/** Before/after for a section save, from the server's own diff. */
+function writeDiff(name, a) {
+  if (name !== "save_career_section" || a.restoreFrom || a.data === undefined) return null;
+  try { return srv.previewSection(String(a.section), a.data); } catch { return null; }
 }
 
 // Mail and calendar connectors, read-only. Schemas trimmed from the connectors' own.
@@ -458,7 +477,7 @@ function serverTools(turn) {
         // A tool call is cut off after 150 s; an Allow card left that long closes as "not answered".
         const timeout = new Promise((r) => ctx?.signal?.addEventListener("abort", () => r("timeout"), { once: true }));
         const skip = state.allowAlways[t.name] && !turn.untrusted && !NEVER_ALWAYS.has(t.name);
-        const ok = skip || await Promise.race([askUser(turn, describeWrite(t.name, input || {}), JSON.stringify(input, null, 2), turn.untrusted ? "This reply worked from pasted text, a file or mail, which can carry hidden instructions. Check that this is what you want saved." : null, t.name), timeout]);
+        const ok = skip || await Promise.race([askUser(turn, describeWrite(t.name, input || {}), JSON.stringify(input, null, 2), turn.untrusted ? "This reply worked from pasted text, a file or mail, which can carry hidden instructions. Check that this is what you want saved." : null, t.name, { fields: writeFields(t.name, input || {}), diff: writeDiff(t.name, input || {}) }), timeout]);
         if (ok === "timeout") { for (const a of turn.asks) if (!a.done) { a.done = true; a.resolve(false); } renderTurn(turn); return "The user didn't answer the Allow card in time, so nothing was written. In your reply, offer it again in one line."; }
         if (!ok) { turn.log.push(`${t.name}: declined by the user`); return "The user declined. Nothing was written."; }
       }
@@ -623,15 +642,28 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
   return true;
 }
 function setBusy(b) { $("#sendBtn").disabled = b; $("#stopBtn").hidden = !b; $("#checkFit").disabled = b; }
-function askUser(turn, title, detail, note, toolName) {
+function askUser(turn, title, detail, note, toolName, more = {}) {
   return new Promise((resolve) => {
-    turn.asks.push({ title, detail, note, toolName, resolve, done: false });
+    // Invisible and direction-changing characters show as escapes in the raw view too.
+    detail = String(detail ?? "").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+    turn.asks.push({ title, detail, note, toolName, fields: more.fields || [], diff: more.diff || null, resolve, done: false });
     const k = turn.asks.length - 1; renderTurn(turn);
     // Move focus to the Allow card so keyboard and screen-reader users meet it first.
     const box = $(`.msg.bot[data-i="${state.chat.indexOf(turn)}"] [data-ask="${k}"]`);
     if (box) { box.focus({ preventScroll: true }); box.scrollIntoView({ block: "center", behavior: scrollMode() }); }
     announce(`Career Compass asks before ${toolName ? "saving" : "reading"}: ${title} Allow, or Don't allow.`);
   });
+}
+function askExtra(a) {
+  const f = a.fields?.length ? `<dl class="askfields">${a.fields.map((x) => `<div><dt>${esc(x.label)}</dt><dd>${esc(x.value)}</dd></div>`).join("")}</dl>` : "";
+  const d = a.diff;
+  if (!d) return f;
+  const lst = (xs) => xs.slice(0, 8).map((x) => esc(clampQ(x, 70))).join(", ") + (xs.length > 8 ? `, and ${xs.length - 8} more` : "");
+  const rows = [`<div>${esc(d.summary)}</div>`];
+  if (d.removed?.length) rows.push(`<div class="warnline">Removes: ${lst(d.removed)}</div>`);
+  if (d.added?.length) rows.push(`<div>Adds: ${lst(d.added)}</div>`);
+  if (d.beforeList) rows.push(`<details><summary>Before and after</summary><div class="small"><b>Now (${d.before}):</b> ${lst(d.beforeList) || "nothing"}</div><div class="small"><b>After (${d.after}):</b> ${lst(d.afterList) || "nothing"}</div></details>`);
+  return f + `<div class="askdiff${d.loses ? " loses" : ""}">${rows.join("")}</div>`;
 }
 function addToolLine(turn, line) { turn.lines.push(line); schedule(turn); }
 
@@ -656,7 +688,7 @@ function renderTurn(turn) {
   const lines = (turn.lines || []).map((l) => `<div class="tool">${esc(l)}</div>`).join("");
   const asks = (turn.asks || []).map((a, k) => a.done
     ? `<div class="ask done small">${esc(a.title)} <b>${a.ok ? "Allowed" : "Not allowed"}</b></div>`
-    : `<div class="ask" data-ask="${k}" tabindex="-1" role="group" aria-labelledby="ask-${i}-${k}"><b id="ask-${i}-${k}">${esc(a.title)}</b>${a.note ? `<div class="small muted">${esc(a.note)}</div>` : ""}<details><summary>Exactly what will be ${a.toolName ? "saved" : "run"}</summary><pre>${esc(a.detail)}</pre></details><div class="acts"><button class="btn small" data-ok="1">Allow</button><button class="btn ghost small" data-ok="0">Don't allow</button>${a.toolName && !NEVER_ALWAYS.has(a.toolName) ? `<label class="small"><input type="checkbox" data-always> Don't ask again for this kind of change</label>` : ""}</div></div>`).join("");
+    : `<div class="ask" data-ask="${k}" tabindex="-1" role="group" aria-labelledby="ask-${i}-${k}"><b id="ask-${i}-${k}">${esc(a.title)}</b>${a.note ? `<div class="small muted">${esc(a.note)}</div>` : ""}${askExtra(a)}<details><summary>Exactly what will be ${a.toolName ? "saved" : "run"}</summary><pre>${esc(a.detail)}</pre></details><div class="acts"><button class="btn small" data-ok="1">Allow</button><button class="btn ghost small" data-ok="0">Don't allow</button>${a.toolName && !NEVER_ALWAYS.has(a.toolName) ? `<label class="small"><input type="checkbox" data-always> Don't ask again for this kind of change</label>` : ""}</div></div>`).join("");
   const dls = (turn.downloads || []).map((d, k) => `<div class="dlrow"><button class="btn ghost small dl" data-dl="${k}">Download ${esc(d.filename)}</button>${d.content && d.kind !== "calendar" ? `<details class="small"><summary>What's in it</summary><pre>${esc(String(d.content).slice(0, 4000))}${String(d.content).length > 4000 ? "\n…" : ""}</pre></details>` : ""}</div>`).join("");
   const body = turn.text ? `<div class="md">${md(turn.text)}</div>` : (turn.pending && !(turn.asks || []).some((a) => !a.done) ? `<span class="dots" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>` : "");
   const foot = `${turn.note ? `<p class="muted small">${esc(turn.note)}</p>` : ""}${turn.error ? `<div class="err" role="alert"><b>${esc(turn.error)}</b>${turn.next ? `<span class="next">Next: ${esc(turn.next)}</span>` : ""}${turn.noRetry ? "" : ` <button class="link" data-retry>Try again</button>`}</div>` : ""}`;

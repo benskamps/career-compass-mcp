@@ -77,6 +77,21 @@ function onBoard(apps: Application[], company: string): boolean {
   return apps.some((a) => normalizeName(a.company, "company") === c);
 }
 
+/**
+ * A company or role name as it is replayed in a later session's tool result. It came
+ * from a tool argument, which can come from a pasted posting, so it is fenced to one
+ * short line of plain text: no control, bidi or zero-width characters, no markup, clamped.
+ */
+export function nameOnly(v: unknown, max = 60): string {
+  const t = String(v ?? "")
+    .normalize("NFKC")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, " ")
+    .replace(/[<>{}[\]`*#|\\]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t;
+}
+
 /** The loose ends from last time: company work that never reached the board. */
 export function looseEnds(prior: VisitState, apps: Application[], now: Date): string[] {
   const since = prior.lastSeen ? Date.parse(prior.lastSeen) : NaN;
@@ -90,6 +105,8 @@ export function looseEnds(prior: VisitState, apps: Application[], now: Date): st
     .filter((r) => ACTIVITY_VERBS[r.tool] && !onBoard(apps, r.company))
     .reverse()
     .slice(0, MAX_LOOSE_ENDS)
+    .map((r) => ({ company: nameOnly(r.company), role: r.role ? nameOnly(r.role, 80) : "" , tool: r.tool }))
+    .filter((r) => r.company)
     .map((r) => `- Last time you ${ACTIVITY_VERBS[r.tool]} ${r.company}${r.role ? ` (${r.role})` : ""}; it isn't on your board. If you applied, or want to, I can track it.`);
 }
 
@@ -148,9 +165,9 @@ export function buildWelcomeBack(input: WelcomeInput): string | null {
 function activityOf(tool: string, args: Record<string, unknown> | undefined, now: Date): VisitActivity | null {
   if (!ACTIVITY_VERBS[tool] || !args) return null;
   if (typeof args.applicationId === "string" && args.applicationId) return null;
-  const company = typeof args.company === "string" ? args.company.trim() : "";
+  const company = typeof args.company === "string" ? nameOnly(args.company) : "";
   if (!company) return null;
-  const role = typeof args.role === "string" && args.role.trim() ? args.role.trim() : undefined;
+  const role = typeof args.role === "string" && nameOnly(args.role, 80) ? nameOnly(args.role, 80) : undefined;
   return { tool, company, ...(role ? { role } : {}), at: now.toISOString() };
 }
 
