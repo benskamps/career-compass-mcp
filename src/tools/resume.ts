@@ -223,11 +223,11 @@ ${angle ? `- **Lead angle:** ${angle}` : ""}
 **Instructions for Claude:**
 Write a compelling cover letter. Structure:
 
-**Opening (1 paragraph):** Hook with a specific achievement of mine, or something the posting says about ${company}, that connects to why I'm applying. Don't open with "I am writing to apply" or any version of "I'm applying for the X role".
+**Opening (1 paragraph):** Hook with a specific achievement of mine, or something the posting says about ${company}. If I have said why I want this role (in this conversation, the lead angle, my notes, or my saved narrative), connect to that reason in my words; if I haven't, don't supply one: put a [confirm: why this role] placeholder where the reason would go. Don't open with "I am writing to apply" or any version of "I'm applying for the X role".
 
 **Body (2 paragraphs):**
 - Para 1: My most relevant experience and its outcome, told plainly from the Career KB
-- Para 2: Why ${company} specifically, using only what the posting, my notes, or I have said about them. If that's nothing, make the case about the role and the problems it owns rather than inventing facts about the company
+- Para 2: Why ${company} specifically. Facts about them come only from the posting, my notes, or what I have said; my interest in them comes only from what I have said. Match what the posting asks for to my Career KB evidence, without claiming the company or its mission drew me unless I said so. If there is nothing to go on, make the case about the role and the problems it owns, and use a [confirm: what draws you to ${company}] placeholder rather than inventing a reason
 
 **Closing (1 paragraph):** Confident call to action. Specific, not generic.
 

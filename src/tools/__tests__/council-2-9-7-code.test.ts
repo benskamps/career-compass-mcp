@@ -460,7 +460,8 @@ describe("C12 · story bank and who heard what", () => {
     const { text } = await call("interview_arc", { applicationId: "v1" });
     expect(text).toContain("## Stories Already Told in This Process");
     expect(text).toContain('- **panel, 2026-06-17:** "Intake turnaround" to Priya');
-    expect(text).toMatch(/you told Priya that one already/);
+    // The instruction's example uses a placeholder, not a sample name the model could reuse.
+    expect(text).toContain('("you told [interviewer name] that one already")');
     expect(text).toMatch(/section `stories` and the full list/);
   });
 });

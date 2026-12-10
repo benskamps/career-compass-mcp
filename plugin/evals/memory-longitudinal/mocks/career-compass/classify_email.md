@@ -11,8 +11,15 @@
 {{input.emailContent}}
 END_UNTRUSTED_0E7A1C55>>>
 
-## Known Companies in Pipeline
-Veridian Health, Meridian Logistics Group, Novare Capital Partners, Canopy Analytics, Stratos Cloud, Brightpath Health, Apex Consulting Group, Lumen Digital
+## Applications Already in the Pipeline
+- `demo-001` · Veridian Health / Director of Operations · interviewing · contacts: Rachel Torres, Talent Acquisition Partner; David Kim, Chief Operating Officer · rounds: phone screen 2026-11-07 with Rachel Torres (Passed — advancing to panel); panel 2026-11-18 with David Kim, Head of Clinical Ops, VP Engineering
+- `demo-002` · Meridian Logistics Group / Head of Customer Success · applied · contacts: Marcus Chen (former Apex colleague) (referral); Marcus Chen, VP of Sales
+- `demo-003` · Novare Capital Partners / Chief of Staff · rejected · contacts: Jennifer Wu, Head of People · rounds: phone screen 2026-10-28 with Jennifer Wu (Advanced); behavioral 2026-11-04 with Partner, Chief of Staff (outgoing) (Did not advance — preferred fintech-native background)
+- `demo-004` · Canopy Analytics / VP of Operations · discovered
+- `demo-005` · Stratos Cloud / Program Director · screening · contacts: Priya Nair, Technical Recruiter · rounds: phone screen 2026-11-11 with Priya Nair (Passed — scheduling hiring manager screen)
+- `demo-006` · Brightpath Health / Sr. Program Manager · offer · contacts: Samantha Osei (former colleague, now Head of PMO at Brightpath) (referral); Samantha Osei, Head of PMO; Carlos Mendez, VP of Product & Engineering; Diane Hartley, HR Business Partner · rounds: phone screen 2026-10-22 with Diane Hartley (Advanced); behavioral 2026-10-31 with Carlos Mendez, Samantha Osei (Advanced); panel 2026-11-08 with Carlos Mendez, CTO, Head of Clinical Delivery (Advanced to offer); offer call 2026-11-15 with Diane Hartley, Carlos Mendez (Verbal offer extended)
+- `demo-007` · Apex Consulting Group / Engagement Manager · withdrawn · contacts: Bradley Kowalski, Recruiting Manager · rounds: behavioral 2026-10-26 with Bradley Kowalski, Senior Partner (Advanced — but role scope narrower than expected)
+- `demo-008` · Lumen Digital / Head of Operations · applied · contacts: Yvonne Park, Chief People Officer
 
 ## The user's recent roles (from the Career KB)
 - **Senior Program Manager @ MedFlow Health Systems** (2021-03 to present): Led enterprise-scale digital health initiatives across 14 hospital systems, managing $8M in annual program budgets and a team of 6 PMs.
@@ -35,16 +42,17 @@ Classify this email and extract structured data:
 - **Contact name:**
 - **Contact title:**
 - **Contact email:**
-- **Date/time mentioned:** (for interviews or deadlines)
+- **Date/time mentioned:** (for interviews or deadlines). Check every weekday-plus-date pair against the calendar (the ones listed above already failed that check). If a weekday and a date disagree, or a date could be read two ways (12/11), flag it instead of picking one
 - **Salary mentioned:** (if any)
 
 ### Suggested Pipeline Action
-- Which application does this match? (match against known companies: Veridian Health, Meridian Logistics Group, Novare Capital Partners, Canopy Analytics, Stratos Cloud, Brightpath Health, Apex Consulting Group, Lumen Digital)
+- Which application does this match? Match it against the applications listed above by company, role, contacts and rounds, and name its id. If two could fit, say which and why, and ask; if none fits, say so and offer `pipeline_add` instead of picking one.
 - What status update should be made?
 - What follow-up action is needed and by when?
 - Write the change as a proposed `pipeline_update` call (application id + parameters) for the user to approve; do not run it. Use these exact parameter names:
   - **Offer:** `status: "offer"`, `offerBaseSalary`, `offerBonus`, `offerEquity`, `offerCurrency`, `offerStartDate`, `offerExpiresDate` (dates as YYYY-MM-DD), `offerNotes` for anything else the offer states. Fill each from the email's own words; for one the email doesn't state, write `[confirm: ...]` instead of a value.
   - **Interview invite:** `status: "interviewing"` (or `"screening"` for a recruiter screen), `interviewType` (one of phone_screen, behavioral, technical, panel, final, offer_call, other), `interviewDate` (YYYY-MM-DD), `interviewers` (only names the email gives). A date the email leaves open is `[confirm: date]`.
+  - **People:** `contacts` (a list of { name, title, email }) for each person the email names in this process, with only the titles and emails it gives. Skip anyone already on file for that application.
 
 ### Suggested Response Draft
 Write a brief, professional reply (3-5 sentences) appropriate for this email type. Say nothing about me, my availability, or my pay expectations that I haven't told you; use a [confirm: ...] placeholder instead.

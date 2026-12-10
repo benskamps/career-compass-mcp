@@ -56,7 +56,7 @@ inventing detail.
 List the questions and themes that have already been asked and answered across the rounds
 above. Anything on this list should NOT appear in section 4. Interviewers compare notes;
 re-running a story they already have reads as having nothing else. Name the saved stories
-already told above by round and by who heard them ("you told Priya that one already"), and
+already told above by round and by who heard them ("you told [interviewer name] that one already"), and
 pick different saved stories for the next round.
 
 ### 3. Open Threads

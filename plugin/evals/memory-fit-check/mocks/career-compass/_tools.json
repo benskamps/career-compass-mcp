@@ -686,7 +686,7 @@
             "type": "number"
           },
           "dateApplied": {
-            "description": "Date the user applied (or found the role, for status discovered), YYYY-MM-DD. Work it out from what they said (\"yesterday\", \"last Tuesday\"); defaults to today",
+            "description": "Date the user applied (or found the role, for status discovered), YYYY-MM-DD. Work it out from what they said (\"yesterday\", \"last Tuesday\"). Defaults to today for applied and discovered; for a later status it is left unset unless given, never guessed",
             "type": "string"
           },
           "allowDuplicate": {
@@ -713,7 +713,7 @@
     {
       "name": "pipeline_update",
       "title": "Update Application in Pipeline",
-      "description": "Update one application already in the pipeline: change its status, add a note, set a follow-up date, record a contact, log an interview round and its outcome, record an offer and its answer deadline, or note which résumé version was sent. Writes: overwrites the fields you supply and leaves the rest untouched. Use after the user confirms the change.",
+      "description": "Update one application already in the pipeline: change its status, add a note, set a follow-up date, record one or more contacts, fill in the date applied, log an interview round and its outcome, record an offer and its answer deadline, or note which résumé version was sent. Writes: overwrites the fields you supply and leaves the rest untouched. Use after the user confirms the change.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -743,7 +743,7 @@
             "type": "string"
           },
           "contactName": {
-            "description": "Name of a person met in this process, appended to the application's contacts",
+            "description": "Name of one person met in this process, appended to the application's contacts. For several people, use contacts",
             "type": "string"
           },
           "contactTitle": {
@@ -752,6 +752,34 @@
           },
           "contactEmail": {
             "description": "That person's email",
+            "type": "string"
+          },
+          "contacts": {
+            "description": "Several people met in this process (a recruiter and a hiring manager, a whole panel), each appended to the application's contacts. A name already on file is updated, not duplicated",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The person's name, as given"
+                },
+                "title": {
+                  "description": "Their title, if given",
+                  "type": "string"
+                },
+                "email": {
+                  "description": "Their email, if given",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "dateApplied": {
+            "description": "Date the user applied, YYYY-MM-DD, to fill in a date left unknown or correct one. Only a date the user gave",
             "type": "string"
           },
           "interviewType": {

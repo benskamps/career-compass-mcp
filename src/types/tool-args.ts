@@ -16,7 +16,11 @@ export type PipelineAddArgs = {
   excitement?: number;
   salaryMin?: number;
   salaryMax?: number;
-  /** YYYY-MM-DD the user applied (or found the role, for `discovered`). Defaults to today. */
+  /**
+   * YYYY-MM-DD the user applied (or found the role, for `discovered`). Defaults to
+   * today only for `applied` and `discovered`; for a later stage it stays unset
+   * rather than inventing a date.
+   */
   dateApplied?: string;
   /** Add even when the same company and role are already tracked. */
   allowDuplicate?: boolean;
@@ -33,6 +37,10 @@ export type PipelineUpdateArgs = {
   contactName?: string;
   contactTitle?: string;
   contactEmail?: string;
+  /** Several people at once; merged by name with anyone already on the application. */
+  contacts?: Array<{ name: string; title?: string; email?: string }>;
+  /** YYYY-MM-DD the user applied, to fill in or correct the date on record. */
+  dateApplied?: string;
   interviewType?: "phone_screen" | "behavioral" | "technical" | "panel" | "final" | "offer_call" | "other";
   interviewDate?: string;
   interviewers?: string[];

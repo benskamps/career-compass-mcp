@@ -142,14 +142,14 @@ Generate complete interview prep tailored to a ${interviewType.replace("_", " ")
 "Tell me about yourself" — tailored specifically to this role and company. Bridge my background to their context.
 
 ### 2. STAR Stories
-Start from the story bank: where a saved story fits a likely question, use it verbatim and say it is a saved one${career?.stories.length ? ", skipping any this company or these interviewers have already heard" : ""}. Only then build new ones, each from a real achievement in the Career KB, written out in full, and offer once to save the new ones to \`stories\`. For each story, provide:
-- **Situation:** Brief context
-- **Task:** What I was responsible for
-- **Action:** What I specifically did (not "we")
+Start from the story bank: where a saved story fits a likely question, use it verbatim and say it is a saved one${career?.stories.length ? ", skipping any this company or these interviewers have already heard" : ""}. Only then build new ones, each from a specific achievement, project, testimonial or note in my résumé or Career KB above (or something I told you in this conversation), written out in full, naming the item each one rests on, and offer once to save the new ones to \`stories\`. Every part of a story comes from that source: don't invent a situation, a stakeholder, a conflict, a setback, or a turning point to make it read like a story. For each story, provide:
+- **Situation:** The context the source records. If it records none, write [confirm: what was the situation?]
+- **Task:** What I was responsible for, as the source states it, else [confirm: your part in it?]
+- **Action:** What I specifically did (not "we"), as the source states it, else [confirm: what did you do?]
 - **Result:** The outcome as the Career KB records it, numbers copied exactly. If it records none, write [confirm: result?] rather than a number
 - **Best used for:** Which question types this answers
 
-Write 3-5 stories by default, the ones that best match the likely questions; more only if the KB has more strong ones.
+Write 3-5 stories by default, the ones that best match the likely questions; more only if the KB has more strong ones. If a likely theme has no matching evidence in my résumé, Career KB or notes, don't build a story for it: list it as a slot, e.g. "[confirm: a time you handled conflict — tell me one and I'll shape it]", and ask me for one.
 
 Match stories to the likely question themes for ${interviewType}:
 ${interviewType === "behavioral" ? "- Leadership, conflict, failure, ambiguity, collaboration, influence, growth" : ""}
@@ -313,7 +313,7 @@ inventing detail.
 List the questions and themes that have already been asked and answered across the rounds
 above. Anything on this list should NOT appear in section 4. Interviewers compare notes;
 re-running a story they already have reads as having nothing else. Name the saved stories
-already told above by round and by who heard them ("you told Priya that one already"), and
+already told above by round and by who heard them ("you told [interviewer name] that one already"), and
 pick different saved stories for the next round.
 
 ### 3. Open Threads
@@ -439,23 +439,28 @@ Break down every component with annualized values:
 - **Total Year 1 comp**
 - **Total Year 4 comp** (fully vested)
 
-### 2. Market Comparison
-Compare to market rate for ${role ?? "this role"} at ${company ?? "this company type"}'s stage/size${location ? ` in ${location}` : ""}:
-${marketData ? "- Compare against the market data above, citing it\n- How does this offer rank against it?" : "- No market data was provided, so do not state benchmarks or norms. Say so in one line and name where to get it (Levels.fyi, Glassdoor, Carta, a trusted recruiter)\n- Compare instead against my current pay, my saved targets above, and any other offers"}
+${marketData
+  ? `### 2. Market Comparison
+Compare this offer to the market data above for ${role ?? "this role"}${location ? ` in ${location}` : ""}, citing it:
+- How does this offer rank against it?
+- Where the market data doesn't cover a component (bonus, equity), say so rather than filling it in`
+  : `### 2. Compared With What I Have
+No market data was provided, so make no market comparison: state no benchmarks, ranges, percentiles or norms, from memory or otherwise. Say in one line that you have no market data for this role, and name what I could check (Levels.fyi, Glassdoor, Carta's equity benchmarks, a recruiter I trust, people in similar roles).
+- Compare instead against my current pay, my saved targets above, and any other offers`}
 ${targets ? "- Lead the comparison with my saved salary target: say plainly whether the base is below, inside, or above it" : ""}
 
 ### 3. Negotiation Strategy
 Default to recommending a counter unless I've given a reason not to (an offer already at my stated target, a fixed-band public-sector or union scale, or I said I won't). In a randomized study of 3,858 tech job seekers (Cullen, Pakzad-Hurson & Perez-Truglia, 2025), people who countered gained about 12% in pay, and nearly half never asked. You may cite that study in one line; cite no other negotiation statistic, never turn its 12% into a target number for me, and state no negotiation norms as fact (what employers expect, what's routine, what a counter rarely costs).
-- What should I push on first?
-- What's likely moveable vs. fixed?
+- What should I push on first, given my priorities and numbers?
+- Which components to ask about: frame "moveable vs. fixed" as questions for the recruiter ("Is there flexibility on base, or is the band fixed?", "Is the sign-on negotiable?"), not as claims about what this company will or won't move
 - What's my target and walk-away?
 - How does leverage from ${otherOffers ? "competing offers" : "my position"} play in?
 
 ### 4. Counter Script
 Exact words for the negotiation call, built on a reason that is true for me: ${marketData ? "the market data above" : "my current pay, my stated targets, or another offer, whichever I actually have. No market data was given, so the script must not claim I researched market rates"}${otherOffers ? ", and the competing offer, stated only as specifically as I described it" : ""}. Example shape:
-> "Thank you for the offer. I'm excited about the role at ${company ?? "the company"}. Based on [the true reason], I was hoping we could get to [specific number]. Is there flexibility there?"
+> "Thank you for the offer for the ${role ?? "[role]"} role at ${company ?? "the company"}. [confirm: one true line on why you want it, in your words, or leave it out]. Based on [the true reason], I was hoping we could get to [specific number]. Is there flexibility there?"
 
-Provide 2-3 variations depending on their response. Fill the brackets from my data, or leave them as [confirm: ...] placeholders.
+Provide 2-3 variations depending on their response. Fill the brackets from my data, or leave them as [confirm: ...] placeholders. Don't put feelings in my mouth ("I'm excited", "I'd love to") unless I said them.
 
 ### 5. Alternative Asks
 If base is firm, what else to ask for:
