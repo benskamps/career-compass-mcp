@@ -674,4 +674,4 @@ closing offer as a single batch (one yes writes them all), never as separate off
 
 <!-- full-only -->The user can also see the pipeline in a local dashboard. `check_setup` prints the exact
 command for their data folder; with the default folder it is
-`npx -y career-compass-mcp@2.17.0 dashboard`. <!-- /full-only -->
+`npx -y career-compass-mcp@2.17.1 dashboard`. <!-- /full-only -->
