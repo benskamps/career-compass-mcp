@@ -49,9 +49,16 @@ const LEGACY = ["career", "pipeline", "journal", "meta", "card"];
 const keptVisits = (v) => (v && !PV.keepsChat() ? { version: v.version, lastSeen: v.lastSeen, seenDigest: v.seenDigest } : v);
 /** The card is saved when the person brought it in with Paste a card, or chose to keep the
  * conversation it came from; contact details are left out when they asked for that. */
+/** A card already in storage when the app loads was saved by the person under an earlier version: it stays
+ *  until they remove it. The keep-only-with-consent rule below applies to cards made from here on. */
+function loadedCard(c) {
+  if (!c) return null;
+  if (typeof c === "string") return { text: c, source: "saved", at: null, kept: true };
+  return c.source === "pasted" ? c : { ...c, kept: true };
+}
 function cardToSave() {
   const c = state.card; if (!c) return null;
-  if (c.source !== "pasted" && !PV.keepsChat()) return null;
+  if (c.source !== "pasted" && !c.kept && !PV.keepsChat()) return null;
   return PV.get().redact ? { ...c, text: PV.redact(c.text) } : c;
 }
 function packData(s) { return { v: { career: s.career, pipeline: s.pipeline, journal: s.journal, visits: keptVisits(s.visits), backups: s.backups, card: cardToSave(), privacy: PV.get() } }; }
@@ -104,7 +111,7 @@ function watchAccount(col) {
 }
 function adoptData(x) {
   const v = x.exists ? x.data().v || {} : {}; state.rev = x.exists ? x.data().rev ?? 0 : 0;
-  srv.setStore(x.exists ? unpackData(v) : null); state.card = v.card ?? null; if (v.privacy) PV.load(v.privacy);
+  srv.setStore(x.exists ? unpackData(v) : null); state.card = loadedCard(v.card); if (v.privacy) PV.load(v.privacy);
   renderAllData();
 }
 function conflict() {
@@ -130,13 +137,13 @@ async function loadAll() {
       chat = cs.exists ? cs.data().v ?? null : null; state.chatRev = cs.exists ? cs.data().rev ?? 0 : 0;
       if (ds.exists) {
         const v = ds.data().v || {}; state.rev = ds.data().rev ?? 0;
-        data = unpackData(v); state.card = v.card ?? null; PV.load(v.privacy);
+        data = unpackData(v); state.card = loadedCard(v.card); PV.load(v.privacy);
         if (cs.exists && !v.privacy) state.legacyChat = true;
       } else {
         // Earlier builds kept one doc per section: fold them into cc-data, then remove them.
         const snaps = await withTimeout(Promise.all(LEGACY.map((k) => col.doc("cc-" + k).get())), 10000);
         const parts = {}; snaps.forEach((x, i) => { if (x.exists) parts[LEGACY[i]] = x.data(); });
-        if (Object.keys(parts).length) { data = joinLegacy(parts); state.card = parts.card?.v ?? null; state.migrate = true; }
+        if (Object.keys(parts).length) { data = joinLegacy(parts); state.card = loadedCard(parts.card?.v); state.migrate = true; }
         if (cs.exists) state.legacyChat = true;
       }
       setSaveState("account", "Saved privately to your Claude account");
@@ -151,7 +158,7 @@ async function loadAll() {
     }
   }
   if (!state.hold && (!cap.db || !uid)) {
-    try { const raw = JSON.parse(localStorage.getItem(LS) || "null"); if (raw) { data = raw.store; chat = raw.chat; state.card = raw.card ?? null; PV.load(raw.privacy); } } catch { /* no storage */ }
+    try { const raw = JSON.parse(localStorage.getItem(LS) || "null"); if (raw) { data = raw.store; chat = raw.chat; state.card = loadedCard(raw.card); PV.load(raw.privacy); } } catch { /* no storage */ }
     setSaveState("local", "Saved in this browser only");
   }
   srv.setStore(data);
@@ -1244,7 +1251,7 @@ function renderCard() {
   const made = state.card?.text; const built = made ? null : builtCard(); const text = made || built;
   const when = state.card?.at ? new Date(state.card.at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
   const note = made
-    ? (state.card.source === "pasted" ? `The card you pasted on ${when}.` : `The card Career Compass made you on ${when}.`) + " Your board may have moved since: Make an updated card refreshes it."
+    ? (state.card.source === "pasted" ? `The card you pasted${when ? " on " + when : ""}.` : state.card.source === "saved" ? "The card you saved earlier." : `The card Career Compass made you${when ? " on " + when : ""}.`) + " Your board may have moved since: Make an updated card refreshes it."
     : built ? "Built by the app from your saved history and board. For proof picked for your roles and a verdict on each, press Make an updated card." : "";
   el.innerHTML = `<section class="cardview" aria-labelledby="cardH"><div class="head"><h3 id="cardH">Your card</h3><span class="muted small">A short summary of you and the roles you're weighing. Paste it into any Claude chat to carry your search there.</span></div>
     ${text ? `${cardHTML(text)}<p class="muted small" style="margin:8px 0 0">${esc(note)}</p>` : `<div class="empty" style="margin-top:12px">No card yet. Save your history (run a fit check and say yes when asked) or make one now. Have a card from another chat? Paste it here.</div>`}
