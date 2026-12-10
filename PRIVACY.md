@@ -1,8 +1,8 @@
 # Privacy Policy — Career Compass MCP
 
-**Last updated:** 2026-10-17
+**Last updated:** 2026-12-10
 **Applies to:** the `career-compass-mcp` MCP server, its bundled local dashboard, and the
-Career Compass plugin's skills in every Claude app, all versions.
+Career Compass plugin's skills in every Claude app, and the Career Compass app page, all versions.
 
 ---
 
@@ -20,6 +20,10 @@ nothing about you is sent. Details under [Updates](#updates).
 In claude.ai chat (web, desktop and mobile) only the plugin's skills load, as instructions
 to Claude. The server does not run there, so Career Compass stores nothing and sends
 nothing. Details under [In claude.ai chat](#in-claudeai-chat).
+
+The Career Compass app (https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM) runs the same tools in a page inside Claude, with nothing to
+install. What you save there is kept under your own Claude account, in an area only you can
+read. Details under [In the Career Compass app](#in-the-career-compass-app).
 
 ---
 
@@ -115,6 +119,24 @@ MCP server above does not run in chat, so:
 - what you paste, and Claude's replies, are part of your Claude conversation, handled by
   Anthropic under its privacy policy (https://www.anthropic.com/legal/privacy) exactly as
   any other chat is. We never see it.
+
+## In the Career Compass app
+
+Career Compass also runs as a page inside Claude, at https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM, with nothing to install.
+There:
+
+- the same tools run in your browser tab. What you save (your career history, your
+  applications and the app's conversation) is stored by Claude's artifact storage under your
+  own Claude account, in a per-person area that the page's owner cannot read. If that
+  storage is unavailable, the page keeps it in your browser's local storage instead;
+- when you ask for something, the page sends your request, the saved data it needs, and
+  Career Compass's instructions to Claude under your own account. That is handled by
+  Anthropic under its privacy policy (https://www.anthropic.com/legal/privacy), like any
+  other use of Claude. We never see it;
+- if you have connected Gmail, Google Calendar or Microsoft 365 in Claude and allow the page
+  to use them, it searches and reads messages and events to find replies and interviews. It
+  does not send mail or change your calendar;
+- Career Compass makes no other network requests, and the app has no web search.
 
 ## Untrusted text
 
