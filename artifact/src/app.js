@@ -298,13 +298,61 @@ async function connectorTools(turn) {
   }));
 }
 
+// claude.ai caps the tools one call may offer (16 today; read from sample.limits()).
+// Career Compass has up to 26, so the least-used ones go behind a dispatcher tool
+// each group, and their purposes and schemas go in the setup message.
+const TOOL_ORDER = ["explore_opportunity", "pipeline_add", "pipeline_update", "pipeline_view", "save_career_section", "tailor_resume", "generate_cover_letter", "answer_application", "prepare_interview", "interview_arc", "evaluate_offer", "capture_insight", "read_resource", "offer_download", "research_company", "classify_email", "generate_rejection_response", "format_for_ats", "ingest_document", "list_backups"];
+const RESULT_BYTES = 30000; // a tool result may be at most 32 KB
+function capResult(v) {
+  const t = typeof v === "string" ? v : JSON.stringify(v);
+  if (bytes(t) <= RESULT_BYTES) return t;
+  let cut = t.slice(0, RESULT_BYTES); while (bytes(cut) > RESULT_BYTES - 200) cut = cut.slice(0, -2000);
+  return cut + "\n[Cut to fit: the rest of this result was too long to pass back. Ask for a narrower part if you need it.]";
+}
+function dispatcher(name, purpose, group) {
+  const names = group.map((t) => t.name);
+  return {
+    name,
+    description: `${purpose} Call with {"tool": one of ${names.join(", ")}, "input": that tool's arguments}. What each does and its input schema are in the setup message under "Tools reached through ${name}".`.slice(0, 1000),
+    inputSchema: { type: "object", properties: { tool: { type: "string", enum: names }, input: { type: "object", description: "The arguments for that tool, per its schema in the setup message" } }, required: ["tool"] },
+    async execute(a, ctx) {
+      const t = group.find((x) => x.name === String(a?.tool));
+      if (!t) throw new Error(`No tool "${a?.tool}" here. Use one of: ${names.join(", ")}.`);
+      return t.execute(a?.input && typeof a.input === "object" ? a.input : {}, ctx);
+    },
+  };
+}
+function fitTools(all, max, connectorNames) {
+  state.toolNote = "";
+  const wrap = (t) => ({ ...t, async execute(i, c) { return capResult(await t.execute(i, c)); } });
+  if (all.length <= max) return all.map(wrap);
+  const conn = all.filter((t) => connectorNames.has(t.name));
+  const rest = all.filter((t) => !connectorNames.has(t.name))
+    .sort((a, b) => (TOOL_ORDER.indexOf(a.name) + 1 || 99) - (TOOL_ORDER.indexOf(b.name) + 1 || 99));
+  const groups = [];
+  if (conn.length > 1) groups.push(["mail_and_calendar", "Read the user's connected mail or calendar, read only.", conn]);
+  else rest.push(...conn);
+  const room = max - groups.length - (rest.length > max - groups.length ? 1 : 0);
+  const direct = rest.slice(0, room), extra = rest.slice(room);
+  if (extra.length) groups.push(["more_career_compass_tools", "More Career Compass tools: company research, email classification, rejection replies, ATS formatting, reading a document, listing saved versions.", extra]);
+  state.toolNote = "<grouped_tools>\nThis view offers a limited number of tools per call, so some Career Compass tools are reached through a group tool. Where a skill names one of these tools, call the group tool with {\"tool\": name, \"input\": arguments}.\n" +
+    groups.map(([g, , list]) => `\nTools reached through ${g}:\n` + list.map((t) => `- ${t.name}: ${t.description}\n  input schema: ${JSON.stringify(t.inputSchema || { type: "object" })}`).join("\n")).join("\n") + "\n</grouped_tools>";
+  return [...direct, ...groups.map(([g, p, list]) => dispatcher(g, p, list))].map(wrap);
+}
+async function toolLimit() {
+  try { const l = await cap.sample.limits(); return l?.tools ? Number(l.tools.maxCount) || 16 : 0; } catch { return 16; }
+}
+
 function strip(schema) { const s = JSON.parse(JSON.stringify(schema || { type: "object" })); delete s.$schema; return s; }
 function serverTools(turn) {
   const tools = srv.tools.map((t) => ({
     name: t.name, description: t.description, inputSchema: strip(t.inputSchema),
-    async execute(input) {
+    async execute(input, ctx) {
       if (needsOK(t.name, input)) {
-        const ok = state.allowAlways[t.name] || await askUser(turn, describeWrite(t.name, input || {}), JSON.stringify(input, null, 2), null, t.name);
+        // A tool call is cut off after 150 s; an Allow card left that long closes as "not answered".
+        const timeout = new Promise((r) => ctx?.signal?.addEventListener("abort", () => r("timeout"), { once: true }));
+        const ok = state.allowAlways[t.name] || await Promise.race([askUser(turn, describeWrite(t.name, input || {}), JSON.stringify(input, null, 2), null, t.name), timeout]);
+        if (ok === "timeout") { for (const a of turn.asks) if (!a.done) { a.done = true; a.resolve(false); } renderTurn(turn); return "The user didn't answer the Allow card in time, so nothing was written. In your reply, offer it again in one line."; }
         if (!ok) { turn.log.push(`${t.name}: declined by the user`); return "The user declined. Nothing was written."; }
       }
       addToolLine(turn, toolVerb(t.name, input));
@@ -338,13 +386,18 @@ function toolVerb(name, a = {}) {
 }
 
 // ─── The conversation ───────────────────────────────────────────────────────
+const INPUT_BYTES = 250000; // the platform's cap is 262144 bytes of text per call
+const enc = new TextEncoder();
+const bytes = (t) => enc.encode(t).length;
 function apiMessages() {
-  const msgs = [{ role: "user", content: systemBlock() + "\n\nReply only “Ready.” to this setup message." }, { role: "assistant", content: "Ready." }];
+  const setup = systemBlock() + (state.toolNote ? "\n\n" + state.toolNote : "") + "\n\nReply only “Ready.” to this setup message.";
+  const msgs = [{ role: "user", content: setup }, { role: "assistant", content: "Ready." }];
   let note = "";
   const turns = state.chat.filter((m) => m.role === "user" || (m.role === "bot" && m.text));
-  // Keep the newest turns within a budget; the setup block stays first.
-  let budget = 260000, kept = [];
-  for (let i = turns.length - 1; i >= 0; i--) { const len = (turns[i].api || turns[i].text || "").length; if (budget - len < 0 && kept.length) break; budget -= len; kept.unshift(turns[i]); }
+  // Keep the newest turns within the call's input cap (256 KiB of UTF-8 across all turns);
+  // the setup block stays first. Leave room for the app notes added below.
+  let budget = INPUT_BYTES - bytes(setup) - 12000, kept = [];
+  for (let i = turns.length - 1; i >= 0; i--) { const len = bytes(turns[i].api || turns[i].text || ""); if (budget - len < 0 && kept.length) break; budget -= len; kept.unshift(turns[i]); }
   if (kept[0]?.role === "bot") kept.shift();
   for (const m of kept) {
     if (m.role === "user") { msgs.push({ role: "user", content: (note ? `(App note: in your previous reply you called ${note}.)\n\n` : "") + (m.api || m.text) }); note = ""; }
@@ -376,12 +429,16 @@ async function canAsk() {
 }
 /** Turns a failed request into what happened and what to do next. Nothing the user typed is lost. */
 function askError(e) {
-  if (e?.code === "not_granted") return { msg: "Career Compass doesn't have your permission to ask Claude yet, so nothing was sent.", next: "Press Try again and choose Allow when claude.ai asks. If no prompt appears, reload the page." };
+  if (e?.code === "not_granted") return { msg: "Career Compass doesn't have your permission to ask Claude yet, so nothing was sent.", next: "Reload the page and choose Allow when claude.ai asks. Your message is kept.", noRetry: true };
   if (e?.code === "rate_limited") {
     const s = Number(e.retryAfter ?? e.retryAfterSeconds); const wait = s > 0 ? `about ${Math.ceil(s / 60) > 1 ? Math.ceil(s / 60) + " minutes" : Math.max(1, Math.round(s)) + " seconds"}` : "a minute";
     return { msg: "Claude has had too many requests from this page in a short time.", next: `Your message is kept. Wait ${wait}, then press Try again.` };
   }
   if (e?.code === "unavailable" || e?.code === "not_available") return { msg: NO_SAMPLE, next: NO_SAMPLE_NEXT };
+  if (["invalid_request", "transform_error", "tools_unavailable", "queue_overflow"].includes(e?.code)) return { msg: "Career Compass sent Claude a request it couldn't take" + (e?.message ? ` (${e.message})` : "") + ".", next: "Trying again won't help with this one. It's a bug in the app: use Report a problem, or tell whoever shared it.", noRetry: true };
+  if (e?.code === "prompt_too_large") return { msg: "That's more text than Claude can take in one message" + (e?.message ? ` (${e.message})` : "") + ".", next: "Paste less (a résumé and one posting are usually under 30 KB), or press New conversation. Your history and board are kept.", noRetry: true };
+  if (e?.code === "sampling_disabled") return { msg: "Claude isn't available to this page for your account.", next: "Your organization may have turned it off for artifacts.", noRetry: true };
+  if (e?.code === "refused" || e?.code === "empty_completion") return { msg: "Claude didn't answer that one.", next: "Rephrase it or ask for less at a time." };
   return { msg: "Something went wrong asking Claude" + (e?.message || e?.code ? ` (${e.message || e.code})` : "") + ".", next: "Your message is kept: press Try again. If it keeps failing, reload the page." };
 }
 async function send({ text = "", api = null, display = null, cmd = null, files = [], label = null, extra = null } = {}) {
@@ -409,15 +466,22 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
   if (pastedCard) setCard(pastedCard, "pasted");
   const ctrl = new AbortController(); state.abort = ctrl;
   try {
-    const tools = [...serverTools(turn), ...(await connectorTools(turn))];
-    const opts = { tools, signal: ctrl.signal, cache: false, onText: ({ text: t }) => { turn.text = t; schedule(turn); } };
+    const conn = await connectorTools(turn);
+    const max = await toolLimit();
+    const tools = max ? fitTools([...serverTools(turn), ...conn], max, new Set(conn.map((t) => t.name))) : [];
+    if (!max) state.toolNote = "<grouped_tools>\nThis view can't run tools, so no Career Compass tool is available this turn: work from what the user pasted, and say plainly that saving and tracking aren't available here.\n</grouped_tools>";
+    const opts = { signal: ctrl.signal, cache: false, onText: ({ text: t }) => { turn.text = t; schedule(turn); } };
+    if (tools.length) opts.tools = tools;
     if (images.length) { try { if ((await cap.sample.limits()).images) opts.images = images; } catch { /* no images */ } }
-    const res = await cap.sample(apiMessages(), opts);
+    const input = apiMessages();
+    const size = input.reduce((n, m) => n + bytes(m.content), 0);
+    if (size > 262144) throw { code: "prompt_too_large", message: `${Math.round(size / 1024)} KB; the limit is 256 KB` };
+    const res = await cap.sample(input, opts);
     turn.text = res.text || turn.text;
     if (res.truncated) turn.note = "This reply hit its length limit. Say “continue” for the rest.";
   } catch (e) {
     if (ctrl.signal.aborted || e?.name === "AbortError") turn.note = "Stopped.";
-    else { const x = askError(e); turn.error = x.msg; turn.next = x.next; }
+    else { const x = askError(e); turn.error = x.msg; turn.next = x.next; turn.noRetry = !!x.noRetry; }
     if (e?.text && !turn.text) turn.text = e.text;
   } finally {
     turn.pending = false; state.busy = false; state.abort = null; setBusy(false);
@@ -468,7 +532,7 @@ function renderTurn(turn) {
     : `<div class="ask" data-ask="${k}" tabindex="-1" role="group" aria-labelledby="ask-${i}-${k}"><b id="ask-${i}-${k}">${esc(a.title)}</b>${a.note ? `<div class="small muted">${esc(a.note)}</div>` : ""}<details><summary>Exactly what will be ${a.toolName ? "saved" : "run"}</summary><pre>${esc(a.detail)}</pre></details><div class="acts"><button class="btn small" data-ok="1">Allow</button><button class="btn ghost small" data-ok="0">Don't allow</button>${a.toolName ? `<label class="small"><input type="checkbox" data-always> Don't ask again for this kind of change</label>` : ""}</div></div>`).join("");
   const dls = (turn.downloads || []).map((d, k) => `<button class="btn ghost small dl" data-dl="${k}">Download ${esc(d.filename)}</button>`).join("");
   const body = turn.text ? `<div class="md">${md(turn.text)}</div>` : (turn.pending && !(turn.asks || []).some((a) => !a.done) ? `<span class="dots" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>` : "");
-  const foot = `${turn.note ? `<p class="muted small">${esc(turn.note)}</p>` : ""}${turn.error ? `<div class="err" role="alert"><b>${esc(turn.error)}</b>${turn.next ? `<span class="next">Next: ${esc(turn.next)}</span>` : ""} <button class="link" data-retry>Try again</button></div>` : ""}`;
+  const foot = `${turn.note ? `<p class="muted small">${esc(turn.note)}</p>` : ""}${turn.error ? `<div class="err" role="alert"><b>${esc(turn.error)}</b>${turn.next ? `<span class="next">Next: ${esc(turn.next)}</span>` : ""}${turn.noRetry ? "" : ` <button class="link" data-retry>Try again</button>`}</div>` : ""}`;
   const parts = { lines, body, asks, dls: dls ? `<div>${dls}</div>` : "", foot };
   for (const [k, h] of Object.entries(parts)) { const p = el.querySelector(`[data-part="${k}"]`); if (p && p._h !== h) { p.innerHTML = h; p._h = h; } }
   el.setAttribute("aria-busy", turn.pending ? "true" : "false");
