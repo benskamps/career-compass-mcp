@@ -631,6 +631,9 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
     if (turn.gen !== (state.gen || 0)) { renderThread(); return true; } // deleted meanwhile: keep nothing
     if (!turn.text && !turn.error && !turn.note) { turn.error = "No answer came back."; turn.next = "Press Try again."; }
     renderTurn(turn); persistChat(); renderAllData(); renderKeepAsk();
+    // Bring the finished reply into view: its start, under the header, when it begins below the fold.
+    const el = $(`.msg.bot[data-i="${state.chat.indexOf(turn)}"]`);
+    if (el && currentView() === "ask" && el.getBoundingClientRect().top > window.innerHeight * 0.6) el.scrollIntoView({ block: "start", behavior: scrollMode() });
     // A card in Claude's reply becomes "Your card" only when the person asked for a card,
     // never because pasted text (a posting, an email) contained one.
     const askedCard = /\bcard\b/i.test(pasted ? "" : (display ?? typed));
@@ -1025,7 +1028,7 @@ function addRoleForm() {
 async function renderToday() {
   const r = await srv.digest(); const text = (r.content || []).map((c) => c.text).join("\n");
   // The digest names roles by board id for Claude ("ID: 7edb715a"); people don't need it.
-  $("#digest").innerHTML = md(text.replace(/^# Today — [\d-]+\s*/, "").replace(/\n_?Career Compass has no telemetry[\s\S]*$/, "")
+  $("#digest").innerHTML = md(text.replace(/^# Today(?: — [\d-]+)?\s*/, "").replace(/\n_?Career Compass has no telemetry[\s\S]*$/, "")
     .replace(/\s*\(ID:\s*[\w-]+\)/g, "").replace(/,\s*ID:\s*[\w-]+(?=\))/g, ""));
   const st = await srv.stats(); const apps = srv.getStore().pipeline.applications;
   const rows = [["Tracked", st.total], ["Applications sent", st.sent], ["Active", st.active], ["In conversation", st.inConversation], ["Offers", st.offers], ["Response rate", st.sent ? st.responseRate + "%" : "no applications sent yet"]];
