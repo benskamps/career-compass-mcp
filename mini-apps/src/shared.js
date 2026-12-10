@@ -3,7 +3,7 @@
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 /** A model value as plain text: strings and numbers only (an object or array becomes ""). */
-const str = (v, max = 600) => (typeof v === "string" ? v : typeof v === "number" && isFinite(v) ? String(v) : "").trim().slice(0, max);
+const str = (v, max = 600) => { const t = (typeof v === "string" ? v : typeof v === "number" && isFinite(v) ? String(v) : "").trim(); return t.length > max ? t.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : t; };
 const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 const objs = (a) => (Array.isArray(a) ? a.filter(isObj) : []);
 const bytes = (s) => new TextEncoder().encode(String(s)).length;

@@ -99,6 +99,7 @@ function coachHTML(c) {
   return `<div class="coach"><p><b>What worked</b>${esc(str(c.worked, 300))}</p><p><b>What to change</b>${esc(str(c.change, 300))}</p>${str(c.tighter) ? `<div class="tight"><b>A tighter line</b><br>${esc(str(c.tighter, 800))}</div>` : ""}</div>`;
 }
 let timer = 0;
+const noLabel = (t) => t.replace(/^\s*(practice\s+)?(pushback|recruiter)\s*(\d+)?\s*:\s*/i, "");
 function clock() { clearInterval(timer); timer = setInterval(() => { const el = $("#clk"); if (!el) return clearInterval(timer); const s = Math.floor((Date.now() - S.t0) / 1000); el.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }, 1000); }
 function renderField() {
   stopMic();
@@ -131,6 +132,7 @@ function renderField() {
   bindMic($("#micBtn"), "reply");
   $("#ansForm").onsubmit = (e) => { e.preventDefault(); reply(); };
   $("#endBtn").onclick = finish;
+  if (!S.t0) S.t0 = Date.now();
   say(S.cur); clock();
 }
 function renderLog() { $("#log").innerHTML = S.turns.map((t) => `<details><summary>Recruiter: ${esc(t.r)}</summary><p class="note" style="margin:8px 0">You: ${esc(t.a)}</p>${coachHTML(t.coach)}</details>`).join(""); }
@@ -179,12 +181,12 @@ function fail(e) { if (e?.code === "cancelled" || e?.code === "no_sample") retur
 async function begin() {
   if (S.busy) return;
   S.gen++; S.ctl?.abort();
-  S.turns = []; S.cur = null; S.final = null; S.phase = "live"; S.t0 = Date.now(); renderLog(); renderField(); busy("The recruiter is dialing…");
+  S.turns = []; S.cur = null; S.final = null; S.phase = "live"; S.t0 = 0; renderLog(); renderField(); busy("The recruiter is dialing…");
   try {
     const r = await call(`\nTask: open the call as the recruiter in one or two sentences, then stop so they can make their ask. JSON: {"recruiter":""}`);
     if (r === null) return;
     if (!isObj(r) || !str(r.recruiter)) throw { code: "invalid_json" };
-    S.cur = str(r.recruiter, 600); renderField(); announce("Recruiter: " + S.cur); showNext(".call", "#reply");
+    S.cur = noLabel(str(r.recruiter, 600)); renderField(); announce("Recruiter: " + S.cur); showNext(".call", "#reply");
   } catch (e) { reset(); fail(e); } // back to the setup, with everything typed still there
 }
 async function reply() {
@@ -200,7 +202,7 @@ async function reply() {
 ${fence(ans)}
 </answer>
 
-Task: coach that reply, then ${last ? "close the call as the recruiter in one line (no new pushback)" : "give the recruiter's next line: exactly one pushback, framed as practice"}.
+Task: coach that reply, then ${last ? "close the call as the recruiter in one line (no new pushback)" : "give the recruiter's next line: exactly one pushback, in the recruiter's own words with no label or prefix"}.
 - coach.worked: what worked, one sentence. coach.change: what to change, one sentence. coach.tighter: a tighter line in their own words, built only on a reason that is true for them from what they told you, with [confirm: ...] where something is missing.
 - Pushbacks to draw from, one at a time, not repeating: "that's the top of the band", "what number did you have in mind?", "we need an answer by [their deadline]", "if we get there, will you sign today?". When the base won't move, let them practice asking about other parts they care about, as questions, not as things the employer will grant.
 JSON: {"coach":{"worked":"","change":"","tighter":""},"recruiter":""}`);
@@ -208,7 +210,7 @@ JSON: {"coach":{"worked":"","change":"","tighter":""},"recruiter":""}`);
     if (!isObj(r) || !isObj(r.coach)) throw { code: "invalid_json" };
     S.turns.push({ r: said, a: ans, coach: r.coach }); renderLog();
     if (last) return finish();
-    S.cur = str(r.recruiter, 600) || "Let me take that back to the team."; renderField(); announce("Recruiter: " + S.cur); showNext(".call", "#reply");
+    S.cur = noLabel(str(r.recruiter, 600)) || "Let me take that back to the team."; renderField(); announce("Recruiter: " + S.cur); showNext(".call", "#reply");
   } catch (e) { fail(e); renderField(); $("#reply").value = a; $("#reply").focus(); }
 }
 async function finish() {
