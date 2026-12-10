@@ -21,7 +21,7 @@ you to, choose **Make your own** to get a private copy under your own account th
 empty. It's a page
 that runs Career Compass's own tools and skills, so you can do a fit check, keep a tracker
 of your applications, tailor a résumé and prep an interview without adding anything. What
-you save is kept under your own Claude account, where nobody else can read it, and the app keeps no
+you save is kept under your own Claude account, in a private area for each person, and the app keeps no
 telemetry ([Privacy](PRIVACY.md#in-the-career-compass-app)).
 
 The app can't search the web, so for finding openings or researching a company it hands you
