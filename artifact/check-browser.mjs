@@ -58,6 +58,22 @@ try {
     assert.match(request.messages.at(-1).content, /Platform engineer at Example Co/);
     assert.match(request.messages.at(-1).content, /only the résumé supplied in this message/);
     assert.deepEqual(request.tools, []);
+    await page.getByRole("tab", { name: "Board" }).click();
+    await page.locator("#addRole").click();
+    assert.equal(await page.getByLabel("Stage").inputValue(), "discovered");
+    assert.equal(await page.getByLabel("Date found (optional)").inputValue(), "");
+    await page.locator("#aCo").fill("Example Co");
+    await page.locator("#aRole").fill("Platform engineer");
+    await page.locator("#aGo").click();
+    await page.getByText("Platform engineer", { exact: true }).waitFor();
+    await page.waitForFunction(() => {
+      const snapshot = JSON.parse(localStorage.getItem("career-compass-artifact-v1"));
+      return snapshot?.store?.pipeline?.applications?.length === 1;
+    });
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("career-compass-artifact-v1")).store.pipeline.applications[0]);
+    assert.equal(saved.status, "discovered");
+    assert.equal(saved.dateApplied, undefined);
+    assert.equal(saved.dateDiscovered, undefined);
     assert.deepEqual(errors, []);
     await page.close();
   }
