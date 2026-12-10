@@ -2,7 +2,7 @@
 
 **Rounds recorded:** 2
 **Journal entries linked to this process:** 2
-**Next round:** not specified — infer it
+**Next round:** panel on 2026-11-18 with David Kim, Head of Clinical Ops, VP Engineering (on the board; not yet happened)
 
 **Application context:**
 - Status: interviewing
@@ -79,7 +79,7 @@ the highest-probability next questions, because the interviewer already flagged 
 ### 4. Untested Gaps
 Cross the posting's requirements (as you understand the role) against what the rounds have actually
 probed. What has nobody asked about yet? Rank these by how likely the next round is to reach
-for them, and say which stage would typically reach for each.
+for them, given that the next round is a panel.
 
 ### 5. Likely Next-Round Questions (ranked)
 8-12 concrete questions the next interviewer is most likely to ask, ordered by probability.

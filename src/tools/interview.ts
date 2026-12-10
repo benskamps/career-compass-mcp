@@ -11,6 +11,7 @@ import {
   storiesAlreadyHeard, RECORD_STORY_USE, type StoryAudience,
 } from "./career-context.js";
 import { sameCompany, sameRole } from "./names.js";
+import { clockNow } from "../clock.js";
 import { KB_OVER_PASTED, PASTED_RESUME_CLOSE, workFromPastedResume } from "./opportunity.js";
 import type { Application, CareerData, InterviewRound, JournalEntry, Pipeline } from "../schemas/career-schema.js";
 
@@ -266,6 +267,18 @@ ${TRUTH_RULE}`,
         return { content: [{ type: "text", text: noCareerDataMessage() }] };
       }
 
+      // A round already on the board with a date from today on is the next round,
+      // unless the caller named one.
+      const d = clockNow();
+      const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const upcoming = rounds
+        .filter((r) => r.date && r.date.slice(0, 10) >= todayIso)
+        .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""))[0];
+      if (!nextRoundType && upcoming) nextRoundType = upcoming.type;
+      const nextRoundLine = nextRoundType
+        ? `${nextRoundType.replace(/_/g, " ")}${upcoming && upcoming.type === nextRoundType ? ` on ${upcoming.date!.slice(0, 10)}${upcoming.interviewers.length ? ` with ${upcoming.interviewers.join(", ")}` : ""} (on the board; not yet happened)` : ""}`
+        : "not specified — infer it";
+
       const journal = matchingJournal(career.journal, applicationId, company, role);
       const timeline = buildTimeline(rounds, journal);
       const told = storiesToldInProcess(career, {
@@ -281,7 +294,7 @@ ${TRUTH_RULE}`,
 
 **Rounds recorded:** ${rounds.length}
 **Journal entries linked to this process:** ${journal.length}
-**Next round:** ${nextRoundType ? nextRoundType.replace(/_/g, " ") : "not specified — infer it"}
+**Next round:** ${nextRoundLine}
 ${appContext ? `\n**Application context:**\n${appContext}` : ""}
 
 ## The Arc So Far

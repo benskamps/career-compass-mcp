@@ -466,6 +466,30 @@ describe("C12 · story bank and who heard what", () => {
   });
 });
 
+describe("interview_arc reads the next round from the board", () => {
+  beforeEach(async () => {
+    await saveCareerSection("profile", PROFILE);
+    await saveCareerSection("experience", [role(1, 1)]);
+    await pipeline([app({
+      id: "n1", company: "Northwind", status: "interviewing", dateApplied: "2026-01-05",
+      interviewRounds: [
+        { type: "phone_screen", date: "2026-01-20", interviewers: ["Recruiter"] },
+        { type: "behavioral", date: "2999-01-15", interviewers: ["Peer"] },
+      ],
+    })]);
+  });
+
+  it("an upcoming round on the board is the next round", async () => {
+    const { text } = await call("interview_arc", { applicationId: "n1" });
+    expect(text).toContain("**Next round:** behavioral on 2999-01-15 with Peer (on the board; not yet happened)");
+  });
+
+  it("a round the caller names still wins", async () => {
+    const { text } = await call("interview_arc", { applicationId: "n1", nextRoundType: "final" });
+    expect(text).toContain("**Next round:** final\n");
+  });
+});
+
 // ─── C15 ──────────────────────────────────────────────────────────────────────
 
 describe("C15 · evaluate_offer compares recorded offers and offers to save the deadline", () => {
