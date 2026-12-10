@@ -13,9 +13,8 @@ const localISO = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)
 const dayOf = (t) => { const ms = Date.parse(t); return Number.isFinite(ms) && /T/.test(String(t)) ? localISO(new Date(ms)) : String(t ?? "").slice(0, 10); };
 const longDate = (d = new Date()) => d.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 
-// The server's .ics line folding measures with Buffer.byteLength, which browsers
-// don't have; without this every calendar download with an event in it threw.
-if (typeof window.Buffer === "undefined") window.Buffer = { byteLength: (str) => new TextEncoder().encode(String(str)).length };
+// No window.Buffer here: a page-wide stand-in made the .docx library think it ran in
+// Node and every résumé download threw. The .ics folding now measures with TextEncoder.
 let srv = null;
 const cap = { sample: null, db: null, user: null, mcp: null, downloads: null, dictation: null };
 const state = { chat: [], card: null, loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false };
@@ -57,6 +56,47 @@ function setSaveState(kind, text) {
   el.querySelector("span").textContent = text; el.title = text;
 }
 function withTimeout(p, ms) { return Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error("timeout")), ms))]); }
+// Which tab wrote a doc: a write from this tab never counts as "changed elsewhere".
+const TAB = Math.random().toString(36).slice(2, 10);
+const unsure = (snap) => !snap.exists && snap.metadata?.fromCache;
+/** The first snapshot that came from the server, not the cache; null after 10 s. */
+function serverSnap(ref) {
+  return new Promise((res) => {
+    let off = () => {}; const t = setTimeout(() => { off(); res(null); }, 10000);
+    try { off = ref.onSnapshot((x) => { if (!x.metadata?.fromCache) { clearTimeout(t); off(); res(x); } }, () => { clearTimeout(t); res(null); }); }
+    catch { clearTimeout(t); res(null); }
+  });
+}
+/** One subscription per doc: picks up what another tab or device saved, and ends a hold. */
+function watchAccount(col) {
+  const newer = (x, rev) => x.exists && x.data().by !== TAB && (x.data().rev ?? 0) >= rev && ((x.data().rev ?? 0) > rev || x.data().by);
+  try {
+    col.doc("cc-data").onSnapshot((x) => {
+      if (x.metadata?.fromCache || x.metadata?.hasPendingWrites) return;
+      if (state.hold) {
+        state.hold = false;
+        if (state.dirty) { conflict(); return; }
+        adoptData(x); setSaveState("account", "Saved privately to your Claude account"); return;
+      }
+      if (!newer(x, state.rev)) return;
+      if (state.dirty || state.busy) conflict(); else { adoptData(x); toast("Updated with changes from another tab or device."); }
+    }, () => {});
+    col.doc("cc-chat").onSnapshot((x) => {
+      if (x.metadata?.fromCache || x.metadata?.hasPendingWrites || state.hold) return;
+      if (!newer(x, state.chatRev) || state.busy || chatTimer) return;
+      state.chatRev = x.data().rev ?? 0; state.chat = keptChat(x.data().v || []); renderThread(); showChat();
+    }, () => {});
+  } catch { /* no live updates here; the revision check still guards writes */ }
+}
+function adoptData(x) {
+  const v = x.exists ? x.data().v || {} : {}; state.rev = x.exists ? x.data().rev ?? 0 : 0;
+  srv.setStore(x.exists ? unpackData(v) : null); state.card = v.card ?? null; if (v.privacy) PV.load(v.privacy);
+  renderAllData();
+}
+function conflict() {
+  state.conflict = true; clearTimeout(saveTimer);
+  setSaveState("conflict", "Changed in another tab or device. Reload to get the latest; changes here aren't saved until then.");
+}
 async function loadAll() {
   let data = null, chat = null;
   try {
@@ -67,10 +107,15 @@ async function loadAll() {
   if (cap.db && uid) {
     try {
       const col = cap.db.collection("data/users/" + uid);
-      const [ds, cs] = await withTimeout(Promise.all([col.doc("cc-data").get(), col.doc("cc-chat").get()]), 10000);
-      chat = cs.exists ? cs.data().v ?? null : null;
+      let [ds, cs] = await withTimeout(Promise.all([col.doc("cc-data").get(), col.doc("cc-chat").get()]), 10000);
+      // A cached "not found" doesn't mean nothing is stored (new device, cold cache).
+      // Ask the server; until it answers, nothing is written anywhere.
+      if (unsure(ds)) ds = await serverSnap(col.doc("cc-data"));
+      if (cs && unsure(cs)) cs = await serverSnap(col.doc("cc-chat"));
+      if (!ds || !cs) throw Object.assign(new Error("account unsure"), { hold: true });
+      chat = cs.exists ? cs.data().v ?? null : null; state.chatRev = cs.exists ? cs.data().rev ?? 0 : 0;
       if (ds.exists) {
-        const v = ds.data().v || {};
+        const v = ds.data().v || {}; state.rev = ds.data().rev ?? 0;
         data = unpackData(v); state.card = v.card ?? null; PV.load(v.privacy);
       } else {
         // Earlier builds kept one doc per section: fold them into cc-data, then remove them.
@@ -79,9 +124,17 @@ async function loadAll() {
         if (Object.keys(parts).length) { data = joinLegacy(parts); state.card = parts.card?.v ?? null; state.migrate = true; }
       }
       setSaveState("account", "Saved privately to your Claude account");
-    } catch (e) { cap.db = null; }
+      watchAccount(col);
+    } catch (e) {
+      if (e?.hold) {
+        // Keep the account, but write nothing until a server answer arrives (watchAccount takes it).
+        state.hold = true; data = null; chat = null;
+        setSaveState("hold", "Couldn't reach your account yet. Nothing is saved until it answers.");
+        watchAccount(cap.db.collection("data/users/" + uid));
+      } else cap.db = null;
+    }
   }
-  if (!cap.db || !uid) {
+  if (!state.hold && (!cap.db || !uid)) {
     try { const raw = JSON.parse(localStorage.getItem(LS) || "null"); if (raw) { data = raw.store; chat = raw.chat; state.card = raw.card ?? null; PV.load(raw.privacy); } } catch { /* no storage */ }
     setSaveState("local", "Saved in this browser only");
   }
@@ -90,22 +143,37 @@ async function loadAll() {
   state.loaded = true;
 }
 function persist() {
-  if (!state.loaded) return;
+  if (!state.loaded || state.hold || state.conflict) return;
+  state.dirty = true;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
+  saveTimer = setTimeout(() => { saveTimer = null; saveData(); }, 700);
+}
+/** Saves now; true once the account (or this browser, when there's no account) holds it. */
+async function saveData() {
+  {
+    if (!state.loaded || state.hold || state.conflict) return false;
     const s = srv.getStore();
     // Right after Delete everything, opening a view must not quietly write an empty record back.
     const pv = PV.get();
-    if (state.wiped && isEmptyStore(s) && !state.card && pv.keepChat === null && pv.redact && !pv.privateMode) return;
+    if (state.wiped && isEmptyStore(s) && !state.card && pv.keepChat === null && pv.redact && !pv.privateMode) { state.dirty = false; return true; }
     state.wiped = false;
     // Private mode: only the choice itself is kept, never the data.
-    const doc = PV.get().privateMode ? { v: { privacy: PV.get() } } : packData(s);
+    const doc = { ...(PV.get().privateMode ? { v: { privacy: PV.get() } } : packData(s)), rev: state.rev + 1, by: TAB };
     if (cap.db && uid) {
       const col = cap.db.collection("data/users/" + uid);
-      try { await col.doc("cc-data").set(doc); } catch (e) { setSaveState("local", "Couldn't save to your account; kept in this browser"); localSave(); return; }
+      try { await col.doc("cc-data").set(doc); state.rev = doc.rev; }
+      catch (e) {
+        setSaveState("local", "Couldn't save to your account just now. It will try again in a minute.");
+        clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; saveData(); }, 60000);
+        return false;
+      }
+      state.dirty = false;
+      if (state.storage !== "account" && !PV.get().privateMode) setSaveState("account", "Saved privately to your Claude account");
       if (state.migrate) { state.migrate = false; for (const k of LEGACY) { try { await col.doc("cc-" + k).delete(); } catch { /* left behind; harmless */ } } }
-    } else localSave();
-  }, 700);
+      return true;
+    }
+    localSave(); state.dirty = false; return true;
+  }
 }
 /** What is worth keeping of the conversation: a failed or unfinished reply (and the message
  * it answered) is dropped, so reopening never lands on an old error. */
@@ -130,7 +198,7 @@ function localSave() {
 /** The card is a copy of text already in the conversation (Claude's or the user's paste), kept beside it. */
 function persistCard() { persist(); }
 function persistChat() {
-  if (!state.loaded) return;
+  if (!state.loaded || state.hold) return;
   clearTimeout(chatTimer);
   chatTimer = setTimeout(async () => {
     // Saved only after the person says Keep it, and with contact details left out (privacy.js).
@@ -142,9 +210,10 @@ function persistChat() {
         const p = PV.get(); if ((p.keepChat === false || p.privateMode) && state.chatSaved !== false) { try { await ref.delete(); state.chatSaved = false; } catch { /* retried next time */ } }
         return;
       }
-      try { await ref.set({ v: chat }); state.chatSaved = true; } catch { localSave(); }
+      try { await ref.set({ v: chat, rev: state.chatRev + 1, by: TAB }); state.chatRev++; state.chatSaved = true; } catch { localSave(); }
     }
     else localSave();
+    chatTimer = null;
   }, 900);
 }
 
@@ -585,6 +654,11 @@ async function retryLast() {
   const u = state.chat[ui]; state.chat.splice(ui);
   await send({ api: u.api, display: u.text, label: u.label, extra: { cmd: u.cmd, files: u.files } });
 }
+// The composer is fixed to the bottom and grows (the Keep ask, attachments), so the
+// thread's end, Try again included, must stay above it: pad by its real height.
+if (window.ResizeObserver && $("#composer")) new ResizeObserver(() => {
+  const c = $("#composer"); $("#thread").style.paddingBottom = c.hidden || !c.offsetHeight ? "" : Math.max(240, c.offsetHeight + 24) + "px";
+}).observe($("#composer"));
 function showChat() {
   const has = state.chat.length > 0 && !state.fresh;
   $("#resumeChat").hidden = !(state.fresh && state.chat.length);
@@ -917,6 +991,7 @@ function renderPrivacy() {
   });
 }
 function saveLabel() {
+  if (state.storage === "hold" || state.storage === "conflict") return; // those messages stay until resolved
   if (PV.get().privateMode) setSaveState(state.storage, "Private mode: nothing is saved");
   else setSaveState(state.storage, state.storage === "account" ? "Saved privately to your Claude account" : "Saved in this browser only");
 }
@@ -934,7 +1009,8 @@ $("#keepAsk")?.addEventListener("click", (e) => {
 });
 /** Deletes everything this app keeps for the person, then reads storage back to check. */
 async function wipeAll() {
-  clearTimeout(saveTimer); clearTimeout(chatTimer);
+  if (state.busy) state.abort?.abort(); // a running turn could write roles back afterwards
+  clearTimeout(saveTimer); clearTimeout(chatTimer); state.dirty = false; state.conflict = false;
   state.loaded = false; // nothing may write while this runs
   srv.setStore(null); state.chat = []; state.card = null; PV.load(null);
   for (const k of Object.keys(state.allowAlways)) delete state.allowAlways[k];
@@ -1203,7 +1279,15 @@ $("#weekBtn").onclick = () => { setView("ask"); send({ cmd: "week", text: "" });
 $("#sweepBtn").onclick = () => pickAction("sweep");
 $("#icsBtn").onclick = async (e) => { const c = await srv.calendar(); if (!c.events) { $("#icsNote").textContent = "No upcoming interviews, follow-ups or offer deadlines on your board yet."; return; } doDownload({ kind: "calendar", filename: "career-compass.ics" }, e.target); $("#icsNote").textContent = `${c.events} date${c.events > 1 ? "s" : ""}: open the file to add them to your calendar.`; };
 $("#exportBtn").onclick = async (e) => { const t = JSON.stringify(srv.getStore(), null, 2); try { await navigator.clipboard.writeText(t); e.target.textContent = "Copied"; } catch { textBox("Your data", "Select all and copy.", "Close", () => {}); $("#mText").value = t; } setTimeout(() => (e.target.textContent = "Copy all as JSON"), 1600); };
-$("#importBtn").onclick = () => textBox("Import", "Paste data copied with “Copy all as JSON”. It replaces what's saved now. To bring in a Career Compass card instead, use Paste a card under Your card.", "Replace with this", (v) => { try { const d = JSON.parse(v); if (!d || typeof d !== "object" || !d.pipeline) throw 0; srv.setStore(d); persist(); renderAllData(); toast("Imported."); } catch { toast("That isn't Career Compass data. Nothing changed."); } });
+$("#importBtn").onclick = () => textBox("Import", "Paste data copied with “Copy all as JSON”. It replaces what's saved now. To bring in a Career Compass card instead, use Paste a card under Your card.", "Replace with this", async (v) => {
+  let d; try { d = JSON.parse(v); } catch { toast("That isn't valid JSON. Nothing changed."); return; }
+  const bad = srv.validateStore(d);
+  if (bad) { toast(`That isn't Career Compass data (${bad} doesn't fit). Nothing changed.`, 8000); return; }
+  const prev = srv.getStore(); clearTimeout(saveTimer);
+  srv.setStore(d); state.dirty = true;
+  if (await saveData()) { renderAllData(); toast("Imported and saved."); }
+  else { srv.setStore(prev); state.dirty = false; renderAllData(); toast("Couldn't save the import, so nothing changed.", 6000); }
+});
 $("#resumeChatBtn").onclick = () => { state.fresh = false; showChat(); renderThread(); scrollEnd(); };
 $("#wipeBtn").onclick = () => confirmBox("Delete everything Career Compass has saved for you: your history, board, journal, earlier versions, card, conversation and privacy settings? This can't be undone.", "Delete everything", async () => {
   const r = await wipeAll();

@@ -16,23 +16,27 @@ const emph = (s) => s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>").repla
 // URL characters: no whitespace, no brackets of any kind, no quotes, backticks or
 // asterisks. Underscores stay (utm_source, job_id); a bare URL can't end in one.
 const URLC = "[^\\s()<>\\[\\]\"'`*\\u0000]";
-const MDLINK = new RegExp(`\\[([^\\]\\n\\u0000]+)\\]\\((https:\\/\\/${URLC}+)\\)`, "g");
+const MDLINK = new RegExp(`\\[([^\\[\\]\\n\\u0000]{1,300})\\]\\((https:\\/\\/${URLC}{1,2000})\\)`, "g");
 const BARE = new RegExp(`(^|[\\s(])(https:\\/\\/${URLC}*[^\\s()<>\\[\\]"'\`*_\\u0000.,;:!?])`, "g");
 function inline(t) {
   const slots = [];
   const put = (html) => { slots.push(html); return `\u0000${slots.length - 1}\u0000`; };
   let s = String(t ?? "").replace(/\u0000/g, "");
   s = s.replace(/`([^`\n]+)`/g, (_, c) => put(`<code>${esc(c)}</code>`));
-  s = s.replace(MDLINK, (m, a, u) => { const h = safeHref(u); return h ? put(`<a href="${esc(h)}" target="_blank" rel="noopener">${emph(esc(a))}</a>`) : m; });
-  s = s.replace(BARE, (m, p, u) => { const h = safeHref(u); return h ? p + put(`<a href="${esc(h)}" target="_blank" rel="noopener">${esc(u)}</a>`) : m; });
+  // The real host and full address are added on the page by privacy.js (markLink).
+  s = s.replace(MDLINK, (m, a, u) => { const h = safeHref(u); return h ? put(`<a href="${esc(h)}" target="_blank" rel="noopener noreferrer">${emph(esc(a))}</a>`) : m; });
+  s = s.replace(BARE, (m, p, u) => { const h = safeHref(u); return h ? p + put(`<a href="${esc(h)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>`) : m; });
   s = emph(esc(s));
   for (let n = 0; n < 3 && s.includes("\u0000"); n++) s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => slots[+i] ?? "");
   return s.replace(/\u0000/g, "");
 }
-function md(src) {
+// Nested quotes and lists stop nesting here (5,000 ">" used to overflow the stack).
+const MAX_DEPTH = 8;
+function md(src, depth = 0) {
   const out = []; const lines = String(src ?? "").replace(/\r/g, "").split("\n");
   let i = 0;
-  const isTableSep = (l) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
+  // Split-and-test, not one regex: adjacent \s* runs backtracked quadratically on long lines.
+  const isTableSep = (l) => { if (!l.includes("-")) return false; const t = l.trim().replace(/^\|/, "").replace(/\|$/, ""); return t.split("|").every((c) => /^:?-{2,}:?$/.test(c.trim())); };
   const cells = (l) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
   while (i < lines.length) {
     const l = lines[i];
@@ -52,7 +56,7 @@ function md(src) {
       out.push(`<table><thead><tr>${head.map((h) => `<th>${inline(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
       continue;
     }
-    if (/^\s*>/.test(l)) { const buf = []; while (i < lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/, "")); out.push(`<blockquote>${md(buf.join("\n"))}</blockquote>`); continue; }
+    if (/^\s*>/.test(l)) { const buf = []; while (i < lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/, "")); out.push(depth < MAX_DEPTH ? `<blockquote>${md(buf.join("\n"), depth + 1)}</blockquote>` : `<blockquote><p>${buf.map(inline).join("<br>")}</p></blockquote>`); continue; }
     if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) {
       const ordered = /^\s*\d/.test(l); const items = [];
       while (i < lines.length && (/^\s*([-*+]|\d+[.)])\s+/.test(lines[i]) || (/^\s{2,}\S/.test(lines[i]) && items.length))) {
@@ -61,7 +65,7 @@ function md(src) {
         i++;
       }
       const tag = ordered ? "ol" : "ul";
-      out.push(`<${tag}>${items.map((it) => `<li>${inline(it[0])}${it.length > 1 ? md(it.slice(1).join("\n")) : ""}</li>`).join("")}</${tag}>`);
+      out.push(`<${tag}>${items.map((it) => `<li>${inline(it[0])}${it.length > 1 ? (depth < MAX_DEPTH ? md(it.slice(1).join("\n"), depth + 1) : `<p>${it.slice(1).map(inline).join("<br>")}</p>`) : ""}</li>`).join("")}</${tag}>`);
       continue;
     }
     const buf = [];
