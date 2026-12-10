@@ -25,7 +25,8 @@ The user wants today's job-search digest: the one thing to do first, then the re
 - If the pipeline is empty, say so in one line and ask for one thing: "Tell me one role
   you've applied to or are considering (company and title) and I'll start tracking it."
   That is the whole reply. When they answer, show the `pipeline_add` calls as one batch,
-  make them after one yes, then give the first digest (`pipeline_view` `next_actions`) in
+  using `discovered` for roles they are considering and `applied` only when they say they applied.
+  Make them after one yes, then give the first digest (`pipeline_view` `next_actions`) in
   the same reply. Since these were their first applications, end with the career-compass
   skill's one-time morning briefing offer.
 - If the search has ended in an accepted offer, offer the career-compass skill's landing
