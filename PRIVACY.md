@@ -23,7 +23,8 @@ nothing. Details under [In claude.ai chat](#in-claudeai-chat).
 
 The Career Compass app (https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM) runs the same tools in a page inside Claude, with nothing to
 install. What you save there is kept under your own Claude account, in an area only you can
-read. Details under [In the Career Compass app](#in-the-career-compass-app).
+read. The one exception is a small anonymous first-use tally, which you can turn off.
+Details under [In the Career Compass app](#in-the-career-compass-app).
 
 ---
 
@@ -136,6 +137,11 @@ There:
 - if you have connected Gmail, Google Calendar or Microsoft 365 in Claude and allow the page
   to use them, it searches and reads messages and events to find replies and interviews. It
   does not send mail or change your calendar;
+- to learn whether Career Compass helps, the app keeps one small tally per person that the
+  page's owner can read. It holds three things: the day you first opened the app, whether
+  you came back on a later day, and whether you got a fit verdict. Nothing you write is in
+  it, and it is filed under an id that does not carry your name or email. You can turn it
+  off on the app's Data tab, which also empties it, and "Delete everything" does the same;
 - Career Compass makes no other network requests, and the app has no web search.
 
 ## Untrusted text
