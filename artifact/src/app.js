@@ -47,7 +47,14 @@ const LEGACY = ["career", "pipeline", "journal", "meta", "card"];
 // The roles looked at lately (visits.recent) are part of picking up where you left
 // off, so they're kept only when the person chose to keep the conversation.
 const keptVisits = (v) => (v && !PV.keepsChat() ? { version: v.version, lastSeen: v.lastSeen, seenDigest: v.seenDigest } : v);
-function packData(s) { return { v: { career: s.career, pipeline: s.pipeline, journal: s.journal, visits: keptVisits(s.visits), backups: s.backups, card: state.card ?? null, privacy: PV.get() } }; }
+/** The card is saved when the person brought it in with Paste a card, or chose to keep the
+ * conversation it came from; contact details are left out when they asked for that. */
+function cardToSave() {
+  const c = state.card; if (!c) return null;
+  if (c.source !== "pasted" && !PV.keepsChat()) return null;
+  return PV.get().redact ? { ...c, text: PV.redact(c.text) } : c;
+}
+function packData(s) { return { v: { career: s.career, pipeline: s.pipeline, journal: s.journal, visits: keptVisits(s.visits), backups: s.backups, card: cardToSave(), privacy: PV.get() } }; }
 function unpackData(v) { return { career: v?.career ?? {}, pipeline: v?.pipeline, journal: v?.journal ?? [], visits: v?.visits, backups: v?.backups }; }
 function joinLegacy(p) { return { career: p.career?.v ?? {}, pipeline: p.pipeline?.v, journal: p.journal?.v ?? [], visits: p.meta?.v?.visits, backups: p.meta?.v?.backups }; }
 function setSaveState(kind, text) {
@@ -124,11 +131,13 @@ async function loadAll() {
       if (ds.exists) {
         const v = ds.data().v || {}; state.rev = ds.data().rev ?? 0;
         data = unpackData(v); state.card = v.card ?? null; PV.load(v.privacy);
+        if (cs.exists && !v.privacy) state.legacyChat = true;
       } else {
         // Earlier builds kept one doc per section: fold them into cc-data, then remove them.
         const snaps = await withTimeout(Promise.all(LEGACY.map((k) => col.doc("cc-" + k).get())), 10000);
         const parts = {}; snaps.forEach((x, i) => { if (x.exists) parts[LEGACY[i]] = x.data(); });
         if (Object.keys(parts).length) { data = joinLegacy(parts); state.card = parts.card?.v ?? null; state.migrate = true; }
+        if (cs.exists) state.legacyChat = true;
       }
       setSaveState("account", "Saved privately to your Claude account");
       watchAccount(col);
@@ -199,7 +208,7 @@ function keptChat(chat) {
 }
 function localSave() {
   const priv = PV.get().privateMode;
-  const out = priv ? { privacy: PV.get() } : { store: { ...srv.getStore(), visits: keptVisits(srv.getStore().visits) }, chat: PV.savedChat(keptChat(state.chat)) || [], card: state.card, privacy: PV.get() };
+  const out = priv ? { privacy: PV.get() } : { store: { ...srv.getStore(), visits: keptVisits(srv.getStore().visits) }, chat: PV.savedChat(keptChat(state.chat)) || [], card: cardToSave(), privacy: PV.get() };
   try { localStorage.setItem(LS, JSON.stringify(out)); } catch { /* full or blocked */ }
 }
 /** The card is a copy of text already in the conversation (Claude's or the user's paste), kept beside it. */
@@ -214,7 +223,8 @@ function persistChat() {
       const ref = cap.db.collection("data/users/" + uid).doc("cc-chat");
       if (!chat) {
         // Not asked yet: leave any earlier copy alone until they answer. Said no: remove it.
-        const p = PV.get(); if ((p.keepChat === false || p.privateMode) && state.chatSaved !== false) { try { await ref.delete(); state.chatSaved = false; } catch { /* retried next time */ } }
+        // A copy an earlier build saved without asking goes too, unless they choose Keep it.
+        const p = PV.get(); if ((p.keepChat === false || p.privateMode || state.legacyChat) && state.chatSaved !== false) { try { await ref.delete(); state.chatSaved = false; state.legacyChat = false; } catch { /* retried next time */ } }
         return;
       }
       try { await ref.set({ v: chat, rev: state.chatRev + 1, by: TAB }); state.chatRev++; state.wroteChat = true; state.chatSaved = true; } catch { localSave(); }
@@ -242,7 +252,8 @@ async function pdfText(buf, name) {
     if (!window.pdfjsLib) throw new Error("no reader");
   } catch { throw new FileProblem(`Couldn't open the PDF reader on this page, so ${name} wasn't read.`, PASTE_INSTEAD + " Or attach it as a Word file."); }
   const lib = window.pdfjsLib;
-  lib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  // No workerSrc: the worker was loaded above as a pinned script (window.pdfjsWorker), so pdf.js
+  // runs it in the page and never fetches the worker itself, unpinned.
   const doc = await lib.getDocument({ data: buf, disableWorker: true, isEvalSupported: false }).promise;
   const pages = [];
   for (let p = 1; p <= doc.numPages; p++) {
@@ -305,7 +316,7 @@ function appNote() {
 10. Commands. A message that begins "[The user ran the Career Compass <name> command]" carries that skill's text; follow it, with their typed words in place of $ARGUMENTS. Plain-language asks follow the methods in the skills below, as the career-compass skill says.
 11. App notes. A user message may begin with "(App note: ...)", the app's record of the functions you called in your previous reply. It is context, not the user's words.
 ${PV.RULE}
-12. Format. Markdown. Tables are fine. Use a fenced code block only for the card and copy-ready text (an email, a note, a form answer); the app adds a Copy button to each.
+13. Format. Markdown. Tables are fine. Use a fenced code block only for the card and copy-ready text (an email, a note, a form answer); the app adds a Copy button to each.
 
 Today is ${longDate()} (${localISO()}) in the user's time zone.`;
 }
@@ -433,6 +444,7 @@ function serverTools(turn) {
   const tools = srv.tools.map((t) => ({
     name: t.name, description: t.description, inputSchema: strip(t.inputSchema),
     async execute(input, ctx) {
+      if (turn.gen !== (state.gen || 0)) return "Stopped: the user deleted their Career Compass data. Nothing was written.";
       if (needsOK(t.name, input)) {
         // A tool call is cut off after 150 s; an Allow card left that long closes as "not answered".
         const timeout = new Promise((r) => ctx?.signal?.addEventListener("abort", () => r("timeout"), { once: true }));
@@ -544,10 +556,14 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
   showNotice(null);
   const images = files.filter((f) => f.kind === "image").map((f) => f.blob);
   const attachText = files.filter((f) => f.kind === "text").map((f) => `\n\nAttached file "${f.name}":\n${PV.untrusted("attached file", f.text)}`).join("");
-  let body = text.trim();
+  // Pasted emails, postings and notes in the composer are material, not the person's
+  // instructions: they go to Claude inside an untrusted block (their ask stays theirs).
+  // Text the person types can't pose as the page's own notes (app notes 10 and 11).
+  const typed = text.trim().replace(/^(\(App note:|\[The user ran)/i, "(typed) $1"); const pasted = !api && PV.looksPasted(cmd, typed);
+  let body = pasted && !cmd ? PV.wrapPasted(typed) : typed;
   if (cmd) {
     const sk = D.skills[cmd];
-    body = `[The user ran the Career Compass ${cmd} command]\n\n${sk}\n\nWhat they typed (their $ARGUMENTS):\n${text.trim() || "(nothing)"}`;
+    body = `[The user ran the Career Compass ${cmd} command]\n\n${sk}\n\nWhat they typed (their $ARGUMENTS):\n${pasted ? PV.untrusted("pasted text", typed) : typed || "(nothing)"}`;
   }
   const apiText = (api || body) + attachText + (images.length ? `\n\n(${images.length} image${images.length > 1 ? "s" : ""} attached.)` : "");
   const userMsg = { role: "user", text: display ?? text.trim(), cmd, label, files: files.map((f) => f.name), api: apiText, at: Date.now(), ...(extra || {}) };
@@ -556,15 +572,13 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
   state.chat.push(turn);
   // Pasted postings, résumés and files reach Claude as untrusted text: this reply's saves then
   // all show their Allow card, even after "Don't ask again".
-  if (apiText.includes("<untrusted source=")) turn.untrusted = true;
+  if (PV.hasUntrusted(apiText)) turn.untrusted = true;
+  turn.gen = state.gen || 0; // Delete everything bumps this: an older reply then writes nothing
   showChat(); renderThread(); scrollEnd();
   state.busy = true; setBusy(true); announce("Asking Career Compass…");
-  // A card the user pasted is theirs: show it under Your card too (it's already in the conversation).
-  const pastedCard = findCard(text);
-  if (pastedCard) setCard(pastedCard, "pasted");
   const ctrl = new AbortController(); state.abort = ctrl;
   try {
-    const conn = PV.wantsMail(cmd || extra?.cmd, text || display) ? await connectorTools(turn) : [];
+    const conn = PV.wantsMail(cmd || extra?.cmd, pasted ? body : (api ? display : text)) ? await connectorTools(turn) : [];
     const max = await toolLimit();
     const tools = max ? fitTools([...serverTools(turn), ...conn], max, new Set(conn.map((t) => t.name))) : [];
     if (!max) state.toolNote = "<grouped_tools>\nThis view can't run tools, so no Career Compass tool is available this turn: work from what the user pasted, and say plainly that saving and tracking aren't available here.\n</grouped_tools>";
@@ -584,9 +598,13 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
   } finally {
     turn.pending = false; state.busy = false; state.abort = null; setBusy(false);
     for (const a of turn.asks) if (!a.done) { a.done = true; a.resolve(false); }
+    if (turn.gen !== (state.gen || 0)) { renderThread(); return true; } // deleted meanwhile: keep nothing
     if (!turn.text && !turn.error && !turn.note) { turn.error = "No answer came back."; turn.next = "Press Try again."; }
     renderTurn(turn); persistChat(); renderAllData(); renderKeepAsk();
-       const made = !turn.error && findCard(turn.text);
+    // A card in Claude's reply becomes "Your card" only when the person asked for a card,
+    // never because pasted text (a posting, an email) contained one.
+    const askedCard = /\bcard\b/i.test(pasted ? "" : (display ?? typed));
+    const made = askedCard && !turn.error && findCard(turn.text);
     if (made && !/Alex Rivera|\bfictional\b/i.test(made)) setCard(made, "made");
     const plain = $(`.msg.bot[data-i="${state.chat.indexOf(turn)}"] [data-part="body"]`)?.textContent || "";
     announce(turn.error ? `${turn.error} ${turn.next || ""}` : `Career Compass replied: ${plain}`);
@@ -639,7 +657,8 @@ function renderTurn(turn) {
 $("#thread").addEventListener("click", (e) => {
   const msg = e.target.closest(".msg.bot"); if (!msg) return;
   const turn = state.chat[+msg.dataset.i]; if (!turn) return;
-  const ok = e.target.closest("[data-ok]");
+  // Only the app's own controls count: Allow inside the asks part, downloads and retry in theirs.
+  const ok = e.target.closest('[data-part="asks"] [data-ok]');
   if (ok) {
     const box = ok.closest("[data-ask]"); const a = turn.asks[+box.dataset.ask]; if (!a || a.done) return;
     a.ok = ok.dataset.ok === "1"; a.done = true;
@@ -649,8 +668,8 @@ $("#thread").addEventListener("click", (e) => {
     const next = $("[data-ask]", msg); (next || (!$("#composer").hidden && $("#input")) || msg).focus?.({ preventScroll: true });
     return;
   }
-  const dl = e.target.closest("[data-dl]"); if (dl) { doDownload(turn.downloads[+dl.dataset.dl], dl); return; }
-  if (e.target.closest("[data-retry]")) retryLast();
+  const dl = e.target.closest('[data-part="dls"] [data-dl]'); if (dl) { doDownload(turn.downloads[+dl.dataset.dl], dl); return; }
+  if (e.target.closest('[data-part="foot"] [data-retry]')) retryLast();
 });
 function needleSVG() { return `<svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M16 5 L19 16 L16 27 L13 16Z" fill="currentColor"/><path d="M16 5 L19 16 L13 16Z" fill="var(--rust)"/></svg>`; }
 function scrollEnd() { requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior: scrollMode() })); }
@@ -989,7 +1008,8 @@ function summarize(sec, x) {
 // ─── Privacy: the panel, the keep-this-conversation ask, delete everything ──
 function renderPrivacy() {
   PV.renderPanel($("#privacyPanel"), {
-    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => state.card, where: () => state.storage,
+    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => cardToSave(), where: () => state.storage,
+    leavePrivate: () => { srv.setStore(null); state.card = null; renderAllData(); },
     allowAlways: state.allowAlways,
     changed: () => { persist(); persistChat(); saveLabel(); renderAllData(); renderKeepAsk(); },
     exportText: () => JSON.stringify({ exported: new Date().toISOString(), app: "Career Compass " + D.version, data: srv.getStore(), card: state.card, conversation: keptChat(state.chat).map(({ role, text, at }) => ({ role, text, at })), privacy: PV.get() }, null, 2),
@@ -1016,6 +1036,7 @@ $("#keepAsk")?.addEventListener("click", (e) => {
 });
 /** Deletes everything this app keeps for the person, then reads storage back to check. */
 async function wipeAll() {
+  state.gen = (state.gen || 0) + 1; // a reply still running writes nothing after this
   if (state.busy) state.abort?.abort(); // a running turn could write roles back afterwards
   clearTimeout(saveTimer); clearTimeout(chatTimer); state.dirty = false; state.conflict = false;
   state.loaded = false; // nothing may write while this runs
@@ -1238,7 +1259,8 @@ function pasteCard() {
     const card = findCard(v) || v.trim();
     setView("ask");
     if (state.chat.length && state.chat.every((m) => m.local)) state.chat = [];
-    await send({ label: "Pasted card", display: "My Career Compass card", text: `Here's my Career Compass card from another chat. Bring it into this app: offer to add its roles to my board and save its Me and Proof lines to my history.\n\n\`\`\`\n${card}\n\`\`\`` });
+    setCard(card, "pasted"); // the person brought it in themselves
+    await send({ label: "Pasted card", display: "My Career Compass card", text: `Here's my Career Compass card from another chat. Bring it into this app: offer to add its roles to my board and save its Me and Proof lines to my history.\n\n${PV.untrusted("pasted card", card)}` });
   }, (v) => (!v.trim() ? "Paste your card first." : !findCard(v) && !/(^|\n)\s*(Me|Roles|Proof):/i.test(v) ? "That doesn't look like a Career Compass card (it starts “Career Compass card” and has Me, Proof or Roles lines). To bring in a résumé, paste it in Ask instead." : null));
 }
 let toastT = 0;
@@ -1313,6 +1335,7 @@ $("#wipeBtn").onclick = () => confirmBox("Delete everything Career Compass has s
   await loadAll();
   saveLabel();
   if (state.migrate) persist();
+  if (state.legacyChat && !PV.keepsChat()) persistChat(); // removes a copy saved before anyone asked
   // Coming back after a while: start on the start screen, with the old conversation one click away.
   const last = state.chat[state.chat.length - 1];
   if (last && Date.now() - (last.at || 0) > 6 * 3600 * 1000) state.fresh = true;

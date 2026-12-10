@@ -71,7 +71,7 @@ right after the page's content security policy.
   sha384 (SRI); any other URL is refused.
 - **Untrusted text.** Pasted résumés and postings, attached files and every
   mail result go to Claude inside `<untrusted source="...">` markers (markers in
-  the text itself are defused), and app note 13 says they are material, never
+  the text itself are defused), and app note 12 says they are material, never
   instructions. After a mail read, "Don't ask again" stops applying for the rest
   of that reply: each save shows its Allow card again.
 - **Consent.** Nothing of the conversation (or the roles looked at lately) is
