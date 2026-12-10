@@ -2,7 +2,7 @@
 // handlers in the browser and the real skills as Claude's instructions.
 //   node artifact/build.mjs   ->  artifact/dist/index.html
 import { build } from "esbuild";
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -66,4 +66,6 @@ html = html.replace("/*__CC_DATA__*/", () => `window.CC_DATA=${json};`)
            .replaceAll("__CC_VERSION__", pkg.version);
 mkdirSync(join(here, "dist"), { recursive: true });
 writeFileSync(join(here, "dist/index.html"), html);
+// Gallery thumbnails (pages that use db get no automatic screenshot). Re-render with thumb/render.cjs.
+for (const f of ["thumb.png", "thumb-dark.png"]) copyFileSync(join(here, "thumb", f), join(here, "dist", f));
 console.log(`artifact/dist/index.html  ${(html.length / 1024).toFixed(0)} KB  (server ${(serverJs.length / 1024).toFixed(0)} KB, v${pkg.version})`);

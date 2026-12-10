@@ -18,6 +18,8 @@ const APP_BRIEFING =
 const RULES: Array<[RegExp | string, string]> = [
   [FIRST_APPLICATION_BRIEFING, APP_BRIEFING],
   [/ to `your Career Compass app storage\/[^`]*`/g, " in the Career Compass app"],
+  [/\(nothing in `your Career Compass app storage\/[^`]*`\)/g, "(nothing saved in the app yet)"],
+  [/`your Career Compass app storage\/?[^`]*`/g, "the Career Compass app"],
   ["The previous version is kept as a .bak next to it.", "The app keeps the previous version (the last five of each section)."],
   ["It's plain YAML — open it, edit it, or delete it any time. Nothing left your machine.", "They can see or delete it in the app's Your history tab."],
   [/is kept as a new \.bak next to it/g, "is kept as an earlier version"],

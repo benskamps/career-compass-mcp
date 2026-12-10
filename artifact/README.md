@@ -21,3 +21,33 @@ searches to run), no local repos, dashboard or file paths, mail and calendar
 only through the viewer's connected Gmail, Google Calendar or Microsoft 365,
 calendar reminders as an .ics download, and the morning briefing is the Today
 tab.
+
+App-only features (all in `src/app.js` and `template.html`):
+
+- **Your card** (top of Your history): the latest Career Compass card from the
+  conversation (one Claude made, or one the user pasted) in readable form, or
+  one built from the saved history and board when there is none. Copy card,
+  Download card (`career-compass-card.md`), Make an updated card, and Paste a
+  card. A pasted card is sent through the conversation, so its roles and lines
+  are saved only after an Allow card. The card text is kept in the `cc-card` doc.
+- **Which posting first**: on the start screen, the tile, or the composer chips,
+  a dialog takes 2 to 5 postings (one box each, or `---` between them) and sends
+  them as the fit-check command, which adds the skill's ranking.
+- **Reminders**: board cards, the drawer and Today's Follow-ups list show
+  "Follow-up due", "overdue by N days" and "Quiet for N days" badges read from
+  the server's digest (`structuredContent`), never recomputed in the page.
+  "Add follow-up to calendar" downloads one role's follow-up, cut from the
+  server's own calendar; with no date ahead it asks for one and saves it on the
+  board first.
+- **Errors**: no Claude access, permission not given, rate limits and unreadable
+  files (scanned PDFs, old .doc, password-protected files) each say what happened
+  and the next step, and nothing typed is cleared.
+- **Accessibility**: tabs with arrow keys, visible focus, labelled icon buttons,
+  one polite live region for the finished reply (not each streamed token), focus
+  moved to each Allow card and to the board drawer, Escape to close dialogs and
+  the drawer, reduced motion honoured, 4.5:1 contrast for text and buttons in
+  light and dark.
+
+`window.Buffer` gets a one-function stand-in in `app.js`: the server's .ics line
+folding calls `Buffer.byteLength`, which threw in the browser for any calendar
+with an event in it.
