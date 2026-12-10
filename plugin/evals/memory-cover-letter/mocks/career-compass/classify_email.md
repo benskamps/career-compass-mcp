@@ -12,13 +12,13 @@
 END_UNTRUSTED_0E7A1C55>>>
 
 ## Applications Already in the Pipeline
-- `demo-001` · Veridian Health / Director of Operations · interviewing · contacts: Rachel Torres, Talent Acquisition Partner; David Kim, Chief Operating Officer · rounds: phone screen 2026-11-07 with Rachel Torres (Passed — advancing to panel); panel 2026-11-18 with David Kim, Head of Clinical Ops, VP Engineering
+- `demo-001` · Veridian Health / Director of Operations · interviewing · contacts: Rachel Torres, Talent Acquisition Partner; David Kim, Chief Operating Officer · rounds: phone screen 2026-11-30 with Rachel Torres (Passed — advancing to panel); panel 2026-12-11 with David Kim, Head of Clinical Ops, VP Engineering
 - `demo-002` · Meridian Logistics Group / Head of Customer Success · applied · contacts: Marcus Chen (former Apex colleague) (referral); Marcus Chen, VP of Sales
-- `demo-003` · Novare Capital Partners / Chief of Staff · rejected · contacts: Jennifer Wu, Head of People · rounds: phone screen 2026-10-28 with Jennifer Wu (Advanced); behavioral 2026-11-04 with Partner, Chief of Staff (outgoing) (Did not advance — preferred fintech-native background)
+- `demo-003` · Novare Capital Partners / Chief of Staff · rejected · contacts: Jennifer Wu, Head of People · rounds: phone screen 2026-11-20 with Jennifer Wu (Advanced); behavioral 2026-11-27 with Partner, Chief of Staff (outgoing) (Did not advance — preferred fintech-native background)
 - `demo-004` · Canopy Analytics / VP of Operations · discovered
-- `demo-005` · Stratos Cloud / Program Director · screening · contacts: Priya Nair, Technical Recruiter · rounds: phone screen 2026-11-11 with Priya Nair (Passed — scheduling hiring manager screen)
-- `demo-006` · Brightpath Health / Sr. Program Manager · offer · contacts: Samantha Osei (former colleague, now Head of PMO at Brightpath) (referral); Samantha Osei, Head of PMO; Carlos Mendez, VP of Product & Engineering; Diane Hartley, HR Business Partner · rounds: phone screen 2026-10-22 with Diane Hartley (Advanced); behavioral 2026-10-31 with Carlos Mendez, Samantha Osei (Advanced); panel 2026-11-08 with Carlos Mendez, CTO, Head of Clinical Delivery (Advanced to offer); offer call 2026-11-15 with Diane Hartley, Carlos Mendez (Verbal offer extended)
-- `demo-007` · Apex Consulting Group / Engagement Manager · withdrawn · contacts: Bradley Kowalski, Recruiting Manager · rounds: behavioral 2026-10-26 with Bradley Kowalski, Senior Partner (Advanced — but role scope narrower than expected)
+- `demo-005` · Stratos Cloud / Program Director · screening · contacts: Priya Nair, Technical Recruiter · rounds: phone screen 2026-12-04 with Priya Nair (Passed — scheduling hiring manager screen)
+- `demo-006` · Brightpath Health / Sr. Program Manager · offer · contacts: Samantha Osei (former colleague, now Head of PMO at Brightpath) (referral); Samantha Osei, Head of PMO; Carlos Mendez, VP of Product & Engineering; Diane Hartley, HR Business Partner · rounds: phone screen 2026-11-14 with Diane Hartley (Advanced); behavioral 2026-11-23 with Carlos Mendez, Samantha Osei (Advanced); panel 2026-12-01 with Carlos Mendez, CTO, Head of Clinical Delivery (Advanced to offer); offer call 2026-12-08 with Diane Hartley, Carlos Mendez (Verbal offer extended)
+- `demo-007` · Apex Consulting Group / Engagement Manager · withdrawn · contacts: Bradley Kowalski, Recruiting Manager · rounds: behavioral 2026-11-18 with Bradley Kowalski, Senior Partner (Advanced — but role scope narrower than expected)
 - `demo-008` · Lumen Digital / Head of Operations · applied · contacts: Yvonne Park, Chief People Officer
 
 ## The user's recent roles (from the Career KB)
