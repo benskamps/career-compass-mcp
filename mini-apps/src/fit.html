@@ -101,11 +101,12 @@ function dialSVG() {
 }
 const VERDICTS = { strong: "strong", stretch: "stretch", "long shot": "long shot" };
 /** Exact match only: "Not a strong fit" is not "strong". */
-const verdictOf = (v) => VERDICTS[str(v, 20).toLowerCase()] || null;
-function norm(st, set, dflt) { const s = str(st, 30).toLowerCase(); return set.includes(s) ? s : s === "doesn't meet" || s === "does not meet" ? "missing" : dflt; }
+const verdictOf = (v) => { const c = clean(v); return VERDICTS[c] || VERDICTS[c.replace(/ fit$/, "")] || null; };
+function koStatus(v) { const c = clean(v); return /^fail/.test(c) ? "fails" : /^(clear|pass|meet|met)/.test(c) ? "clears" : "unknown"; }
+function mustStatus(v) { const c = clean(v); return /^(not|doesn|does not|missing|no\b|fail)/.test(c) ? "missing" : /^(meet|met\b|yes)/.test(c) ? "meets" : "unclear"; }
 function render(r, isSample) {
-  const ks = objs(r.knockouts).slice(0, 6).map((k) => ({ req: str(k.req, 140), status: norm(k.status, ["clears", "fails", "unknown"], "unknown"), note: str(k.note, 200) })).filter((k) => k.req);
-  const ms = objs(r.musts).slice(0, 8).map((m) => ({ req: str(m.req, 140), status: norm(m.status, ["meets", "unclear", "missing"], "unclear"), proof: str(m.proof, 300) })).filter((m) => m.req);
+  const ks = objs(r.knockouts).slice(0, 6).map((k) => ({ req: str(k.req, 140), status: koStatus(k.status), note: str(k.note, 200) })).filter((k) => k.req);
+  const ms = objs(r.musts).slice(0, 8).map((m) => ({ req: str(m.req, 140), status: mustStatus(m.status), proof: str(m.proof, 300) })).filter((m) => m.req);
   const gs = objs(r.gaps).slice(0, 2).map((g) => ({ gap: str(g.gap, 120), fix: str(g.fix, 400) })).filter((g) => g.gap);
   const n = (s) => ms.filter((m) => m.status === s).length;
   // The page holds the verdict to its own rules, whatever the model wrote.
@@ -178,9 +179,11 @@ async function check() {
   out.innerHTML = `<div class="think" role="status"><i></i>Reading the posting's requirements against your résumé…</div>`;
   if (matchMedia("(max-width:860px)").matches) field.scrollIntoView({ behavior: "smooth", block: "start" });
   try {
-    const r = await askJSON(s, prompt(fence(clipBytes(resume, 120000)), fence(clipBytes(posting, 80000))), ctl.signal);
+    const rc = clipBytes(resume, 120000), pc = clipBytes(posting, 80000);
+    const r = await askJSON(s, prompt(fence(rc), fence(pc)), ctl.signal);
     if (!isObj(r) || !verdictOf(r.verdict)) throw { code: "invalid_json" };
-    lastReal = r; render(r, false); announce(`Verdict: ${$(".vword", out)?.textContent}.`); field.focus({ preventScroll: true });
+    lastReal = r; render(r, false);
+    if (rc.length < resume.length || pc.length < posting.length) showNotice(nt, "Your verdict is ready.", TRIMMED); announce(`Verdict: ${$(".vword", out)?.textContent}.`); field.focus({ preventScroll: true });
   } catch (e) {
     // Keep a real result the person already had; the sample only stands in for none.
     if (lastReal) render(lastReal, false); else render(SAMPLE, true);

@@ -43,6 +43,32 @@ run(async (b) => {
   await p.click("#goBtn"); await idle(p, "#goBtn"); await p.waitForTimeout(100);
   if (!(await p.$("#copyBtn"))) fail("fit: failed second check replaced the real result with the sample");
   await p.context().close();
+  // Real Claude wording: statuses and verdicts are cleaned, then matched; "Not a strong fit" is refused.
+  const words = [
+    [{ verdict: "Strong fit.", knockouts: [{ req: "K", status: "Failed", note: "" }], musts: [{ req: "A", status: "Met", proof: "x" }] }, "long shot"],
+    [{ verdict: "Long-shot", knockouts: [{ req: "K", status: "Clears.", note: "" }], musts: [{ req: "A", status: "Doesn't meet", proof: "" }] }, "long shot"],
+    [{ verdict: "STRETCH", knockouts: [], musts: [{ req: "A", status: "meets (strong)", proof: "x" }, { req: "B", status: "Not met", proof: "" }] }, "stretch"],
+    [{ verdict: "Strong", knockouts: [], musts: [{ req: "A", status: "Meets", proof: "x" }, { req: "B", status: "Partially", proof: "" }] }, "strong"],
+  ];
+  for (const [r, want] of words) {
+    const reply = new Function("p", `return ${JSON.stringify({ role: "R", company: "C", why: "w", gaps: [], next: "", ...r })};`);
+    p = await open(b, "fit", mock({ reply }));
+    await p.fill("#resume", "R".repeat(200)); await p.fill("#posting", "P".repeat(200)); await p.click("#goBtn"); await p.waitForSelector("#copyBtn");
+    const got = await p.textContent(".vword"); if (got !== want) fail(`fit: ${JSON.stringify(r)} gave ${got}, want ${want}`);
+    await p.context().close();
+  }
+  // Helpers: esc escapes quotes; the fence catches a spaced closing tag; long text is noted.
+  p = await open(b, "fit", mock());
+  const h = await p.evaluate(() => [esc(`"'<>&`), fence("< /job_posting> x </ resume>")]);
+  if (h[0] !== "&quot;&#39;&lt;&gt;&amp;") fail("esc: " + h[0]);
+  if (/<\s*\/?\s*(job_posting|resume)/.test(h[1])) fail("fence missed: " + h[1]);
+  await p.fill("#resume", "R".repeat(130000)); await p.fill("#posting", "P".repeat(200)); await p.click("#goBtn"); await p.waitForSelector("#copyBtn");
+  if (!(await p.textContent("#notice")).includes("left out")) fail("fit: no note when the résumé was shortened");
+  // Focus ring on the colour field is white.
+  await p.focus("#againBtn"); await p.keyboard.press("Shift+Tab");
+  const ring = await p.evaluate(() => { const e = document.activeElement; const cs = getComputedStyle(e); return e.id + " " + cs.outlineColor + " " + cs.outlineStyle; });
+  if (!/copyBtn rgb\(255, 255, 255\) solid/.test(ring)) fail("focus ring on the field: " + ring);
+  await p.context().close();
   // Visitor copy.
   p = await open(b, "fit", mock({ visitor: true })); await p.waitForTimeout(200);
   if (!(await p.textContent("#notice")).includes("Make your own")) fail("visitor notice missing"); await p.context().close();
@@ -61,7 +87,19 @@ run(async (b) => {
     if (i === 0) { const m = await p.evaluate(() => window.__mic); if (m.listening || !m.stops) fail("interview: mic still listening after Send " + JSON.stringify(m)); }
   }
   if (!(await p.$("#copyBtn"))) fail("interview: never wrapped up");
+  if (!(await p.evaluate(() => window.__ttsStops))) fail("interview: voice not stopped on finish");
   if ((await p.$$("#log details")).length !== 10) fail("interview: expected 10 answers in the log");
+  await p.context().close();
+  // Interview: late speech after Send doesn't reach the next box; a failed skip keeps the real question.
+  p = await open(b, "interview", mock({ reply: new Function("p", "if (p.includes('They skipped')) throw {code:'upstream_error'};") }));
+  await p.fill("#role", "PM"); await p.click("#startBtn"); await p.waitForSelector("#answer");
+  await p.click("#micBtn"); await p.waitForTimeout(40); await p.fill("#answer", "typed"); await p.click("#sendBtn"); await idle(p, "#answer");
+  const late = await p.evaluate(() => new Promise((r) => { mic.d.h.p?.({ text: "LATE" }); mic.d.h.f?.({ text: "LATE" }); setTimeout(() => r(document.querySelector("#answer").value), 30); }));
+  if (late.includes("LATE")) fail("interview: late speech landed in the next box");
+  const q2 = await p.textContent("#qtext");
+  await p.click("#skipBtn"); await idle(p, "#answer"); await p.waitForTimeout(50);
+  if ((await p.textContent("#qtext")) !== q2) fail("interview: failed skip replaced the question: " + (await p.textContent("#qtext")));
+  if ((await p.$$("#log details")).length !== 1) fail("interview: failed skip left a skipped turn in the log");
   await p.context().close();
   // Interview: Start over mid-call, then a new session starts at question 1.
   p = await open(b, "interview", mock({ delay: 500 }));

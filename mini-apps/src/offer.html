@@ -189,8 +189,10 @@ async function begin() {
 async function reply() {
   if (S.busy) return;
   const a = $("#reply").value.trim(); if (a.length < 2) { $("#reply").focus(); return; }
-  showNotice(nt, null); busy("Coaching your line…");
+  showNotice(nt, null);
+  busy("Coaching your line…");
   const n = S.turns.length + 1, last = n >= ROUNDS, said = S.cur, ans = clipBytes(a, 8000);
+  if (ans.length < a.length) showNotice(nt, "Long text was shortened.", TRIMMED);
   try {
     const r = await call(`\nRecruiter just said: ${said}
 <answer>
@@ -234,7 +236,9 @@ $("#setup").onsubmit = async (ev) => {
   go.disabled = true;
   const gen = S.gen;
   if (!(await needSample(nt, "Rehearsing")) || gen !== S.gen) { go.disabled = false; return; }
-  S.setup = { company: $("#company").value.trim().slice(0, 160), offer: clipBytes(offer, 6000), base: b > 0 ? b : 0, ask: Number($("#ask").value) > 0 ? Number($("#ask").value) : 0, deadline: $("#deadline").value.trim().slice(0, 80), why: clipBytes($("#why").value.trim(), 6000), else: $("#else").value.trim().slice(0, 300) };
+  const why = $("#why").value.trim();
+  if (clipBytes(offer, 6000).length < offer.length || clipBytes(why, 6000).length < why.length) showNotice(nt, "Long text was shortened.", TRIMMED);
+  S.setup = { company: $("#company").value.trim().slice(0, 160), offer: clipBytes(offer, 6000), base: b > 0 ? b : 0, ask: Number($("#ask").value) > 0 ? Number($("#ask").value) : 0, deadline: $("#deadline").value.trim().slice(0, 80), why: clipBytes(why, 6000), else: $("#else").value.trim().slice(0, 300) };
   $("#setup").hidden = true; const sum = $("#setSum"); sum.hidden = false;
   sum.innerHTML = `<span><b>${esc(S.setup.company || "Your offer")}</b>${S.setup.base ? " · " + money(S.setup.base) : ""}</span><button type="button" class="link" id="chg">Change the offer</button>`;
   $("#chg").onclick = reset;

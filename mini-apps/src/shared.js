@@ -7,6 +7,9 @@ const str = (v, max = 600) => (typeof v === "string" ? v : typeof v === "number"
 const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 const objs = (a) => (Array.isArray(a) ? a.filter(isObj) : []);
 const bytes = (s) => new TextEncoder().encode(String(s)).length;
+/** Lowercase, hyphens and dashes to spaces, punctuation dropped, spaces collapsed. */
+const clean = (v) => str(v, 60).toLowerCase().replace(/[-_\u2010-\u2015]/g, " ").replace(/[^a-z' ]/g, "").replace(/\s+/g, " ").trim();
+const TRIMMED = "Some of what you pasted was long, so the end of it was left out to fit what Claude can read at once.";
 /** Cuts text to at most max UTF-8 bytes. */
 function clipBytes(s, max) {
   s = String(s || "");
@@ -14,7 +17,7 @@ function clipBytes(s, max) {
   return s;
 }
 /** Pasted text can't close our tags and pose as instructions. */
-const fence = (t) => String(t || "").replace(/<\/?(resume|job_posting|transcript|call_so_far|offer_details|answer)/gi, "‹$1");
+const fence = (t) => String(t || "").replace(/<\s*\/?\s*(resume|job_posting|transcript|call_so_far|offer_details|answer)/gi, "‹$1");
 const PROMPT_MAX = 240000;
 const cap = { sample: undefined };
 const capWait = [];
@@ -134,8 +137,9 @@ function initMic() {
   useCap("dictation").then((d) => {
     if (!d) return; mic.d = d;
     const area = () => (mic.areaId ? document.getElementById(mic.areaId) : null);
-    d.onPartial(({ text }) => { const a = area(); if (a) a.value = mic.base + text; });
-    d.onFinal(({ text }) => { mic.base = mic.base + text + " "; const a = area(); if (a) a.value = mic.base; });
+    // Late results after a stop are dropped, so nothing lands in the next box.
+    d.onPartial(({ text }) => { const a = area(); if (mic.listening && a?.isConnected) a.value = mic.base + text; });
+    d.onFinal(({ text }) => { const a = area(); if (!mic.listening || !a?.isConnected) return; mic.base = mic.base + text + " "; a.value = mic.base; });
     d.onState(({ state }) => { mic.listening = state === "listening"; syncMic(); });
     syncMic();
   });
@@ -152,20 +156,22 @@ function bindMic(btn, areaId) {
   syncMic();
 }
 /** Stops listening, so nothing said after Send lands in the next box. */
-function stopMic() { if (mic.listening) { mic.listening = false; mic.d?.stop().catch(() => {}); syncMic(); } }
-const voice = { t: null, on: false, btn: null };
+function stopMic() { const was = mic.listening; mic.listening = false; mic.base = ""; if (was) mic.d?.stop().catch(() => {}); syncMic(); }
+const voice = { t: null, on: false, btn: null, last: "" };
 function initVoice() { useCap("tts").then((t) => { voice.t = t; syncVoice(); }); }
 function syncVoice() { const b = voice.btn; if (!b || !b.isConnected) return; b.hidden = !voice.t; b.setAttribute("aria-pressed", String(voice.on)); }
 function bindVoice(btn, current) {
   voice.btn = btn;
-  btn.onclick = () => { voice.on = !voice.on; syncVoice(); if (voice.on) say(current()); else stopVoice(); };
+  btn.onclick = () => { voice.on = !voice.on; syncVoice(); if (voice.on) say(current(), true); else stopVoice(); };
   syncVoice();
 }
-function say(text) {
-  if (!voice.t || !voice.on || !text) return;
+/** Reads a line aloud once; a re-render of the same line stays quiet unless asked again. */
+function say(text, again = false) {
+  if (!voice.t || !voice.on || !text || (!again && text === voice.last)) return;
+  voice.last = text;
   voice.t.speak(String(text).slice(0, 1900)).catch((e) => { if (e?.code === "not_granted") { voice.t = null; syncVoice(); } });
 }
-function stopVoice() { try { voice.t?.stop?.(); } catch { /* nothing playing */ } }
+function stopVoice() { voice.last = ""; try { voice.t?.stop?.(); } catch { /* nothing playing */ } }
 function announce(t) { const el = $("#live"); if (el) { el.textContent = ""; setTimeout(() => (el.textContent = t), 30); } }
 const TRUTH = `Truth rules (these override everything else):
 - Use only facts the user gave you. Never invent employers, titles, years, numbers, team sizes, outcomes, degrees, eligibility, salaries, market rates or feelings.

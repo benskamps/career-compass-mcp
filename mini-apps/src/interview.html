@@ -121,9 +121,9 @@ function renderField() {
   const t = S.cur;
   field.innerHTML = `${pips(S.n)}
     <div class="qcard"><div class="who">${robot}<span>Interviewer · ${esc(S.setup.round)}${S.setup.company ? " · " + esc(S.setup.company) : ""}</span>${t?.followup ? `<span class="tag">Follow-up</span>` : ""}<button type="button" id="voiceBtn" aria-pressed="false" hidden>Read aloud</button></div>
-      <p class="qtext" id="qtext">${t ? esc(t.q) : ""}</p>${S.n === 1 && !t?.followup ? `<p class="note" style="color:#c9ccd4;margin-top:12px">Rough answers are fine. Press Next question or Finish any time.</p>` : ""}</div>
+      <p class="qtext" id="qtext">${t ? esc(t.q) : "That was the last question. Press Finish for your wrap-up."}</p>${S.n === 1 && !t?.followup ? `<p class="note" style="color:#c9ccd4;margin-top:12px">Rough answers are fine. Press Next question or Finish any time.</p>` : ""}</div>
     <form class="ans" id="ansForm" novalidate><label class="lb" for="answer">Your answer</label><textarea id="answer" placeholder="Answer as you would out loud."></textarea>
-      <div class="row" style="margin-top:10px"><button class="go" type="submit" id="sendBtn">Send answer</button><button type="button" class="mic" id="micBtn" aria-pressed="false" hidden>Speak</button><button type="button" id="skipBtn">Next question</button><button type="button" id="endBtn">Finish</button></div></form>
+      <div class="row" style="margin-top:10px"><button class="go" type="submit" id="sendBtn"${t ? "" : " hidden"}>Send answer</button><button type="button" class="mic" id="micBtn" aria-pressed="false" hidden>Speak</button><button type="button" id="skipBtn"${t && S.n < MAX ? "" : " hidden"}>Next question</button><button type="button" id="endBtn">Finish</button></div></form>
     <div id="fbBox"></div>`;
   bindVoice($("#voiceBtn"), () => S.cur?.q);
   bindMic($("#micBtn"), "answer");
@@ -178,6 +178,8 @@ function build(task) {
     if (lim.ans > 600) lim.ans = Math.floor(lim.ans / 3); else if (lim.resume > 8000) lim.resume = Math.floor(lim.resume / 2); else lim.posting = Math.floor(lim.posting / 2);
     p = base(lim) + task;
   }
+  const s = S.setup;
+  S.trimmed = bytes(s.posting) > lim.posting || bytes(s.resume) > lim.resume || S.turns.some((t) => t.a && bytes(t.a) > lim.ans);
   return p;
 }
 /** One call for the current session. Resolves null if the session changed while it ran. */
@@ -189,24 +191,29 @@ async function call(task) {
     if (!s) throw { code: "no_sample" };
     S.ctl = new AbortController();
     const r = await askJSON(s, build(task + "\n\n" + AFTER), S.ctl.signal);
-    return gen === S.gen ? r : null;
+    if (gen !== S.gen) return null;
+    if (S.trimmed && !S.trimNoted) { S.trimNoted = true; showNotice(nt, "Long text was shortened.", TRIMMED); }
+    return r;
   } catch (e) { if (gen !== S.gen) return null; throw e; }
   finally { if (gen === S.gen) S.busy = false; }
 }
 function fail(e) { if (e?.code === "cancelled" || e?.code === "no_sample") return; const [a, b] = errCopy(e); showNotice(nt, a, b, true); }
 async function nextMain(why) {
   if (S.busy) return;
-  if (S.cur && why) { S.cur.skipped = true; S.turns.push(S.cur); renderLog(); }
-  if (S.n >= MAX) return finish();
+  const skipped = S.cur && why ? S.cur : null;
+  if (skipped) { skipped.skipped = true; S.turns.push(skipped); }
+  if (S.n >= MAX) { renderLog(); return finish(); }
   busy("Choosing the next question…");
   try {
     const r = await call(`Task: ${why ? why + " " : ""}Ask main question ${S.n + 1} of ${MAX}. JSON: {"question":"","kind":"story|gap|role|why"}`);
     if (r === null) return;
     if (!isObj(r) || !str(r.question)) throw { code: "invalid_json" };
-    S.n++; S.cur = { q: str(r.question, 600), followup: false }; renderField(); announce("Question " + S.n + ": " + S.cur.q); $("#answer")?.focus();
+    renderLog(); S.n++; S.cur = { q: str(r.question, 600), followup: false }; renderField(); announce("Question " + S.n + ": " + S.cur.q); $("#answer")?.focus();
   } catch (e) {
     if (!S.n) { reset(); fail(e); return; } // the first question never came: back to the setup, inputs kept
-    fail(e); S.cur = S.cur && !S.cur.skipped ? S.cur : { q: "Press Next question to try again, or Finish.", followup: false }; renderField();
+    // Keep the real question on screen: the skip didn't happen.
+    if (skipped) { S.turns.pop(); delete skipped.skipped; }
+    fail(e); renderField();
   }
 }
 async function answer() {
@@ -243,7 +250,8 @@ JSON: {"landing":"","checks":{"situation":{"ok":true,"note":""},"action":{"ok":t
 async function finish() {
   if (S.busy) return;
   stopMic(); stopVoice();
-  if (S.cur && !S.turns.includes(S.cur) && S.cur.a) S.turns.push(S.cur);
+  const prev = S.cur, pushed = !!(prev && !S.turns.includes(prev) && prev.a);
+  if (pushed) S.turns.push(prev);
   S.cur = null;
   if (!S.turns.some((t) => t.fb)) { reset(); return; }
   busy("Looking back over the whole interview…");
@@ -252,7 +260,7 @@ async function finish() {
     if (r === null) return;
     if (!isObj(r) || !str(r.strongest) || !str(r.rework)) throw { code: "invalid_json" };
     S.wrap = r; S.phase = "wrap"; renderField(); announce("Wrap-up ready.");
-  } catch (e) { fail(e); S.phase = "live"; S.cur = { q: "Press Finish again for the wrap-up, or keep going.", followup: false }; renderField(); }
+  } catch (e) { if (pushed) S.turns.pop(); fail(e); S.phase = "live"; S.cur = prev; renderField(); }
 }
 async function copySession(e) {
   const w = S.wrap || {};
@@ -261,7 +269,7 @@ async function copySession(e) {
 }
 function reset() {
   S.gen++; S.ctl?.abort(); stopMic(); stopVoice();
-  Object.assign(S, { turns: [], n: 0, cur: null, phase: "sample", wrap: null, busy: false });
+  Object.assign(S, { turns: [], n: 0, cur: null, phase: "sample", wrap: null, busy: false, trimNoted: false });
   $("#setup").hidden = false; $("#startBtn").disabled = false; $("#setSum").hidden = true; renderLog(); renderField();
 }
 $("#setup").onsubmit = async (ev) => {
