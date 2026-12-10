@@ -9,6 +9,8 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pad = (n) => String(n).padStart(2, "0");
 const localISO = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** A stored timestamp's day on the user's own calendar (the server stores UTC). */
+const dayOf = (t) => { const ms = Date.parse(t); return Number.isFinite(ms) && /T/.test(String(t)) ? localISO(new Date(ms)) : String(t ?? "").slice(0, 10); };
 const longDate = (d = new Date()) => d.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 
 // The server's .ics line folding measures with Buffer.byteLength, which browsers
@@ -242,7 +244,7 @@ function needsOK(name, input) { return WRITE.has(name) || (name === "generate_re
 function appLabel(id) { const a = srv.getStore().pipeline.applications.find((x) => x.id === id); return a ? `${a.role} at ${a.company}` : `application ${id}`; }
 function describeWrite(name, a) {
   switch (name) {
-    case "pipeline_add": return `Track ${a.role || "a role"} at ${a.company || "a company"} on your board${a.status ? ` (${a.status})` : ""}.`;
+    case "pipeline_add": return `Track ${a.role || "a role"} at ${a.company || "a company"} on your board${a.status ? ` (${stageLabel(a.status).toLowerCase()})` : ""}.`;
     case "pipeline_update": {
       const bits = [];
       if (a.status) bits.push(`status → ${a.status}`); if (a.followUpDue) bits.push(`follow up ${a.followUpDue}`);
@@ -411,7 +413,10 @@ function apiMessages() {
 
 // Asking Claude: the sample capability arrives a moment after boot, or not at all
 // outside claude.ai. Callers check before clearing what the user typed.
-let samplePromise = Promise.resolve(null);
+// samplePromise settles once claude.ai has answered use("sample"). It starts pending
+// (not resolved to null), so a click during boot waits for the answer instead of
+// being told that asking isn't available.
+let settleSample; const samplePromise = new Promise((r) => (settleSample = r));
 const NO_SAMPLE = "Asking Claude isn't available on this page.";
 const NO_SAMPLE_NEXT = "If someone shared this link with you, choose Make your own (or Duplicate) at the top of the page: your private copy runs with your own Claude. If you're signed out, sign in to claude.ai and reload.";
 function showNotice(msg, next) {
@@ -707,6 +712,8 @@ function setView(v) {
   $("#needle").style.transform = `rotate(${VIEWS.indexOf(v) * 90}deg)`;
   if (v !== "ask") renderAllData();
 }
+const STAGE_LABEL = { discovered: "Considering", applied: "Applied", screening: "Screening", interviewing: "Interviewing", offer: "Offer", negotiating: "Negotiating", accepted: "Accepted", rejected: "Rejected", withdrawn: "Withdrawn", ghosted: "No reply (ghosted)" };
+const stageLabel = (s) => STAGE_LABEL[s] || s;
 const STAGES = [["discovered", "Considering"], ["applied", "Applied"], ["screening", "Screening"], ["interviewing", "Interviewing"], ["offer", "Offer"], ["negotiating", "Negotiating"], ["accepted", "Accepted"], ["closed", "Closed"]];
 const CLOSED = ["rejected", "withdrawn", "ghosted"];
 function renderAllData() { if (!srv) return; renderBoard(); renderToday(); renderHistory(); renderStartFiles(); }
@@ -808,9 +815,9 @@ function openApp(id) {
   $$("#cols [data-app]").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.app === id)));
   const rounds = (a.interviewRounds || []).map((r) => `<li>${esc(r.type.replace(/_/g, " "))}${r.date ? " · " + esc(r.date) : ""}${r.interviewers?.length ? " · " + esc(r.interviewers.join(", ")) : ""}${r.outcome ? " · " + esc(r.outcome) : ""}</li>`).join("");
   const notes = (a.notes || []).slice(-6).map((n) => `<li>${esc(n)}</li>`).join("");
-  dr.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h3 id="drTitle" tabindex="-1">${esc(a.role)} at ${esc(a.company)}</h3><p class="muted small" style="margin:4px 0 0">${a.dateApplied ? "Applied " + esc(a.dateApplied) + " · " : ""}Updated ${esc(String(a.dateUpdated).slice(0, 10))}${a.postingUrl && /^https:\/\//.test(a.postingUrl) ? ` · <a href="${esc(a.postingUrl)}" target="_blank" rel="noopener">Posting</a>` : ""}</p><div id="drBadges"></div></div><button class="btn ghost small" id="closeDr" aria-label="Close ${esc(a.company)} details">Close</button></div>
+  dr.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h3 id="drTitle" tabindex="-1">${esc(a.role)} at ${esc(a.company)}</h3><p class="muted small" style="margin:4px 0 0">${a.dateApplied ? "Applied " + esc(a.dateApplied) + " · " : ""}Updated ${esc(dayOf(a.dateUpdated))}${a.postingUrl && /^https:\/\//.test(a.postingUrl) ? ` · <a href="${esc(a.postingUrl)}" target="_blank" rel="noopener">Posting</a>` : ""}</p><div id="drBadges"></div></div><button class="btn ghost small" id="closeDr" aria-label="Close ${esc(a.company)} details">Close</button></div>
   <div class="g" style="margin-top:10px">
-    <div><label class="f" for="dStatus">Stage</label><select id="dStatus">${["discovered", "applied", "screening", "interviewing", "offer", "negotiating", "accepted", "rejected", "withdrawn", "ghosted"].map((s) => `<option ${s === a.status ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+    <div><label class="f" for="dStatus">Stage</label><select id="dStatus">${["discovered", "applied", "screening", "interviewing", "offer", "negotiating", "accepted", "rejected", "withdrawn", "ghosted"].map((s) => `<option value="${s}" ${s === a.status ? "selected" : ""}>${stageLabel(s)}</option>`).join("")}</select></div>
     <div><label class="f" for="dFollow">Follow up on</label><input type="date" id="dFollow" value="${esc(a.followUpDue || "")}"></div>
     <div><label class="f" for="dRoundType">Log an interview</label><select id="dRoundType"><option value="">Type…</option>${["phone_screen", "behavioral", "technical", "panel", "final", "offer_call", "other"].map((t) => `<option value="${t}">${t.replace(/_/g, " ")}</option>`).join("")}</select></div>
     <div><label class="f" for="dRoundDate">Interview date</label><input type="date" id="dRoundDate"></div>
@@ -856,7 +863,9 @@ function addRoleForm() {
 }
 async function renderToday() {
   const r = await srv.digest(); const text = (r.content || []).map((c) => c.text).join("\n");
-  $("#digest").innerHTML = md(text.replace(/^# Today — [\d-]+\s*/, "").replace(/\n_?Career Compass has no telemetry[\s\S]*$/, ""));
+  // The digest names roles by board id for Claude ("ID: 7edb715a"); people don't need it.
+  $("#digest").innerHTML = md(text.replace(/^# Today — [\d-]+\s*/, "").replace(/\n_?Career Compass has no telemetry[\s\S]*$/, "")
+    .replace(/\s*\(ID:\s*[\w-]+\)/g, "").replace(/,\s*ID:\s*[\w-]+(?=\))/g, ""));
   const st = await srv.stats(); const apps = srv.getStore().pipeline.applications;
   const rows = [["Tracked", st.total], ["Applications sent", st.sent], ["Active", st.active], ["In conversation", st.inConversation], ["Offers", st.offers], ["Response rate", st.sent ? st.responseRate + "%" : "no applications sent yet"]];
   $("#stats").innerHTML = !st.total ? `<p class="muted">Nothing tracked yet. When you check your fit for a role, say yes to tracking it and it will show up here and on the Board.</p>` : rows.map(([k, v]) => `<div class="stat"><span>${k}</span><b>${esc(v)}</b></div>`).join("");
@@ -1185,6 +1194,8 @@ $("#wipeBtn").onclick = () => confirmBox("Delete everything Career Compass has s
 
 // ─── Boot ───────────────────────────────────────────────────────────────────
 (async () => {
+  // Ask for Claude first, so it is on its way while the server and saved data load.
+  Promise.resolve(CL.use("sample")).catch(() => null).then(settleSample);
   try { srv = await CareerCompassServer.start(); }
   catch (e) { $("#startHint").textContent = "Career Compass couldn't start in this browser: " + (e.message || e); return; }
   srv.onChange(() => persist());
@@ -1198,8 +1209,12 @@ $("#wipeBtn").onclick = () => confirmBox("Delete everything Career Compass has s
   if (last && Date.now() - (last.at || 0) > 6 * 3600 * 1000) state.fresh = true;
   renderThread(); showChat(); renderAllData();
   if (state.chat.length && currentView() === "ask") scrollEnd();
-  samplePromise = Promise.resolve(CL.use("sample")).catch(() => null);
-  samplePromise.then((s) => { cap.sample = s; if (!s) { $("#shop").hidden = false; document.body.classList.add("shopmode"); showNotice(null); } });
+  samplePromise.then((s) => {
+    cap.sample = s;
+    if (!s) { $("#shop").hidden = false; document.body.classList.add("shopmode"); showNotice(null); return; }
+    // A click that timed out waiting may have shown the not-available notice; take it down.
+    if ($("#askNotice").textContent.startsWith(NO_SAMPLE)) showNotice(null);
+  });
   CL.use("mcp").then((m) => (cap.mcp = m)).catch(() => {});
   CL.use("downloads").then((d) => (cap.downloads = d)).catch(() => {});
   CL.use("dictation").then((d) => {
