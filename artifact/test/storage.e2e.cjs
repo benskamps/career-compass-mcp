@@ -1,8 +1,7 @@
-// Run from /tmp with Playwright after npm run build:artifact and cp artifact/dist/index.html /tmp/cch/index.html.
 // Cached "not found" must never save over the account; two tabs must not revert each other; import validates.
 const { chromium } = require("playwright");
 const SEED = { "data/users/u1/cc-data": { v: { career: {}, pipeline: { lastUpdated: "2026-12-01T00:00:00Z", applications: [{ id: "a1", company: "AcmeCorp", role: "PM", status: "applied", dateApplied: "2026-12-01", dateUpdated: "2026-12-01T00:00:00Z" }] }, journal: [], card: "CARD" }, rev: 3 } };
-const initDb = ({ seed, cacheMiss }) => {
+const initDb = ({ seed, cacheMiss, snapDelay }) => {
   // Shared across tabs through localStorage of a fixed origin is not possible on file://, so one page hosts the "server" in window.opener-less way: use BroadcastChannel.
   const ch = new BroadcastChannel("mockdb");
   const mem = JSON.parse(localStorage.getItem("__mockdb") || "null") || seed; window.__mem = mem;
@@ -15,7 +14,7 @@ const initDb = ({ seed, cacheMiss }) => {
     get: async () => { if (path.endsWith("cc-data") && missLeft) { missLeft--; return { exists: false, data: () => undefined, metadata: { fromCache: true } }; } return snap(path, false); },
     set: async (v) => { mem[path] = JSON.parse(JSON.stringify(v)); save(); ch.postMessage({ path, v: mem[path] }); fire(path); },
     delete: async () => { delete mem[path]; save(); ch.postMessage({ path, v: null }); fire(path); },
-    onSnapshot: (fn) => { (subs[path] ||= []).push(fn); setTimeout(() => fn(snap(path, false)), 300); return () => { subs[path] = subs[path].filter((f) => f !== fn); }; },
+    onSnapshot: (fn) => { (subs[path] ||= []).push(fn); setTimeout(() => fn(snap(path, false)), snapDelay || 300); return () => { subs[path] = subs[path].filter((f) => f !== fn); }; },
   });
   window.claude = { use: async (n) => ({ sample: null, db: { collection: (c) => ({ doc: (k) => doc(c + "/" + k), get: async () => ({ docs: Object.keys(mem).filter((k) => k.startsWith(c + "/")).map((k) => ({ id: k.split("/").pop() })) }) }), doc: (k) => doc(k) }, user: { id: async () => "u1" } })[n] ?? null };
 };
@@ -23,7 +22,7 @@ const apps = (p) => p.evaluate(() => (window.__mem["data/users/u1/cc-data"]?.v?.
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext(); let fail = 0; const errs = [];
   const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fail++; };
-  const open = async (cacheMiss) => { const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(String(e))); await p.addInitScript(initDb, { seed: SEED, cacheMiss }); await p.goto("http://127.0.0.1:8765/index.html"); await p.waitForTimeout(1800); return p; };
+  const open = async (cacheMiss, snapDelay, seed = SEED, c = ctx) => { const p = await c.newPage(); p.on("pageerror", (e) => errs.push(String(e))); await p.addInitScript(initDb, { seed, cacheMiss, snapDelay }); await p.goto("http://127.0.0.1:8765/index.html"); await p.waitForTimeout(1800); return p; };
   const srv = require("http").createServer((q, r) => { r.setHeader("content-type", "text/html"); r.end(require("fs").readFileSync("/tmp/cch/index.html")); }).listen(8765);
   // 1. cached miss on first read: account must survive, board shows the server's data
   let A = await open(true);
@@ -50,5 +49,28 @@ const apps = (p) => p.evaluate(() => (window.__mem["data/users/u1/cc-data"]?.v?.
   // 3. bad import changes nothing
   await B.click('nav.tabs [data-v="history"]'); await B.click("#importBtn"); await B.fill("#mText", JSON.stringify({ pipeline: { applications: "x" } })); await B.click("#mYes"); await B.waitForTimeout(1200);
   ok(JSON.stringify((await apps(B)).sort()) === JSON.stringify(["AcmeCorp", "TabACo", "TabBCo"]), "bad import changed nothing");
+  // 4. reload after another tab's save (same rev, other tab's id): no false toast, no conflict, and a role added
+  //    before that first snapshot lands is still saved
+  const OLD = { "data/users/u1/cc-data": { ...SEED["data/users/u1/cc-data"], by: "oldtab" } };
+  const c2 = await b.newContext();
+  const R = await open(false, 2500, OLD, c2);
+  await R.click('nav.tabs [data-v="board"]');
+  await R.evaluate(() => { [...document.querySelectorAll("button")].find((y) => /Add a role/.test(y.textContent)).click(); });
+  await R.waitForTimeout(200);
+  await R.evaluate(() => { document.querySelector("#aCo").value = "ReloadCo"; document.querySelector("#aRole").value = "PM"; [...document.querySelectorAll("button")].find((x) => /^Add to board$/i.test(x.textContent.trim()))?.click(); });
+  await R.waitForTimeout(3500);
+  const body = await R.innerText("body");
+  ok(!/another tab or device/.test(body), "reload: no 'another tab' toast or conflict");
+  ok(JSON.stringify((await apps(R)).sort()) === JSON.stringify(["AcmeCorp", "ReloadCo"]), "reload: role added before first snapshot is saved: " + JSON.stringify(await apps(R)));
+  ok(typeof (await R.evaluate(() => window.__mem["data/users/u1/cc-data"].rev)) === "number", "rev is a number after save");
+  // 5. new user: first save writes a numeric rev
+  const c3 = await b.newContext();
+  const N = await open(false, 300, {}, c3);
+  await N.click('nav.tabs [data-v="board"]');
+  await N.evaluate(() => { [...document.querySelectorAll("button")].find((y) => /Add a role/.test(y.textContent)).click(); });
+  await N.waitForTimeout(200);
+  await N.evaluate(() => { document.querySelector("#aCo").value = "NewCo"; document.querySelector("#aRole").value = "PM"; [...document.querySelectorAll("button")].find((x) => /^Add to board$/i.test(x.textContent.trim()))?.click(); });
+  await N.waitForTimeout(2000);
+  ok((await N.evaluate(() => window.__mem["data/users/u1/cc-data"]?.rev)) === 1, "new user: first save writes rev 1: " + (await N.evaluate(() => window.__mem["data/users/u1/cc-data"]?.rev)));
   console.log("ERRORS", errs, "\n" + fail + " failed"); srv.close(); await b.close();
 })();

@@ -17,7 +17,7 @@ const longDate = (d = new Date()) => d.toLocaleDateString("en-US", { weekday: "l
 // Node and every résumé download threw. The .ics folding now measures with TextEncoder.
 let srv = null;
 const cap = { sample: null, db: null, user: null, mcp: null, downloads: null, dictation: null };
-const state = { chat: [], card: null, loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false };
+const state = { chat: [], card: null, loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false, rev: 0, chatRev: 0, wroteData: false, wroteChat: false };
 const REDUCED = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const scrollMode = () => (REDUCED?.matches ? "auto" : "smooth");
 /** One polite live region for the page: the finished reply, Allow prompts, copies and saves. */
@@ -69,7 +69,14 @@ function serverSnap(ref) {
 }
 /** One subscription per doc: picks up what another tab or device saved, and ends a hold. */
 function watchAccount(col) {
-  const newer = (x, rev) => x.exists && x.data().by !== TAB && (x.data().rev ?? 0) >= rev && ((x.data().rev ?? 0) > rev || x.data().by);
+  // Another tab's save is newer when its revision is higher. An equal revision by another tab only counts once this tab
+  // has saved that doc itself (both wrote the same next revision, so one overwrote the other); on a fresh load the
+  // first snapshot carries the previous tab's id at our own revision and is not a change.
+  const newer = (x, rev, wrote) => {
+    if (!x.exists || x.data().by === TAB) return false;
+    const r = x.data().rev ?? 0;
+    return r > rev || (wrote && r === rev);
+  };
   try {
     col.doc("cc-data").onSnapshot((x) => {
       if (x.metadata?.fromCache || x.metadata?.hasPendingWrites) return;
@@ -78,12 +85,12 @@ function watchAccount(col) {
         if (state.dirty) { conflict(); return; }
         adoptData(x); setSaveState("account", "Saved privately to your Claude account"); return;
       }
-      if (!newer(x, state.rev)) return;
+      if (!newer(x, state.rev, state.wroteData)) return;
       if (state.dirty || state.busy) conflict(); else { adoptData(x); toast("Updated with changes from another tab or device."); }
     }, () => {});
     col.doc("cc-chat").onSnapshot((x) => {
       if (x.metadata?.fromCache || x.metadata?.hasPendingWrites || state.hold) return;
-      if (!newer(x, state.chatRev) || state.busy || chatTimer) return;
+      if (!newer(x, state.chatRev, state.wroteChat) || state.busy || chatTimer) return;
       state.chatRev = x.data().rev ?? 0; state.chat = keptChat(x.data().v || []); renderThread(); showChat();
     }, () => {});
   } catch { /* no live updates here; the revision check still guards writes */ }
@@ -161,7 +168,7 @@ async function saveData() {
     const doc = { ...(PV.get().privateMode ? { v: { privacy: PV.get() } } : packData(s)), rev: state.rev + 1, by: TAB };
     if (cap.db && uid) {
       const col = cap.db.collection("data/users/" + uid);
-      try { await col.doc("cc-data").set(doc); state.rev = doc.rev; }
+      try { await col.doc("cc-data").set(doc); state.rev = doc.rev; state.wroteData = true; }
       catch (e) {
         setSaveState("local", "Couldn't save to your account just now. It will try again in a minute.");
         clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; saveData(); }, 60000);
@@ -210,7 +217,7 @@ function persistChat() {
         const p = PV.get(); if ((p.keepChat === false || p.privateMode) && state.chatSaved !== false) { try { await ref.delete(); state.chatSaved = false; } catch { /* retried next time */ } }
         return;
       }
-      try { await ref.set({ v: chat, rev: state.chatRev + 1, by: TAB }); state.chatRev++; state.chatSaved = true; } catch { localSave(); }
+      try { await ref.set({ v: chat, rev: state.chatRev + 1, by: TAB }); state.chatRev++; state.wroteChat = true; state.chatSaved = true; } catch { localSave(); }
     }
     else localSave();
     chatTimer = null;
