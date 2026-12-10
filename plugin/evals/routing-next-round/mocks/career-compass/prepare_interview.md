@@ -87,14 +87,14 @@ Generate complete interview prep tailored to a final at Veridian Health:
 "Tell me about yourself" — tailored specifically to this role and company. Bridge my background to their context.
 
 ### 2. STAR Stories
-Start from the story bank: where a saved story fits a likely question, use it verbatim and say it is a saved one. Only then build new ones, each from a real achievement in the Career KB, written out in full, and offer once to save the new ones to `stories`. For each story, provide:
-- **Situation:** Brief context
-- **Task:** What I was responsible for
-- **Action:** What I specifically did (not "we")
+Start from the story bank: where a saved story fits a likely question, use it verbatim and say it is a saved one. Only then build new ones, each from a specific achievement, project, testimonial or note in my résumé or Career KB above (or something I told you in this conversation), written out in full, naming the item each one rests on, and offer once to save the new ones to `stories`. Every part of a story comes from that source: don't invent a situation, a stakeholder, a conflict, a setback, or a turning point to make it read like a story. For each story, provide:
+- **Situation:** The context the source records. If it records none, write [confirm: what was the situation?]
+- **Task:** What I was responsible for, as the source states it, else [confirm: your part in it?]
+- **Action:** What I specifically did (not "we"), as the source states it, else [confirm: what did you do?]
 - **Result:** The outcome as the Career KB records it, numbers copied exactly. If it records none, write [confirm: result?] rather than a number
 - **Best used for:** Which question types this answers
 
-Write 3-5 stories by default, the ones that best match the likely questions; more only if the KB has more strong ones.
+Write 3-5 stories by default, the ones that best match the likely questions; more only if the KB has more strong ones. If a likely theme has no matching evidence in my résumé, Career KB or notes, don't build a story for it: list it as a slot, e.g. "[confirm: a time you handled conflict — tell me one and I'll shape it]", and ask me for one.
 
 Match stories to the likely question themes for final:
 

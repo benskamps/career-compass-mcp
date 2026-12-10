@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Career Compass</title>
+<meta name="claude:search" content="Career Compass is a job search app and application tracker: paste a résumé and a job posting to get a fit check with an honest verdict, the top gaps and what to fix first. It writes cover letters and tailored résumés from your real history, runs interview prep and mock interviews, weighs offers and answers application forms. A paper-notebook look with a compass mark, a chat, a Today list and a board of applications.">
+<link rel="artifact-thumbnail" href="thumb.png">
+<link rel="artifact-thumbnail" href="thumb-dark.png" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* VOICE: a steady career coach: plain, warm, direct; the verdict first.
+   IDEA: a field notebook with a compass: paper pages, ruled lines, a needle that points at the next move.
+   PICTURE: the working tool itself: résumé and posting side by side, the verdict landing below.
+   COLOUR and TYPE: the product's own brand: paper #f6f2ea, ink #2b2218, rust #c2603c, olive #5a6b3c; Fraunces titles, Source Sans 3 text.
+   LAYOUT: one column up to 1100px; tabs across the top; chat with its composer pinned; board as wrapping columns. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f2ea,#17130e);--paper:light-dark(#fffdf8,#211b15);--sunk:light-dark(#ece4d3,#2a231b);
+--ink:light-dark(#2b2218,#efe6d6);--soft:light-dark(#5a4a39,#c9bba5);--rule:light-dark(#d9cdb8,#3b3227);
+--rust:light-dark(#b4532f,#e08561);--rustbg:light-dark(#f7e3d8,#3a2418);--olive:light-dark(#4f5f33,#a9bb83);--olivebg:light-dark(#e6ead9,#262c1b);
+--gold:light-dark(#8a6d2f,#d6b46a);--goldbg:light-dark(#f3ead3,#30281a);
+/* rust as text on paper/bg (4.5:1+ on both), and text on a rust fill */
+--rustink:light-dark(#a3482a,#e9936f);--onrust:light-dark(#fff,#17130e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:650;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:24px}h3{font-size:18px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--rust);outline-offset:2px}
+:focus:not(:focus-visible){outline:none}
+[tabindex="-1"]:focus-visible{outline-offset:4px}
+a{color:var(--rustink)}
+::placeholder{color:var(--soft);opacity:1}
+.sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:13.5px}
+pre{overflow-x:auto}code{overflow-wrap:anywhere}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,14px)}
+header.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--rule)}
+.bar{display:flex;align-items:center;gap:14px;min-height:60px;flex-wrap:wrap;padding-block:6px}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;text-decoration:none;color:var(--ink)}
+.brand b{font-family:Fraunces,Georgia,serif;font-size:21px;font-weight:650}
+.brand small{color:var(--soft);font-size:13px}
+nav.tabs{display:flex;gap:4px;flex-wrap:wrap}
+nav.tabs button{border:0;background:none;padding:10px 14px;border-radius:999px;min-height:44px;color:var(--soft);font-weight:600}
+nav.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+nav.tabs .n{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--rust);color:var(--onrust);font-size:12px;line-height:20px}
+.save{font-size:13px;color:var(--soft);display:flex;align-items:center;gap:6px}
+.save i{width:8px;height:8px;border-radius:50%;background:var(--olive);display:inline-block}
+.save.warn i{background:var(--gold)}
+main{padding-bottom:40px}
+section.view{display:none}section.view.on{display:block}
+.btn{border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 18px;min-height:44px;font-weight:600}
+.btn.rust{background:var(--rust);border-color:var(--rust);color:var(--onrust)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--rule)}
+.btn.small{min-height:36px;padding:6px 12px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+.link{border:0;background:none;color:var(--rustink);text-decoration:underline;padding:8px 2px;min-height:44px;font-weight:600}
+textarea,input[type=text],input[type=date],select{width:100%;background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;font-size:16px}
+textarea{resize:vertical;line-height:1.45}
+label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+.muted{color:var(--soft)}.small{font-size:14px}
+/* start */
+.hero{padding:clamp(24px,4vw,44px) 0 10px}
+.hero p.lede{font-size:18px;color:var(--soft);max-width:62ch;margin:12px 0 0}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:22px}
+.sheet{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:16px;box-shadow:0 1px 0 var(--rule),0 10px 24px -18px rgba(43,34,24,.5);position:relative}
+.sheet h3{display:flex;align-items:center;gap:8px}
+.sheet h3 .num{width:26px;height:26px;border-radius:50%;background:var(--rust);color:var(--onrust);font:600 14px/26px "Source Sans 3",sans-serif;text-align:center}
+.sheet textarea{min-height:220px;margin-top:10px;line-height:27px;padding-top:2px;background:repeating-linear-gradient(var(--paper) 0 26px,var(--sunk) 26px 27px);background-attachment:local;border-color:var(--rule)}
+.sheet .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.sheet.drop{outline:3px dashed var(--rust);outline-offset:-6px}
+.chipfile{display:inline-flex;gap:6px;align-items:center;background:var(--olivebg);color:var(--olive);border-radius:999px;padding:4px 10px;font-size:14px}
+.chipfile button{border:0;background:none;color:inherit;min-height:28px}
+.go{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:18px 0 6px}
+.saved-note{background:var(--olivebg);border-radius:10px;padding:12px 14px;margin-top:10px}
+.more{margin-top:34px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{border:1px solid var(--rule);background:var(--paper);border-radius:999px;padding:8px 14px;min-height:40px;font-size:15px}
+.chip:hover{border-color:var(--rust)}
+.chip[aria-pressed=true]{background:var(--rust);color:var(--onrust);border-color:var(--rust)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:14px}
+.tile{text-align:left;border:1px solid var(--rule);background:var(--paper);border-radius:12px;padding:12px 14px;min-height:44px}
+.tile b{display:block;font-size:16px}.tile span{display:block;color:var(--soft);font-size:14px;line-height:1.35;margin-top:2px}
+.tile:hover{border-color:var(--rust)}
+/* chat */
+.thread{display:flex;flex-direction:column;gap:16px;padding:20px 0 240px}
+.msg{max-width:780px}
+.msg.user{align-self:flex-end;background:var(--sunk);border-radius:14px 14px 4px 14px;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.user .cmd{display:inline-block;background:var(--rust);color:var(--onrust);border-radius:6px;padding:0 8px;font-size:13px;margin-right:6px;white-space:nowrap}
+.msg.user .att{display:block;font-size:13px;color:var(--soft);margin-top:4px}
+.msg.bot{align-self:stretch;max-width:860px}
+.msg.bot .who{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;color:var(--soft);margin-bottom:4px}
+.md>*:first-child{margin-top:0}.md p,.md ul,.md ol,.md table,.md pre,.md blockquote{margin:0 0 12px}
+.md h1,.md h2,.md h3,.md h4{margin:18px 0 8px;font-size:19px}
+.md ul,.md ol{padding-left:22px}.md li{margin:3px 0}
+.md table{border-collapse:collapse;width:100%;font-size:15px;display:block;overflow-x:auto}
+.md th,.md td{border-bottom:1px solid var(--rule);padding:6px 8px;text-align:left;vertical-align:top}
+.md th{font-weight:600;background:var(--sunk)}
+.md blockquote{border-left:3px solid var(--rule);padding-left:12px;color:var(--soft)}
+.md hr{border:0;border-top:1px solid var(--rule);margin:16px 0}
+.codebox{position:relative;background:var(--paper);border:1px solid var(--rule);border-radius:10px;margin:0 0 12px}
+.codebox pre{margin:0;padding:12px 14px;white-space:pre-wrap}
+.codebox .copy{position:absolute;top:6px;right:6px}
+.tag{display:inline-block;font-size:13px;font-weight:600;border-radius:6px;padding:0 8px}
+.tool{font-size:13px;color:var(--soft);margin:6px 0;display:flex;gap:6px;align-items:center}
+.tool::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--olive)}
+.ask{border:1px solid var(--rust);background:var(--rustbg);border-radius:12px;padding:12px 14px;margin:10px 0}
+.ask .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.ask details{margin-top:6px;font-size:14px}
+.ask pre{white-space:pre-wrap;max-height:220px;overflow:auto;background:var(--paper);padding:8px;border-radius:8px}
+.ask.done{border-color:var(--rule);background:var(--paper)}
+.ask:focus{outline:3px solid var(--rust);outline-offset:2px}
+.err .next{display:block;margin-top:4px}
+.fileerr{margin-top:10px}
+.fileerr .x{float:right;border:0;background:none;min-width:32px;min-height:32px;font-size:18px;line-height:1}
+.notice{margin:14px 0 0}
+.dl{display:inline-flex;margin:6px 8px 6px 0}
+.err{border:1px solid var(--gold);background:var(--goldbg);border-radius:10px;padding:10px 12px}
+.dots{display:inline-flex;gap:4px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--soft);animation:b 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,100%{opacity:.25}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.composer{position:fixed;left:0;right:0;bottom:0;z-index:15;background:linear-gradient(transparent,var(--bg) 24px);padding:24px 0 12px}
+.composer .box{background:var(--paper);border:1px solid var(--rule);border-radius:16px;padding:8px;box-shadow:0 10px 30px -20px rgba(0,0,0,.5)}
+.composer textarea{border:0;background:transparent;min-height:52px;max-height:40vh;padding:8px}
+.composer .tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.composer .tools .sp{margin-left:auto}
+.iconbtn{border:1px solid var(--rule);background:var(--paper);border-radius:10px;min-width:44px;min-height:44px;display:inline-grid;place-items:center}
+.iconbtn.live{background:var(--rust);color:var(--onrust);border-color:var(--rust)}
+.pill{display:inline-flex;align-items:center;gap:4px;background:var(--rust);color:var(--onrust);border-radius:999px;padding:2px 4px 2px 10px;font-size:14px}
+.pill button{border:0;background:none;color:inherit;min-width:28px;min-height:28px}
+.minichips{display:flex;gap:6px;overflow-x:auto;padding:0 0 8px;scrollbar-width:thin}
+.minichips .chip{flex:none;font-size:14px;min-height:36px;padding:6px 12px}
+/* board */
+.boardhead{display:flex;gap:12px;align-items:end;justify-content:space-between;flex-wrap:wrap;padding:26px 0 14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.col{background:var(--sunk);border-radius:12px;padding:10px;min-height:120px}
+.col h3{font-size:15px;font-family:"Source Sans 3",sans-serif;display:flex;justify-content:space-between;margin:2px 4px 8px}
+.card{display:block;width:100%;text-align:left;background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:10px;margin-bottom:8px}
+.card b{display:block}.card span{display:block;font-size:14px;color:var(--soft)}
+.card .due{color:var(--rustink);font-weight:600}
+.badges{display:flex!important;flex-wrap:wrap;gap:4px;margin-top:6px}
+.badge{display:inline-block;font-size:13px;font-weight:600;line-height:1.3;border-radius:999px;padding:2px 8px;border:1px solid var(--rule);background:var(--paper);color:var(--ink)}
+.badge.due{background:var(--rust);border-color:var(--rust);color:var(--onrust)}
+.badge.soon{background:var(--rustbg);border-color:var(--rust);color:var(--ink)}
+.badge.quiet{background:var(--goldbg);border-color:var(--gold);color:var(--ink)}
+.drawer h3:focus{outline:none}
+.drawer{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:16px;margin:14px 0}
+.drawer .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.drawer .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.empty{background:var(--paper);border:1px dashed var(--rule);border-radius:14px;padding:22px;text-align:center;color:var(--soft)}
+/* today */
+.today{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;padding-top:26px}
+.panel{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:18px}
+.stat{display:flex;justify-content:space-between;border-bottom:1px solid var(--rule);padding:8px 0}
+.stat b{font-variant-numeric:tabular-nums}
+/* history */
+.hist{display:grid;gap:12px;padding-top:22px}
+.hist details{background:var(--paper);border:1px solid var(--rule);border-radius:12px;padding:12px 14px}
+.hist summary{font-weight:600;cursor:pointer;min-height:28px}
+.hist .item{border-top:1px solid var(--rule);padding:8px 0;font-size:15px}
+/* your card */
+.cardview{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:16px 18px}
+.cardview .head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.cardsheet{margin-top:12px;border:1px solid var(--rule);border-left:4px solid var(--rust);border-radius:10px;padding:12px 14px;background:repeating-linear-gradient(var(--paper) 0 27px,var(--sunk) 27px 28px)}
+.cardsheet .ttl{font-family:Fraunces,Georgia,serif;font-weight:650;font-size:17px;margin:0 0 6px}
+.cardsheet dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:0}
+.cardsheet dt{font-weight:600;color:var(--soft)}.cardsheet dd{margin:0;overflow-wrap:anywhere}
+.cardsheet ul{margin:0;padding-left:18px}.cardsheet p{margin:4px 0 0}
+.cardview .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+/* reminders on Today */
+.remind{border-top:1px solid var(--rule);padding:10px 0}
+.remind .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+/* compare postings */
+.cmp{display:grid;gap:10px;margin-top:8px}
+.cmp .one{position:relative}
+.cmp .one .rm{position:absolute;top:4px;right:0}
+.mActs{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.modal{position:fixed;inset:0;background:rgba(20,15,10,.45);display:grid;place-items:center;z-index:50;padding:16px}
+.modal .in{background:var(--paper);border-radius:14px;padding:18px;max-width:520px;width:100%;max-height:calc(100vh - 32px);overflow:auto}
+.modal .in.wide{max-width:720px}
+.modal h3{margin-bottom:6px}
+.needle{transform-origin:16px 16px;transition:transform .9s cubic-bezier(.3,1.6,.5,1)}
+@media (max-width:760px){.pair,.today{grid-template-columns:minmax(0,1fr)}.sheet textarea{min-height:150px}}
+@media (max-width:480px){.cardsheet dl{grid-template-columns:minmax(0,1fr)}.cardsheet dt{margin-top:4px}.modal{padding:8px}.modal .in{padding:14px}}
+@media (max-width:600px){header.top{position:static}.minichips{display:none}nav.tabs button{padding:8px 10px}.brand small{display:none}.save span{display:none}.hero{padding-top:14px}.hero h1{font-size:30px}.hero p.lede{font-size:16px}.sheet textarea{min-height:108px}.go{position:sticky;bottom:0;z-index:5;background:var(--paper);padding:10px 0;margin:0;box-shadow:0 -8px 12px -8px rgba(0,0,0,.12)}}
+.shop{margin:16px 0 4px;padding:18px 20px;border:1px solid var(--rule);border-radius:12px;background:var(--sunk)}.shop h2{font-size:24px}.shop p{max-width:70ch}.shop-sample{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--paper);border:1px solid var(--rule)}.shop-sample summary{cursor:pointer;font-weight:600}
+body.shopmode .go{position:static;box-shadow:none}
+.resume-chat{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 0;padding:10px 14px;border:1px solid var(--rule);border-radius:10px;background:var(--sunk)}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="#ask" aria-label="Career Compass home">
+    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><circle cx="16" cy="16" r="10" fill="none" stroke="var(--rule)" stroke-width="1"/><g class="needle" id="needle"><path d="M16 4.5 L19.2 16 L16 27.5 L12.8 16Z" fill="var(--ink)"/><path d="M16 4.5 L19.2 16 L12.8 16Z" fill="var(--rust)"/></g><circle cx="16" cy="16" r="1.8" fill="var(--paper)"/></svg>
+    <b>Career Compass</b><small>v__CC_VERSION__</small>
+  </a>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="tab-ask" aria-controls="v-ask" data-v="ask" aria-selected="true">Ask</button>
+    <button role="tab" id="tab-today" aria-controls="v-today" data-v="today" aria-selected="false" tabindex="-1">Today<span class="n" id="todayN" hidden></span></button>
+    <button role="tab" id="tab-board" aria-controls="v-board" data-v="board" aria-selected="false" tabindex="-1">Board</button>
+    <button role="tab" id="tab-history" aria-controls="v-history" data-v="history" aria-selected="false" tabindex="-1">Your history</button>
+  </nav>
+  <div class="save warn" id="saveState" title="Where your data is kept"><i></i><span>Loading</span></div>
+</div></header>
+
+<main class="wrap">
+<section class="view on" id="v-ask" role="tabpanel" aria-labelledby="tab-ask">
+  <div id="askNotice" class="err notice" role="alert" hidden></div>
+  <div id="startPanel">
+    <div class="resume-chat" id="resumeChat" hidden><span>Your last conversation is saved.</span><button class="btn ghost small" id="resumeChatBtn">Pick up where you left off</button></div>
+    <div class="shop" id="shop" hidden>
+      <h2>Make your own copy to use it with your Claude</h2>
+      <p>This shared page can't ask Claude or save anything for you. Choose <b>Make your own</b> (or <b>Duplicate</b>) at the top of this page. Your copy is private to you, starts empty, and runs with your own Claude. Nobody else sees your résumé or your board, including whoever shared this link.</p>
+      <p class="muted small">The original Career Compass app is <a href="https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM">claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM</a>. A copy someone else changed may not work the same way.</p>
+      <details class="shop-sample" open>
+        <summary>What a fit check looks like (sample data: Alex Rivera and Northwind Care are fictional)</summary>
+        <div class="md">
+          <p><b>Director of Operations, Northwind Care</b> (healthcare software, remote)</p>
+          <p><b>Verdict: strong fit, worth applying.</b> Most of what the posting asks for is in Alex's record with numbers attached.</p>
+          <p><b>Strongest evidence</b></p>
+          <ul><li>Cut patient onboarding from 47 days to 11 across 3 acquired health systems (the posting's first listed outcome).</li><li>Rebuilt vendor evaluation: procurement from 9 months to 6 weeks, vendor overruns down 22%.</li><li>Ran operations for a team of 42 at a logistics firm, and leads 6 program managers today.</li></ul>
+          <p><b>Top two gaps</b></p>
+          <ul><li>The posting wants P&amp;L ownership. Alex has managed an $8M budget, which is close but not the same. Say it that way rather than claiming a P&amp;L.</li><li>It asks for experience with payer contracts. Nothing in Alex's record covers that, so it stays a gap to ask about.</li></ul>
+          <p><b>Fix first:</b> open the résumé with the onboarding result, and name the $8M budget plainly in the summary.</p>
+        </div>
+      </details>
+    </div>
+    <div class="hero">
+      <h1>Know if you fit before you apply.</h1>
+      <p class="lede">Paste your résumé and one job you're considering. You'll get an honest verdict, your top two gaps, and what to fix first. Nothing is sent or applied for on your behalf.</p>
+    </div>
+    <div class="pair">
+      <div class="sheet" id="sheetResume">
+        <h3><span class="num">1</span> Your résumé</h3>
+        <div id="resumeSaved" class="saved-note" hidden></div>
+        <textarea id="resumeText" placeholder="Paste your résumé or LinkedIn experience here, or attach a PDF or Word file." aria-label="Your résumé"></textarea>
+        <div class="row"><button class="btn ghost small" data-attach="resume">Attach a file</button><span class="muted small">PDF, Word, text or a screenshot</span><span id="resumeFiles"></span></div>
+        <div id="resumeErr" class="fileerr" hidden></div>
+      </div>
+      <div class="sheet" id="sheetPosting">
+        <h3><span class="num">2</span> The job posting</h3>
+        <textarea id="postingText" placeholder="Paste the full job posting. A link alone won't work here, so copy the posting's text." aria-label="The job posting"></textarea>
+        <div class="row"><button class="btn ghost small" data-attach="posting">Attach a file</button><span id="postingFiles"></span></div>
+        <div id="postingErr" class="fileerr" hidden></div>
+      </div>
+    </div>
+    <div class="go">
+      <button class="btn rust" id="checkFit">Check my fit</button>
+      <button class="btn ghost" id="compareBtn">Compare 2 to 5 postings</button>
+      <button class="link" id="sampleBtn">Show me a sample first</button>
+      <span class="muted small" id="startHint"></span>
+    </div>
+    <div class="more">
+      <h2>Or start with something else</h2>
+      <div class="grid3" id="tiles"></div>
+    </div>
+  </div>
+  <div class="thread" id="thread"></div>
+  <div id="live" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
+</section>
+
+<section class="view" id="v-today" role="tabpanel" aria-labelledby="tab-today">
+  <div class="today">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2>Today</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="todayTalk">Talk it through</button><button class="btn ghost small" id="weekBtn">Review my week</button></div></div>
+      <div class="md" id="digest" style="margin-top:12px"></div>
+    </div>
+    <div class="panel">
+      <div id="reminders"></div>
+      <h3>Your search so far</h3>
+      <div id="stats" style="margin-top:8px"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button class="btn ghost small" id="icsBtn">Add dates to my calendar</button>
+        <button class="btn ghost small" id="sweepBtn">Sweep my inbox</button>
+      </div>
+      <p class="muted small" id="icsNote"></p>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-board" role="tabpanel" aria-labelledby="tab-board">
+  <div class="boardhead"><div><h2>Your applications</h2><p class="muted small" style="margin:4px 0 0">Every role you're weighing or have applied to. Changes you make here save right away.</p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="addRole">Add a role</button><button class="btn ghost small" id="rankBtn">Which first?</button></div></div>
+  <div id="addForm" class="drawer" hidden></div>
+  <div id="drawer" class="drawer" hidden></div>
+  <div class="cols" id="cols"></div>
+</section>
+
+<section class="view" id="v-history" role="tabpanel" aria-labelledby="tab-history">
+  <div class="boardhead"><div><h2>Your history</h2><p class="muted small" style="margin:4px 0 0">What Career Compass knows about you. Everything it writes is drawn from here or from what you tell it.</p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost small" id="exportBtn">Copy all as JSON</button><button class="btn ghost small" id="importBtn">Import</button><button class="btn ghost small" id="wipeBtn">Delete everything</button></div></div>
+  <div class="hist"><div id="cardView"></div><div class="hist" id="hist" style="padding-top:0"></div></div>
+</section>
+</main>
+
+<div class="composer" id="composer" hidden><div class="wrap">
+  <div class="minichips" id="minichips"></div>
+  <div class="box">
+    <div id="composerTop" style="display:flex;gap:6px;flex-wrap:wrap;padding:2px 4px"></div>
+    <div id="chatErr" class="fileerr" hidden style="margin:4px"></div>
+    <textarea id="input" rows="2" placeholder="Ask anything about your job search" aria-label="Message Career Compass"></textarea>
+    <div class="tools">
+      <button class="iconbtn" id="attachBtn" title="Attach a file" aria-label="Attach a file"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M21 12.5l-8.5 8.5a6 6 0 01-8.5-8.5l9-9a4 4 0 015.7 5.7l-9 9a2 2 0 01-2.8-2.8l8.3-8.3"/></svg></button>
+      <button class="iconbtn" id="micBtn" title="Dictate" aria-label="Dictate" aria-pressed="false" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+      <button class="link small" id="newChat">New conversation</button>
+      <span class="sp"></span>
+      <button class="btn small" id="stopBtn" aria-label="Stop the reply" hidden>Stop</button>
+      <button class="btn rust small" id="sendBtn" aria-label="Send message">Send</button>
+    </div>
+  </div>
+</div></div>
+<input type="file" id="fileIn" hidden multiple accept=".pdf,.docx,.txt,.md,.rtf,.csv,.json,image/png,image/jpeg,image/webp,image/gif">
+<div id="modalRoot"></div>
+
+<script>/*__CC_DATA__*/</script>
+<script>/*__CC_SERVER__*/</script>
+<script>/*__CC_APP__*/</script>
+</body>
+</html>

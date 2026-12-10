@@ -41,24 +41,23 @@ Break down every component with annualized values:
 - **Total Year 1 comp**
 - **Total Year 4 comp** (fully vested)
 
-### 2. Market Comparison
-Compare to market rate for Sr. Program Manager at Brightpath Health's stage/size:
-- No market data was provided, so do not state benchmarks or norms. Say so in one line and name where to get it (Levels.fyi, Glassdoor, Carta, a trusted recruiter)
+### 2. Compared With What I Have
+No market data was provided, so make no market comparison: state no benchmarks, ranges, percentiles or norms, from memory or otherwise. Say in one line that you have no market data for this role, and name what I could check (Levels.fyi, Glassdoor, Carta's equity benchmarks, a recruiter I trust, people in similar roles).
 - Compare instead against my current pay, my saved targets above, and any other offers
 - Lead the comparison with my saved salary target: say plainly whether the base is below, inside, or above it
 
 ### 3. Negotiation Strategy
 Default to recommending a counter unless I've given a reason not to (an offer already at my stated target, a fixed-band public-sector or union scale, or I said I won't). In a randomized study of 3,858 tech job seekers (Cullen, Pakzad-Hurson & Perez-Truglia, 2025), people who countered gained about 12% in pay, and nearly half never asked. You may cite that study in one line; cite no other negotiation statistic, never turn its 12% into a target number for me, and state no negotiation norms as fact (what employers expect, what's routine, what a counter rarely costs).
-- What should I push on first?
-- What's likely moveable vs. fixed?
+- What should I push on first, given my priorities and numbers?
+- Which components to ask about: frame "moveable vs. fixed" as questions for the recruiter ("Is there flexibility on base, or is the band fixed?", "Is the sign-on negotiable?"), not as claims about what this company will or won't move
 - What's my target and walk-away?
 - How does leverage from my position play in?
 
 ### 4. Counter Script
 Exact words for the negotiation call, built on a reason that is true for me: my current pay, my stated targets, or another offer, whichever I actually have. No market data was given, so the script must not claim I researched market rates. Example shape:
-> "Thank you for the offer. I'm excited about the role at Brightpath Health. Based on [the true reason], I was hoping we could get to [specific number]. Is there flexibility there?"
+> "Thank you for the offer for the Sr. Program Manager role at Brightpath Health. [confirm: one true line on why you want it, in your words, or leave it out]. Based on [the true reason], I was hoping we could get to [specific number]. Is there flexibility there?"
 
-Provide 2-3 variations depending on their response. Fill the brackets from my data, or leave them as [confirm: ...] placeholders.
+Provide 2-3 variations depending on their response. Fill the brackets from my data, or leave them as [confirm: ...] placeholders. Don't put feelings in my mouth ("I'm excited", "I'd love to") unless I said them.
 
 ### 5. Alternative Asks
 If base is firm, what else to ask for:

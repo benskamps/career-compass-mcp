@@ -68,7 +68,7 @@
     },
     {
       "name": "pipeline_update",
-      "description": "Update one application already in the pipeline: change its status, add a note, set a follow-up date, record a contact, log an interview round and its outcome, record an offer and its answer deadline, or note which r\u00e9sum\u00e9 version was sent. Writes: overwrites the fields you supply and leaves the rest untouched. Use after the user confirms the change."
+      "description": "Update one application already in the pipeline: change its status, add a note, set a follow-up date, record one or more contacts, fill in the date applied, log an interview round and its outcome, record an offer and its answer deadline, or note which r\u00e9sum\u00e9 version was sent. Writes: overwrites the fields you supply and leaves the rest untouched. Use after the user confirms the change."
     },
     {
       "name": "classify_email",

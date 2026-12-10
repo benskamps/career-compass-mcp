@@ -1,6 +1,7 @@
 import { STATUS_ORDER, statusRank } from "../schemas/career-schema.js";
 import type { Pipeline, Application, ApplicationStatus } from "../schemas/career-schema.js";
 import { ACTIVE_STATUSES, computeStats } from "../pipeline-stats.js";
+import { daysSinceLastContact } from "../last-contact.js";
 
 /**
  * Zero-build "lite" dashboard.
@@ -150,15 +151,12 @@ function jobCard(a: Application, now: Date = new Date()): string {
 
   // Detail drawer content — only if there's something to show
   const details: string[] = [];
-  // How long the card has sat where it is. `dateUpdated` moves on every status
-  // change, so this is "days in this stage" — the number that tells you a
-  // screening has gone quiet before the next-actions rules do.
-  if (a.dateUpdated) {
-    const sinceMs = Date.parse(a.dateUpdated);
-    if (!Number.isNaN(sinceMs)) {
-      const d = Math.max(0, Math.floor((now.getTime() - sinceMs) / 86400000));
-      details.push(`<div class="dd-row"><b>In stage</b> ${d === 0 ? "since today" : `${d}d`}${a.dateApplied ? ` · applied ${esc(a.dateApplied)}` : ""}</div>`);
-    }
+  // Days since the last real contact (applied, a past round, a status change),
+  // the same clock the next-actions rules use. It used to read `dateUpdated`,
+  // which a note edit resets, so a quiet process looked fresh.
+  if (a.dateUpdated || a.dateApplied) {
+    const d = daysSinceLastContact(a, now);
+    details.push(`<div class="dd-row"><b>${a.status === "discovered" ? "Found" : "Last contact"}</b> ${d === 0 ? "today" : `${d}d ago`}${a.dateApplied ? ` · applied ${esc(a.dateApplied)}` : ""}</div>`);
   }
   if (a.followUpDue) details.push(`<div class="dd-row"><b>Follow-up</b> ${esc(a.followUpDue)}</div>`);
   // `postingUrl` is an unvalidated string that a model wrote after reading an

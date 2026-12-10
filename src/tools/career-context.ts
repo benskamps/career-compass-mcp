@@ -21,10 +21,16 @@ export function formatRoles(career: CareerData, max = 5): string {
 }
 
 /** Achievements, each tagged with the role and employer it belongs to. */
-export function formatAchievements(career: CareerData, perRole = 3, max = 12): string {
+export function formatAchievements(career: CareerData, perRole = 3, max = 12, opts: { detail?: boolean } = {}): string {
   return career.experience
     .flatMap(e => e.achievements.slice(0, perRole).map(a =>
-      `- **${e.role} @ ${e.company}**: ${a.metric}${a.impact ? ` → ${a.impact}` : ""}`))
+      `- **${e.role} @ ${e.company}**: ${a.metric}${a.impact ? ` → ${a.impact}` : ""}` +
+      // With detail, the same context and keywords (where tools live) that
+      // tailor_resume shows, so a fit verdict can cite "Salesforce, for a
+      // 14-site rollout" instead of only the metric.
+      (opts.detail
+        ? `${a.context ? ` (context: ${a.context})` : ""}${a.keywords.length ? ` [tools/keywords: ${a.keywords.join(", ")}]` : ""}`
+        : "")))
     .slice(0, max)
     .join("\n") || "- None recorded yet";
 }

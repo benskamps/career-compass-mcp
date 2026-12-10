@@ -24,6 +24,7 @@
     "build": "tsc && npm run build:dashboard",
     "build:dashboard": "cd dashboard && npx next build && cd .. && node scripts/stage-standalone.mjs",
     "build:mcp": "tsc",
+    "build:artifact": "node artifact/build.mjs",
     "dev": "tsc --watch",
     "dev:dashboard": "cd dashboard && npx next dev --turbopack",
     "start": "node build/src/index.js",
