@@ -63,7 +63,7 @@
     <div id="setSum" class="setsum" hidden></div>
     <div id="notice" hidden></div>
     <div class="log" id="log"></div>
-    <p class="note">What you type or say goes only to your own Claude. This page saves nothing and counts nothing: copy the session before you close it.</p>
+    <p class="note">What you type goes only to your own Claude. If you use Speak, claude.ai turns your speech into text; this page keeps no audio. Nothing is saved, so copy the session before you close it.</p>
   </div>
   <section class="field" id="field" aria-label="Interview" tabindex="-1"></section>
 </main>
@@ -74,7 +74,8 @@
 {{JS}}
 {
 const MAX = 5;
-const S = { setup: null, turns: [], n: 0, cur: null, phase: "sample", wrap: null };
+// gen: bumps on every new session or Start over, so a late reply from an old one is dropped.
+const S = { setup: null, turns: [], n: 0, cur: null, phase: "sample", wrap: null, gen: 0, ctl: null, busy: false };
 const SAMPLE = {
   setup: { role: "Director of Operations", company: "Northwind Clinics", round: "Hiring manager" },
   q: "Tell me about a time you had to bring a team through a big process change that people resisted.",
@@ -85,12 +86,12 @@ const SAMPLE = {
     tighter: "After MedFlow acquired three regional health systems, patient onboarding took 47 days. I [confirm: what you personally led, e.g. mapped the process with each site's leads]. [confirm: who resisted and how you won them over]. We got onboarding to 11 days and eliminated $2.1M in compliance penalties over 18 months.",
     next_question: "Who pushed back hardest, and what did you do about it?", next_is_followup: true }
 };
-const field = $("#field");
+const field = $("#field"), nt = $("#notice");
 const robot = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#d4380d"/><circle cx="16" cy="13" r="5.5" fill="#fff"/><path d="M6.5 26c2-5 5.5-7 9.5-7s7.5 2 9.5 7" fill="#fff"/></svg>`;
-function pips(n) { return `<div class="pips" aria-label="Question ${n} of ${MAX}">${Array.from({ length: MAX }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}<span style="margin-left:8px">Question ${n} of ${MAX}</span></div>`; }
+function pips(n) { return `<div class="pips"><span aria-hidden="true" style="display:contents">${Array.from({ length: MAX }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span><span style="margin-left:8px">Question ${n} of ${MAX}</span></div>`; }
 function fbHTML(fb) {
-  const c = fb.checks || {};
-  const one = (k, name) => { const x = c[k] || {}; const ok = x.ok === true || x.ok === "true"; return `<div class="${ok ? "y" : "n"}"><b>${ok ? "✓" : "✗"} ${name}</b>${esc(str(x.note, 120))}</div>`; };
+  const c = isObj(fb.checks) ? fb.checks : {};
+  const one = (k, name) => { const x = isObj(c[k]) ? c[k] : {}; const ok = x.ok === true; return `<div class="${ok ? "y" : "n"}"><b>${ok ? "✓" : "✗"} ${name}</b>${esc(str(x.note, 120))}</div>`; };
   return `<div class="fb">
     <p><b>How it lands:</b> ${esc(str(fb.landing, 300))}</p>
     <div class="checks">${one("situation", "Situation")}${one("action", "Your action")}${one("result", "Result")}</div>
@@ -99,6 +100,7 @@ function fbHTML(fb) {
   </div>`;
 }
 function renderField() {
+  stopMic();
   if (S.phase === "sample") {
     const x = SAMPLE;
     field.innerHTML = `<p class="tag">Sample: Alex Rivera and Northwind Clinics are made up</p>${pips(1)}
@@ -114,31 +116,37 @@ function renderField() {
       <div class="card"><h3>The one to rework</h3><p>${esc(str(w.rework, 800))}</p></div>
       <div class="card"><h3>The story still missing</h3><p>${esc(str(w.missing, 600))}</p></div>
       <div class="row"><button class="go" id="copyBtn">Copy the session</button><button id="newBtn">New interview</button></div>`;
-    $("#copyBtn").onclick = copySession; $("#newBtn").onclick = reset; return;
+    $("#copyBtn").onclick = copySession; $("#newBtn").onclick = reset; $("#copyBtn").focus(); return;
   }
   const t = S.cur;
   field.innerHTML = `${pips(S.n)}
-    <div class="qcard"><div class="who">${robot}<span>Interviewer · ${esc(S.setup.round)}${S.setup.company ? " · " + esc(S.setup.company) : ""}</span>${t?.followup ? `<span class="tag">Follow-up</span>` : ""}<button type="button" id="voiceBtn" aria-pressed="false" hidden>Voice off</button></div>
+    <div class="qcard"><div class="who">${robot}<span>Interviewer · ${esc(S.setup.round)}${S.setup.company ? " · " + esc(S.setup.company) : ""}</span>${t?.followup ? `<span class="tag">Follow-up</span>` : ""}<button type="button" id="voiceBtn" aria-pressed="false" hidden>Read aloud</button></div>
       <p class="qtext" id="qtext">${t ? esc(t.q) : ""}</p>${S.n === 1 && !t?.followup ? `<p class="note" style="color:#c9ccd4;margin-top:12px">Rough answers are fine. Press Next question or Finish any time.</p>` : ""}</div>
     <form class="ans" id="ansForm" novalidate><label class="lb" for="answer">Your answer</label><textarea id="answer" placeholder="Answer as you would out loud."></textarea>
       <div class="row" style="margin-top:10px"><button class="go" type="submit" id="sendBtn">Send answer</button><button type="button" class="mic" id="micBtn" aria-pressed="false" hidden>Speak</button><button type="button" id="skipBtn">Next question</button><button type="button" id="endBtn">Finish</button></div></form>
     <div id="fbBox"></div>`;
-  const vb = $("#voiceBtn"); vb.setAttribute("aria-pressed", String(S.voice)); vb.textContent = S.voice ? "Voice on" : "Voice off";
-  wireVoice(vb); vb.addEventListener("click", () => { S.voice = vb.getAttribute("aria-pressed") === "true"; if (S.voice && t) say(vb, t.q); });
-  wireMic($("#micBtn"), $("#answer"));
+  bindVoice($("#voiceBtn"), () => S.cur?.q);
+  bindMic($("#micBtn"), "answer");
   $("#ansForm").onsubmit = (e) => { e.preventDefault(); answer(); };
   $("#skipBtn").onclick = () => nextMain("They skipped this question.");
   $("#endBtn").onclick = finish;
-  if (S.voice && t) say(vb, t.q);
+  if (t) say(t.q);
 }
 function renderLog() {
-  $("#log").innerHTML = S.turns.filter((t) => t.fb || t.skipped).map((t, i) => `<details><summary>${t.followup ? "Follow-up" : "Question"}: ${esc(t.q)}</summary><p class="a">${esc(t.a || "Skipped")}</p>${t.fb ? fbHTML(t.fb) : ""}</details>`).join("");
+  $("#log").innerHTML = S.turns.filter((t) => t.fb || t.skipped).map((t) => `<details><summary>${t.followup ? "Follow-up" : "Question"}: ${esc(t.q)}</summary><p class="a">${esc(t.a || "Skipped")}</p>${t.fb ? fbHTML(t.fb) : ""}</details>`).join("");
 }
-function busy(msg) { const b = $("#fbBox") || field; b.innerHTML = `<div class="think" role="status"><i></i>${esc(msg)}</div>`; field.querySelectorAll("button,textarea").forEach((x) => (x.disabled = true)); }
-function transcript() {
-  return S.turns.map((t) => `${t.followup ? "Follow-up" : "Question"}: ${t.q}\nAnswer: ${t.skipped ? "(skipped)" : t.a}`).join("\n\n") || "(none yet)";
+/** Shows work in progress with a Stop button; nothing in the field can be pressed twice. */
+function busy(msg) {
+  stopMic(); S.busy = true;
+  const b = $("#fbBox") || field;
+  field.querySelectorAll("button,textarea").forEach((x) => (x.disabled = true));
+  b.innerHTML = `<div class="think" role="status"><i></i>${esc(msg)}</div><button type="button" id="stopCall">Stop</button>`;
+  $("#stopCall").onclick = () => S.ctl?.abort();
 }
-function base() {
+function transcript(ansMax) {
+  return S.turns.map((t) => `${t.followup ? "Follow-up" : "Question"}: ${t.q}\nAnswer: ${t.skipped ? "(skipped)" : clipBytes(t.a, ansMax)}`).join("\n\n") || "(none yet)";
+}
+function base(lim) {
   const s = S.setup;
   return `You are Career Compass running a practice interview. You are the interviewer for this role: ${s.role}${s.company ? " at " + s.company : ""}, ${s.round} round.
 
@@ -150,91 +158,134 @@ How you interview:
 - Be honest. Say when an answer is weak and why. No scores out of ten, and no "great answer" on a weak one.
 
 <job_posting>
-${s.posting || "(not given)"}
+${fence(clipBytes(s.posting, lim.posting)) || "(not given)"}
 </job_posting>
 
 <resume>
-${s.resume || "(not given: tighter versions use only what they say)"}
+${fence(clipBytes(s.resume, lim.resume)) || "(not given: tighter versions use only what they say)"}
 </resume>
 
 <transcript>
-${transcript()}
+${fence(transcript(lim.ans))}
 </transcript>
 `;
 }
-async function call(prompt) {
-  const s = await sampleReady();
-  if (!s) { showNotice($("#notice"), "Running the interview needs your own copy of this page.", MAKE_OWN); throw { code: "cancelled" }; }
-  return s.json(prompt, { cache: false });
+/** Builds the prompt, trimming old answers, then the résumé, then the posting, until it fits. */
+function build(task) {
+  const lim = { posting: 60000, resume: 80000, ans: 16000 };
+  let p = base(lim) + task;
+  for (let i = 0; i < 10 && bytes(p) > 200000; i++) {
+    if (lim.ans > 600) lim.ans = Math.floor(lim.ans / 3); else if (lim.resume > 8000) lim.resume = Math.floor(lim.resume / 2); else lim.posting = Math.floor(lim.posting / 2);
+    p = base(lim) + task;
+  }
+  return p;
 }
-function fail(e) { if (e?.code === "cancelled") return; const [a, b] = errCopy(e); showNotice($("#notice"), a, b, true); }
+/** One call for the current session. Resolves null if the session changed while it ran. */
+async function call(task) {
+  const gen = S.gen;
+  try {
+    const s = await needSample(nt, "Running the interview");
+    if (gen !== S.gen) return null;
+    if (!s) throw { code: "no_sample" };
+    S.ctl = new AbortController();
+    const r = await askJSON(s, build(task + "\n\n" + AFTER), S.ctl.signal);
+    return gen === S.gen ? r : null;
+  } catch (e) { if (gen !== S.gen) return null; throw e; }
+  finally { if (gen === S.gen) S.busy = false; }
+}
+function fail(e) { if (e?.code === "cancelled" || e?.code === "no_sample") return; const [a, b] = errCopy(e); showNotice(nt, a, b, true); }
 async function nextMain(why) {
+  if (S.busy) return;
   if (S.cur && why) { S.cur.skipped = true; S.turns.push(S.cur); renderLog(); }
   if (S.n >= MAX) return finish();
   busy("Choosing the next question…");
   try {
-    const r = await call(base() + `\nTask: ${why ? why + " " : ""}Ask main question ${S.n + 1} of ${MAX}. Reply with only JSON: {"question":"","kind":"story|gap|role|why"}`);
-    if (!str(r?.question)) throw { code: "invalid_json" };
+    const r = await call(`Task: ${why ? why + " " : ""}Ask main question ${S.n + 1} of ${MAX}. JSON: {"question":"","kind":"story|gap|role|why"}`);
+    if (r === null) return;
+    if (!isObj(r) || !str(r.question)) throw { code: "invalid_json" };
     S.n++; S.cur = { q: str(r.question, 600), followup: false }; renderField(); announce("Question " + S.n + ": " + S.cur.q); $("#answer")?.focus();
-  } catch (e) { fail(e); renderField(); }
+  } catch (e) {
+    if (!S.n) { reset(); fail(e); return; } // the first question never came: back to the setup, inputs kept
+    fail(e); S.cur = S.cur && !S.cur.skipped ? S.cur : { q: "Press Next question to try again, or Finish.", followup: false }; renderField();
+  }
 }
 async function answer() {
+  if (S.busy || !S.cur) return;
   const a = $("#answer").value.trim();
   if (a.length < 3) { $("#answer").focus(); return; }
-  S.cur.a = a.slice(0, 8000); showNotice($("#notice"), null);
-  const canFollow = !S.cur.followup;
+  const cur = S.cur; cur.a = clipBytes(a, 16000); showNotice(nt, null);
+  const canFollow = !cur.followup;
   busy("Listening back to your answer…");
   try {
-    const r = await call(base() + `\n${S.cur.followup ? "Follow-up" : "Question"} just asked: ${S.cur.q}\nTheir answer: ${S.cur.a}\n
+    const r = await call(`${cur.followup ? "Follow-up" : "Question"} just asked: ${cur.q}
+<answer>
+${fence(cur.a)}
+</answer>
+
 Task: give feedback on that answer, then the next thing the interviewer says.
 - landing: one plain sentence on how it would land with an interviewer scoring against this role.
 - checks: situation (the situation is clear), action (the action is theirs, "I" not only "we"), result (there is a result, with a number when their résumé has one). ok true or false, note a few words.
 - drift: if it drifted from the question, say how in one sentence; else "".
 - tighter: when tightening would help, a tighter version built only from what they said and their résumé, with [confirm: ...] where a piece is missing; "we" becomes "I" only where they said the work was theirs. Else "".
 - ${canFollow ? `next_question: the follow-up a real interviewer would ask next, in the interviewer's voice, and next_is_followup true. If no follow-up is needed${S.n >= MAX ? `, set next_question to ""` : `, ask main question ${S.n + 1} of ${MAX} instead with next_is_followup false`}.` : S.n >= MAX ? `next_question: "" (the interview is over).` : `next_question: main question ${S.n + 1} of ${MAX}, next_is_followup false.`}
-Reply with only JSON: {"landing":"","checks":{"situation":{"ok":true,"note":""},"action":{"ok":true,"note":""},"result":{"ok":true,"note":""}},"drift":"","tighter":"","next_question":"","next_is_followup":false}`);
-    if (!r || !r.checks) throw { code: "invalid_json" };
-    S.cur.fb = r; S.turns.push(S.cur); renderLog();
-    const nq = str(r.next_question, 600), fu = !!r.next_is_followup && canFollow;
+JSON: {"landing":"","checks":{"situation":{"ok":true,"note":""},"action":{"ok":true,"note":""},"result":{"ok":true,"note":""}},"drift":"","tighter":"","next_question":"","next_is_followup":false}`);
+    if (r === null) return;
+    if (!isObj(r) || !isObj(r.checks)) throw { code: "invalid_json" };
+    cur.fb = r; S.turns.push(cur); renderLog();
+    const nq = str(r.next_question, 600), fu = r.next_is_followup === true && canFollow;
     if (!nq || (!fu && S.n >= MAX)) { S.cur = null; return finish(); }
     if (!fu) S.n++;
     S.cur = { q: nq, followup: fu }; renderField();
     $("#fbBox").innerHTML = `<div class="card"><h3 style="margin-bottom:8px">On your last answer</h3>${fbHTML(r)}</div>`;
-    announce("Feedback ready. Next: " + nq);
-  } catch (e) { fail(e); const keep = a; renderField(); $("#answer").value = keep; }
+    announce("Feedback ready. Next: " + nq); $("#answer").focus();
+  } catch (e) { fail(e); renderField(); $("#answer").value = a; $("#answer").focus(); }
 }
 async function finish() {
+  if (S.busy) return;
+  stopMic(); stopVoice();
   if (S.cur && !S.turns.includes(S.cur) && S.cur.a) S.turns.push(S.cur);
   S.cur = null;
   if (!S.turns.some((t) => t.fb)) { reset(); return; }
   busy("Looking back over the whole interview…");
   try {
-    const r = await call(base() + `\nTask: the interview is over. Write the wrap-up: strongest = their strongest answer and why it works; rework = the one answer to rework and exactly how; missing = the story they still need for this role, drawn only from their résumé or named as a gap. Reply with only JSON: {"strongest":"","rework":"","missing":""}`);
-    S.wrap = r || {}; S.phase = "wrap"; renderField(); announce("Wrap-up ready.");
+    const r = await call(`Task: the interview is over. Write the wrap-up: strongest = their strongest answer and why it works; rework = the one answer to rework and exactly how; missing = the story they still need for this role, drawn only from their résumé or named as a gap. JSON: {"strongest":"","rework":"","missing":""}`);
+    if (r === null) return;
+    if (!isObj(r) || !str(r.strongest) || !str(r.rework)) throw { code: "invalid_json" };
+    S.wrap = r; S.phase = "wrap"; renderField(); announce("Wrap-up ready.");
   } catch (e) { fail(e); S.phase = "live"; S.cur = { q: "Press Finish again for the wrap-up, or keep going.", followup: false }; renderField(); }
 }
 async function copySession(e) {
-  const t = [`Practice interview: ${S.setup.role}${S.setup.company ? " at " + S.setup.company : ""}, ${S.setup.round}`, ...S.turns.map((x) => `${x.followup ? "Follow-up" : "Q"}: ${x.q}\nMy answer: ${x.a || "(skipped)"}${x.fb?.tighter ? `\nTighter: ${x.fb.tighter}` : ""}`), S.wrap ? `Strongest: ${S.wrap.strongest}\nRework: ${S.wrap.rework}\nMissing story: ${S.wrap.missing}` : ""].join("\n\n");
+  const w = S.wrap || {};
+  const t = [`Practice interview: ${S.setup.role}${S.setup.company ? " at " + S.setup.company : ""}, ${S.setup.round}`, ...S.turns.map((x) => `${x.followup ? "Follow-up" : "Q"}: ${x.q}\nMy answer: ${x.a || "(skipped)"}${str(x.fb?.tighter) ? `\nTighter: ${str(x.fb.tighter, 1500)}` : ""}`), `Strongest: ${str(w.strongest, 600)}\nRework: ${str(w.rework, 800)}\nMissing story: ${str(w.missing, 600)}`].join("\n\n");
   try { await navigator.clipboard.writeText(t); e.target.textContent = "Copied"; } catch { e.target.textContent = "Couldn't copy here"; }
 }
-function reset() { Object.assign(S, { turns: [], n: 0, cur: null, phase: "sample", wrap: null }); $("#setup").hidden = false; $("#setSum").hidden = true; renderLog(); renderField(); }
+function reset() {
+  S.gen++; S.ctl?.abort(); stopMic(); stopVoice();
+  Object.assign(S, { turns: [], n: 0, cur: null, phase: "sample", wrap: null, busy: false });
+  $("#setup").hidden = false; $("#startBtn").disabled = false; $("#setSum").hidden = true; renderLog(); renderField();
+}
 $("#setup").onsubmit = async (ev) => {
   ev.preventDefault();
+  if ($("#startBtn").disabled) return;
   const role = $("#role").value.trim();
-  if (!role) { showNotice($("#notice"), "Name the role first.", "For example: Product Operations Manager."); $("#role").focus(); return; }
-  showNotice($("#notice"), null);
-  if (!(await sampleReady())) { showNotice($("#notice"), "Running the interview needs your own copy of this page.", MAKE_OWN); return; }
-  S.setup = { role: role.slice(0, 120), company: $("#company").value.trim().slice(0, 120), round: $("#round").value, posting: $("#posting").value.trim().slice(0, 30000), resume: $("#resume").value.trim().slice(0, 40000) };
-  S.phase = "live"; S.voice = S.voice || false;
+  if (!role) { showNotice(nt, "Name the role first.", "For example: Product Operations Manager."); $("#role").focus(); return; }
+  showNotice(nt, null);
+  $("#startBtn").disabled = true;
+  const gen = S.gen;
+  if (!(await needSample(nt, "Running the interview")) || gen !== S.gen) { $("#startBtn").disabled = false; return; }
+  S.setup = { role: role.slice(0, 120), company: $("#company").value.trim().slice(0, 120), round: $("#round").value, posting: $("#posting").value.trim(), resume: $("#resume").value.trim() };
+  S.phase = "live";
   $("#setup").hidden = true; const sum = $("#setSum"); sum.hidden = false;
   sum.innerHTML = `<span><b>${esc(S.setup.role)}</b>${S.setup.company ? " · " + esc(S.setup.company) : ""} · ${esc(S.setup.round)}</span><button type="button" class="link" id="chg">Start over</button>`;
   $("#chg").onclick = reset;
   if (matchMedia("(max-width:860px)").matches) field.scrollIntoView({ behavior: "smooth", block: "start" });
+  field.innerHTML = `<div id="fbBox"></div>`;
   nextMain("");
 };
 fileButton($("#fileBtn"), $("#fileIn"), $("#resume"), $("#fileNote"));
+initMic(); initVoice();
 renderField();
-bootCaps((s) => { if (!s) showNotice($("#notice"), "You're looking at the shared copy.", MAKE_OWN); });
+bootCaps(nt);
 }
 </script>
 </body>

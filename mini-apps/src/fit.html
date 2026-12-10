@@ -92,21 +92,26 @@ const SAMPLE = {
   next: "Reword the budget line, then apply on Northwind's own careers page."
 };
 const ANG = { "long shot": -60, stretch: 0, strong: 60 };
-let ctl = null, running = false;
+let ctl = null, running = false, lastReal = null;
 const field = $("#field"), out = $("#out");
 function dialSVG() {
   const arc = (a0, a1, c) => { const p = (a) => [100 + 84 * Math.cos((a - 90) * Math.PI / 180), 100 + 84 * Math.sin((a - 90) * Math.PI / 180)]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `<path d="M${x0} ${y0} A84 84 0 0 1 ${x1} ${y1}" fill="none" stroke="${c}" stroke-width="22"/>`; };
   return `<svg viewBox="0 0 200 112" aria-hidden="true">${arc(-90, -31, "rgba(255,255,255,.28)")}${arc(-29, 29, "rgba(255,255,255,.55)")}${arc(31, 90, "#ffffff")}
   <g class="needle" style="transform:rotate(-90deg)"><path d="M100 26 L108 100 L100 108 L92 100Z" fill="#0b0b10"/><path d="M100 26 L108 100 L100 100Z" fill="#2b2d33"/></g><circle cx="100" cy="100" r="7" fill="#ffffff" stroke="#0b0b10" stroke-width="3"/></svg>`;
 }
-function verdictOf(v) { const s = String(v || "").toLowerCase(); return s.includes("long") ? "long shot" : s.includes("strong") ? "strong" : "stretch"; }
-function norm(st, set, dflt) { const s = String(st || "").toLowerCase(); return set.find((k) => s.includes(k.split(" ")[0])) || dflt; }
+const VERDICTS = { strong: "strong", stretch: "stretch", "long shot": "long shot" };
+/** Exact match only: "Not a strong fit" is not "strong". */
+const verdictOf = (v) => VERDICTS[str(v, 20).toLowerCase()] || null;
+function norm(st, set, dflt) { const s = str(st, 30).toLowerCase(); return set.includes(s) ? s : s === "doesn't meet" || s === "does not meet" ? "missing" : dflt; }
 function render(r, isSample) {
-  const v = verdictOf(r.verdict);
-  const ks = (Array.isArray(r.knockouts) ? r.knockouts : []).slice(0, 6).map((k) => ({ req: str(k.req, 140), status: norm(k.status, ["clears", "fails", "unknown"], "unknown"), note: str(k.note, 200) }));
-  const ms = (Array.isArray(r.musts) ? r.musts : []).slice(0, 8).map((m) => ({ req: str(m.req, 140), status: norm(m.status, ["meets", "unclear", "missing"], m.status && /not|doesn/.test(String(m.status)) ? "missing" : "unclear"), proof: str(m.proof, 300) }));
-  const gs = (Array.isArray(r.gaps) ? r.gaps : []).slice(0, 2).map((g) => ({ gap: str(g.gap, 120), fix: str(g.fix, 400) }));
+  const ks = objs(r.knockouts).slice(0, 6).map((k) => ({ req: str(k.req, 140), status: norm(k.status, ["clears", "fails", "unknown"], "unknown"), note: str(k.note, 200) })).filter((k) => k.req);
+  const ms = objs(r.musts).slice(0, 8).map((m) => ({ req: str(m.req, 140), status: norm(m.status, ["meets", "unclear", "missing"], "unclear"), proof: str(m.proof, 300) })).filter((m) => m.req);
+  const gs = objs(r.gaps).slice(0, 2).map((g) => ({ gap: str(g.gap, 120), fix: str(g.fix, 400) })).filter((g) => g.gap);
   const n = (s) => ms.filter((m) => m.status === s).length;
+  // The page holds the verdict to its own rules, whatever the model wrote.
+  let v = verdictOf(r.verdict) || "stretch", rule = "";
+  if (ks.some((k) => k.status === "fails")) { if (v !== "long shot") rule = "Set to long shot: a knockout fails."; v = "long shot"; }
+  else if (v === "strong" && (!ms.length || n("missing") >= n("meets"))) { v = "stretch"; rule = "Set to stretch: the must-haves don't back a strong fit."; }
   const counts = ms.length ? `Meets ${n("meets")} of ${ms.length} must-haves${n("unclear") ? `, ${n("unclear")} unclear` : ""}` : "";
   const label = { missing: "doesn't meet" };
   const title = [str(r.role, 100), str(r.company, 80)].filter(Boolean).join(" · ");
@@ -114,18 +119,18 @@ function render(r, isSample) {
     ${isSample ? `<p class="tag">Sample: Alex Rivera and Northwind Clinics are made up</p>` : ""}
     <h2 id="resTitle" style="margin-top:12px">${esc(title || "Your fit check")}</h2>
     <div class="dial" style="margin-top:16px"><div>${dialSVG()}<div class="zones"><span>Long shot</span><span>Stretch</span><span>Strong</span></div></div>
-      <div><div class="vword">${esc(v)}</div><p class="why">${esc(str(r.why, 300))}</p>${counts ? `<p class="counts">${esc(counts)}</p>` : ""}</div></div>
+      <div><div class="vword">${esc(v)}</div><p class="why">${esc(str(r.why, 300))}</p>${rule ? `<p class="why"><b>${esc(rule)}</b></p>` : ""}${counts ? `<p class="counts">${esc(counts)}</p>` : ""}</div></div>
     ${ks.length ? `<div class="card kl" style="margin-top:20px"><h3>Knockouts</h3><p class="note" style="margin-bottom:6px">Requirements a screening question can reject on before anyone reads your résumé.</p><ul class="list">${ks.map((k) => `<li><span class="st ${k.status}">${esc(k.status)}</span><span class="req">${esc(k.req)}</span>${k.note ? `<span class="pf">${esc(k.note)}</span>` : ""}</li>`).join("")}</ul></div>` : ""}
     ${ms.length ? `<div class="card kl" style="margin-top:12px"><h3>Must-haves</h3><ul class="list">${ms.map((m) => `<li><span class="st ${m.status}">${esc(label[m.status] || m.status)}</span><span class="req">${esc(m.req)}</span>${m.proof ? `<span class="pf">${esc(m.proof)}</span>` : ""}</li>`).join("")}</ul></div>` : ""}
     ${gs.length ? `<h3 style="margin:22px 0 10px">The two gaps to fix</h3><div class="gaps">${gs.map((g) => `<div class="card"><b>${esc(g.gap)}</b>${esc(g.fix)}</div>`).join("")}</div>` : ""}
-    ${r.next ? `<p class="sub" style="margin-top:18px"><b>Next:</b> ${esc(str(r.next, 300))}</p>` : ""}
-    ${!isSample && v !== "long shot" && r.company ? `<p class="sub" style="margin-top:8px">Do you know anyone at ${esc(str(r.company, 80))}? A referral reaches interview far more often than a cold application.</p>` : ""}
+    ${str(r.next) ? `<p class="sub" style="margin-top:18px"><b>Next:</b> ${esc(str(r.next, 300))}</p>` : ""}
+    ${!isSample && v !== "long shot" && str(r.company) ? `<p class="sub" style="margin-top:8px">Do you know anyone at ${esc(str(r.company, 80))}? A referral reaches interview far more often than a cold application.</p>` : ""}
     <div class="resact" style="margin-top:20px">${isSample ? "" : `<button type="button" class="go" id="copyBtn">Copy as text</button><button type="button" id="againBtn">Check another posting</button>`}</div>
   </div>`;
   requestAnimationFrame(() => requestAnimationFrame(() => { const nd = $(".needle", out); if (nd) nd.style.transform = `rotate(${ANG[v]}deg)`; }));
   if (!isSample) {
     $("#copyBtn").onclick = async (e) => {
-      const t = [title, `Verdict: ${v}. ${str(r.why, 300)}`, counts, ...ks.map((k) => `Knockout, ${k.status}: ${k.req}${k.note ? ` (${k.note})` : ""}`), ...ms.map((m) => `${label[m.status] || m.status}: ${m.req}${m.proof ? ` (${m.proof})` : ""}`), ...gs.map((g, i) => `Gap ${i + 1}: ${g.gap}. ${g.fix}`), r.next ? `Next: ${str(r.next, 300)}` : ""].filter(Boolean).join("\n");
+      const t = [title, `Verdict: ${v}. ${str(r.why, 300)}`, rule, counts, ...ks.map((k) => `Knockout, ${k.status}: ${k.req}${k.note ? ` (${k.note})` : ""}`), ...ms.map((m) => `${label[m.status] || m.status}: ${m.req}${m.proof ? ` (${m.proof})` : ""}`), ...gs.map((g, i) => `Gap ${i + 1}: ${g.gap}. ${g.fix}`), str(r.next) ? `Next: ${str(r.next, 300)}` : ""].filter(Boolean).join("\n");
       try { await navigator.clipboard.writeText(t); e.target.textContent = "Copied"; } catch { e.target.textContent = "Select the text to copy"; }
     };
     $("#againBtn").onclick = () => { $("#posting").value = ""; $("#posting").focus(); };
@@ -142,7 +147,7 @@ Method:
 - gaps: the top two, each with how to address it truthfully in the application.
 - next: one short next step.
 
-Reply with only this JSON:
+The JSON shape (you reply with it after reading the blocks below):
 {"role":"","company":"","verdict":"strong|stretch|long shot","why":"","knockouts":[{"req":"","status":"clears|fails|unknown","note":""}],"musts":[{"req":"","status":"meets|unclear|missing","proof":""}],"gaps":[{"gap":"","fix":""}],"next":""}
 
 <resume>
@@ -151,33 +156,40 @@ ${resume}
 
 <job_posting>
 ${posting}
-</job_posting>`;
+</job_posting>
+
+${AFTER}`;
 function setRunning(on) { running = on; $("#goBtn").disabled = on; $("#stopBtn").hidden = !on; }
 $("#stopBtn").onclick = () => ctl?.abort();
 $("#form").onsubmit = async (ev) => {
   ev.preventDefault(); if (running) return;
+  running = true; $("#goBtn").disabled = true;
+  try { await check(); } finally { setRunning(false); }
+};
+async function check() {
   const resume = $("#resume").value.trim(), posting = $("#posting").value.trim(), nt = $("#notice");
   if (resume.length < 80) { showNotice(nt, "Paste your résumé first.", "The whole text is best; a PDF or Word file works too."); $("#resume").focus(); return; }
   if (/^https?:\/\/\S+$/.test(posting)) { showNotice(nt, "That's a link, and this page can't open links.", "Open it, select all the text, copy it, and paste it here."); $("#posting").focus(); return; }
   if (posting.length < 120) { showNotice(nt, "Paste the job posting too.", "The full text, with its requirements."); $("#posting").focus(); return; }
   showNotice(nt, null);
-  const s = await sampleReady();
-  if (!s) { showNotice(nt, "Checking your fit needs your own copy of this page.", MAKE_OWN); return; }
+  const s = await needSample(nt, "Checking your fit");
+  if (!s) return;
   setRunning(true); ctl = new AbortController();
   out.innerHTML = `<div class="think" role="status"><i></i>Reading the posting's requirements against your résumé…</div>`;
   if (matchMedia("(max-width:860px)").matches) field.scrollIntoView({ behavior: "smooth", block: "start" });
   try {
-    const r = await s.json(prompt(resume.slice(0, 60000), posting.slice(0, 40000)), { signal: ctl.signal, cache: false });
-    if (!r || typeof r !== "object" || !r.verdict) throw { code: "invalid_json" };
-    render(r, false); announce(`Verdict: ${verdictOf(r.verdict)}.`); field.focus({ preventScroll: true });
+    const r = await askJSON(s, prompt(fence(clipBytes(resume, 120000)), fence(clipBytes(posting, 80000))), ctl.signal);
+    if (!isObj(r) || !verdictOf(r.verdict)) throw { code: "invalid_json" };
+    lastReal = r; render(r, false); announce(`Verdict: ${$(".vword", out)?.textContent}.`); field.focus({ preventScroll: true });
   } catch (e) {
-    render(SAMPLE, true);
+    // Keep a real result the person already had; the sample only stands in for none.
+    if (lastReal) render(lastReal, false); else render(SAMPLE, true);
     if (e?.code !== "cancelled") { const [a, b] = errCopy(e); showNotice(nt, a, b, true); }
-  } finally { setRunning(false); }
-};
+  }
+}
 fileButton($("#fileBtn"), $("#fileIn"), $("#resume"), $("#fileNote"));
 render(SAMPLE, true);
-bootCaps((s) => { if (!s) showNotice($("#notice"), "You're looking at the shared copy.", MAKE_OWN); });
+bootCaps($("#notice"));
 }
 </script>
 </body>

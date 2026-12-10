@@ -1,71 +1,106 @@
-// Run after node mini-apps/build.mjs, from any folder where require("playwright") works.
-const { chromium } = require('playwright');
-const path = require('path');
-const D = '/home/user/career-compass-mcp/mini-apps/dist/';
-const mock = (mode) => `
-window.__calls=[];
-window.claude={use:async(n)=>{ if(${mode==='visitor'}) return null; if(n!=='sample') return null;
- const f=async()=>({text:'x'});
- f.json=async(p,o)=>{ window.__calls.push(p); await new Promise(r=>setTimeout(r,150));
-  if(p.includes('fit check')) return {role:'Product Ops Lead',company:'Acme <b>Co</b>',verdict:'strong',why:'Clears every knockout and meets most must-haves.',knockouts:[{req:'US work authorization',status:'unknown',note:'Not stated'}],musts:[{req:'SQL',status:'meets',proof:'“Built SQL dashboards”'},{req:'Vendor mgmt',status:'doesn\\'t meet',proof:''},{req:'Roadmaps',status:'unclear',proof:'Reword the planning bullet'}],gaps:[{gap:'Vendor mgmt',fix:'Name the vendor work you did.'},{gap:'Scale',fix:'Say team size.'}],next:'Apply on their site.'};
-  if(p.includes('Reply with only JSON: {"question"')) return {question:'Q'+(window.__calls.length)+': Tell me about a hard tradeoff?',kind:'story'};
-  if(p.includes('"landing"')) { const fu=!p.includes('Follow-up just asked'); return {landing:'Lands ok.',checks:{situation:{ok:true,note:'clear'},action:{ok:false,note:'we not I'},result:{ok:true,note:'has number'}},drift:'',tighter:'I did X [confirm: Y].',next_question:fu?'Follow-up: why?':'Main next?',next_is_followup:fu}; }
-  if(p.includes('"strongest"')) return {strongest:'Answer 1',rework:'Answer 2',missing:'A conflict story'};
-  if(p.includes('{"recruiter":""}') && !p.includes('coach')) return {recruiter:'Hi! Thanks for joining. Questions on the offer?'};
-  if(p.includes('"coach"')) return {coach:{worked:'Clear number.',change:'Add a reason.',tighter:'I am asking for $155,000 because [confirm: reason].'},recruiter:'That is the top of the band.'};
-  if(p.includes('"script"')) return {script:'Thanks...\\nI am asking for $155,000.',need_time:'Can I get back to you by Friday?'};
-  throw {code:'invalid_json'}; };
- return f; }};`;
-(async () => {
-  const b = await chromium.launch();
-  const errs = [];
-  async function page(name, w, theme, mode='owner') {
-    const ctx = await b.newContext({ viewport: { width: w, height: 900 }, colorScheme: theme });
-    const p = await ctx.newPage();
-    p.on('pageerror', e => errs.push(name + ': ' + e.message));
-    p.on('console', m => { if (m.type()==='error' && !/fonts|ERR_/.test(m.text())) errs.push(name+' console: '+m.text()); });
-    await p.addInitScript(mock(mode));
-    await p.goto('file://' + D + name + '/index.html');
-    await p.waitForTimeout(400);
+// Run after `node mini-apps/build.mjs`, from any folder where require("playwright") works.
+// Full flows of all three apps against a mocked Claude, plus the audit's regressions.
+const { open, run, fail } = require("./h.cjs");
+const mock = require("./mock.cjs");
+const idle = (p, sel) => p.waitForFunction((s) => document.querySelector(s + ":not([disabled])") || document.querySelector("#copyBtn"), sel);
+run(async (b) => {
+  // No sideways scroll at any width, light or dark.
+  for (const n of ["fit", "interview", "offer"]) for (const w of [1280, 720, 390]) for (const theme of ["light", "dark"]) {
+    const p = await open(b, n, mock(), { w, theme });
     const ov = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    if (ov > 0) errs.push(`${name} ${w} overflow ${ov}`);
-    return p;
+    if (ov > 0) fail(`${n} ${w} ${theme}: sideways scroll ${ov}px`);
+    await p.context().close();
   }
-  for (const n of ['fit','interview','offer']) for (const w of [1280, 720, 390]) for (const t of ['light','dark']) {
-    const p = await page(n, w, t); await p.screenshot({ path: `${n}-${w}-${t}.png`, fullPage: w===390 }); await p.context().close();
+  // Fit: counts add up; a pasted link is caught; double clicks send one call.
+  let p = await open(b, "fit", mock({ delay: 300 }));
+  await p.fill("#resume", "R".repeat(200)); await p.fill("#posting", "P".repeat(200));
+  await p.evaluate(() => { const f = document.querySelector("#form"); f.requestSubmit(); f.requestSubmit(); f.requestSubmit(); });
+  await p.waitForSelector("#copyBtn");
+  if ((await p.evaluate(() => window.__calls.length)) !== 1) fail("fit: double submit sent more than one call");
+  if (!(await p.textContent("#out")).includes("Meets 2 of 3 must-haves, 1 unclear")) fail("fit: counts wrong");
+  if ((await p.textContent(".vword")) !== "strong") fail("fit: strong verdict not shown");
+  await p.context().close();
+  p = await open(b, "fit", mock()); await p.fill("#resume", "R".repeat(200)); await p.fill("#posting", "https://x.com/jobs/1"); await p.click("#goBtn");
+  if (!(await p.textContent("#notice")).includes("That's a link")) fail("fit: link not caught"); await p.context().close();
+  // Fit: the page holds the verdict to its rules.
+  const cases = [
+    [{ verdict: "strong", knockouts: [{ req: "Clearance", status: "fails", note: "" }], musts: [{ req: "A", status: "meets", proof: "x" }] }, "long shot"],
+    [{ verdict: "strong", knockouts: [], musts: [{ req: "A", status: "missing", proof: "" }, { req: "B", status: "meets", proof: "x" }] }, "stretch"],
+    [{ verdict: "Not a strong fit", knockouts: [], musts: [] }, null],
+  ];
+  for (const [r, want] of cases) {
+    const reply = new Function("p", `return ${JSON.stringify({ role: "R", company: "C", why: "w", gaps: [], next: "", ...r })};`);
+    p = await open(b, "fit", mock({ reply }));
+    await p.fill("#resume", "R".repeat(200)); await p.fill("#posting", "P".repeat(200)); await p.click("#goBtn");
+    await idle(p, "#goBtn"); await p.waitForTimeout(100);
+    const got = await p.evaluate(() => document.querySelector("#copyBtn") ? document.querySelector(".vword").textContent : null);
+    if (got !== want) fail(`fit: verdict ${JSON.stringify(r.verdict)} with ${JSON.stringify(r.knockouts)} gave ${got}, want ${want}`);
+    await p.context().close();
   }
-  // fit flow
-  let p = await page('fit', 1280, 'light');
-  await p.fill('#resume', 'R'.repeat(200)); await p.fill('#posting', 'P'.repeat(200)); await p.click('#goBtn');
-  await p.waitForSelector('#copyBtn'); const txt = await p.textContent('#out');
-  if (!txt.includes('Meets 1 of 3 must-haves, 1 unclear')) errs.push('fit counts wrong: ' + txt.slice(0,300));
-  if (!(await p.innerHTML('#out')).includes('Acme &lt;b&gt;Co')) errs.push('fit not escaped');
-  await p.waitForTimeout(1300); await p.screenshot({ path: 'fit-result.png' }); await p.context().close();
-  // fit url catch
-  p = await page('fit', 1280, 'light'); await p.fill('#resume', 'R'.repeat(200)); await p.fill('#posting', 'https://x.com/jobs/1'); await p.click('#goBtn');
-  if (!(await p.textContent('#notice')).includes("That's a link")) errs.push('url not caught'); await p.context().close();
-  // visitor
-  p = await page('fit', 1280, 'light', 'visitor'); await p.waitForTimeout(300);
-  if (!(await p.textContent('#notice')).includes('Make your own')) errs.push('visitor notice missing'); await p.screenshot({ path: 'fit-visitor.png' }); await p.context().close();
-  // interview flow
-  p = await page('interview', 1280, 'light');
-  await p.fill('#role', 'PM'); await p.click('#startBtn'); await p.waitForSelector('#answer');
-  for (let i = 0; i < 12; i++) {
-    if (await p.$('#copyBtn')) break;
-    await p.fill('#answer', 'My answer ' + i); await p.click('#sendBtn');
-    await p.waitForFunction(() => document.querySelector('#answer:not([disabled])') || document.querySelector('#copyBtn'));
-    if (i === 0) await p.screenshot({ path: 'int-live.png' });
+  // Fit: a failed second check keeps the first real result.
+  p = await open(b, "fit", mock({ reply: new Function("p", "if (window.__calls.length > 1) throw {code:'upstream_error'};") }));
+  await p.fill("#resume", "R".repeat(200)); await p.fill("#posting", "P".repeat(200)); await p.click("#goBtn"); await p.waitForSelector("#copyBtn");
+  await p.click("#goBtn"); await idle(p, "#goBtn"); await p.waitForTimeout(100);
+  if (!(await p.$("#copyBtn"))) fail("fit: failed second check replaced the real result with the sample");
+  await p.context().close();
+  // Visitor copy.
+  p = await open(b, "fit", mock({ visitor: true })); await p.waitForTimeout(200);
+  if (!(await p.textContent("#notice")).includes("Make your own")) fail("visitor notice missing"); await p.context().close();
+  // SRI on the file readers.
+  p = await open(b, "fit", mock());
+  const sri = await p.evaluate(() => { const out = []; loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js").catch(() => {}); loadScript("https://evil.example/x.js").catch((e) => out.push("blocked")); for (const s of document.querySelectorAll("script[src]")) out.push(s.integrity.startsWith("sha384-") && s.crossOrigin === "anonymous" ? "ok" : "bad:" + s.src); return new Promise((r) => setTimeout(() => r(out), 50)); });
+  if (!sri.includes("blocked") || sri.some((x) => x.startsWith("bad"))) fail("SRI: " + sri.join(","));
+  await p.context().close();
+
+  // Interview: the whole session; the mic stops on Send.
+  p = await open(b, "interview", mock());
+  await p.fill("#role", "PM"); await p.click("#startBtn"); await p.waitForSelector("#answer");
+  for (let i = 0; i < 14 && !(await p.$("#copyBtn")); i++) {
+    if (i === 0) { await p.click("#micBtn"); await p.waitForTimeout(60); if ((await p.inputValue("#answer")) !== "spoken words") fail("interview: dictation didn't fill the box"); }
+    await p.fill("#answer", "My answer " + i); await p.click("#sendBtn"); await idle(p, "#answer");
+    if (i === 0) { const m = await p.evaluate(() => window.__mic); if (m.listening || !m.stops) fail("interview: mic still listening after Send " + JSON.stringify(m)); }
   }
-  const calls = await p.evaluate(() => window.__calls.length);
-  if (!(await p.$('#copyBtn'))) errs.push('interview never wrapped');
-  await p.screenshot({ path: 'int-wrap.png' }); console.log('interview calls', calls, 'log items', await p.$$eval('#log details', d => d.length)); await p.context().close();
-  // offer flow
-  p = await page('offer', 1280, 'light');
-  await p.fill('#offer', 'Base 140k'); await p.fill('#base', '140000'); await p.fill('#ask', '155000'); await p.click('#setup button.go');
-  await p.waitForSelector('#reply'); await p.screenshot({ path: 'offer-live0.png' });
-  for (let i = 0; i < 4; i++) { await p.fill('#reply', 'line ' + i); await p.click('#ansForm button.go'); await p.waitForFunction(() => document.querySelector('#reply:not([disabled])') || document.querySelector('#copyBtn')); if (i===0) await p.screenshot({ path: 'offer-live.png' }); }
-  if (!(await p.$('#copyBtn'))) errs.push('offer never finished');
-  await p.screenshot({ path: 'offer-final.png' }); await p.context().close();
-  await b.close();
-  console.log(errs.length ? errs.join('\n') : 'ALL OK');
-})();
+  if (!(await p.$("#copyBtn"))) fail("interview: never wrapped up");
+  if ((await p.$$("#log details")).length !== 10) fail("interview: expected 10 answers in the log");
+  await p.context().close();
+  // Interview: Start over mid-call, then a new session starts at question 1.
+  p = await open(b, "interview", mock({ delay: 500 }));
+  await p.fill("#role", "PM"); await p.click("#startBtn"); await p.waitForSelector("#answer");
+  await p.fill("#answer", "x answer"); await p.click("#sendBtn"); await p.click("#chg");
+  await p.click("#startBtn"); await p.waitForSelector("#answer"); await p.waitForTimeout(700);
+  if (!(await p.textContent(".pips")).includes("Question 1 of 5")) fail("interview: restart did not begin at question 1: " + (await p.textContent(".pips")));
+  await p.context().close();
+  // Interview: the first question fails, so the setup comes back.
+  p = await open(b, "interview", mock({ failFirst: "rate_limited" }));
+  await p.fill("#role", "PM"); await p.click("#startBtn"); await p.waitForTimeout(300);
+  if (await p.isHidden("#setup")) fail("interview: setup hidden after the first question failed");
+  if (!(await p.textContent("#notice")).includes("too many requests")) fail("interview: no notice after the first question failed");
+  await p.context().close();
+  // Interview: Stop ends a hung call.
+  p = await open(b, "interview", mock({ hang: true }));
+  await p.fill("#role", "PM"); await p.click("#startBtn"); await p.click("#stopCall"); await p.waitForTimeout(100);
+  if (await p.isHidden("#setup")) fail("interview: Stop on the first question didn't return to the setup");
+  await p.context().close();
+  // Interview: a huge CJK résumé and posting still fit under the cap on every call.
+  p = await open(b, "interview", mock());
+  await p.fill("#role", "PM"); await p.fill("#resume", "简历".repeat(40000)); await p.fill("#posting", "职位".repeat(30000));
+  await p.click("#startBtn"); await p.waitForSelector("#answer");
+  for (let i = 0; i < 3; i++) { await p.fill("#answer", "回答".repeat(4000)); await p.click("#sendBtn"); await idle(p, "#answer"); }
+  const sizes = await p.evaluate(() => window.__calls.map((c) => new TextEncoder().encode(c).length));
+  if (sizes.some((s) => s > 240000)) fail("interview: prompt over the cap " + sizes.join(","));
+  await p.context().close();
+
+  // Offer: the call, four pushbacks, the script.
+  p = await open(b, "offer", mock());
+  await p.fill("#offer", "Base 140k"); await p.fill("#base", "140000"); await p.fill("#ask", "155000"); await p.click("#setup button.go");
+  await p.waitForSelector("#reply");
+  for (let i = 0; i < 4; i++) { await p.fill("#reply", "line " + i); await p.click("#ansForm button.go"); await idle(p, "#reply"); }
+  if (!(await p.$("#copyBtn"))) fail("offer: never reached the script");
+  await p.context().close();
+  // Offer: Change the offer mid-call drops the late reply.
+  p = await open(b, "offer", mock({ delay: 400 }));
+  await p.fill("#offer", "Base 140k"); await p.click("#setup button.go"); await p.waitForSelector("#reply");
+  await p.fill("#reply", "line"); await p.click("#ansForm button.go"); await p.click("#chg"); await p.waitForTimeout(700);
+  if ((await p.$$("#log details")).length) fail("offer: a late reply from the old call reached the log");
+  await p.context().close();
+});

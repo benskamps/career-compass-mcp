@@ -18,7 +18,7 @@ const top = (cur) => `<header class="top"><a class="brand" href="${href("app")}"
 <nav class="kit" aria-label="Career Compass tools">${TOOLS.map(([k, name]) => `<a href="${href(k)}"${k === cur ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav></header>`;
 const more = (cur) => `<section class="more" aria-labelledby="moreT"><div><h2 id="moreT">When you're ready for the whole job search</h2><p class="note" style="margin-top:8px">The full Career Compass app keeps your history and board in your own account: tailored résumés and cover letters, tracking and follow-ups, interview prep, offer reviews.</p></div>
 <ul>${TOOLS.filter(([k]) => k !== cur).map(([k, name, d]) => `<li><a href="${href(k)}"><b>${name}</b><span>${d}</span></a></li>`).join("")}<li><a href="${href("app")}"><b>The full Career Compass app</b><span>Everything in one place, saved to your account.</span></a></li></ul></section>`;
-const FOOT = `<footer><span>Career Compass. No storage, no tracking: what you type goes only to your own Claude.</span><a href="https://benskamps.github.io/career-compass-mcp/">About Career Compass</a></footer>`;
+const FOOT = `<footer><span>Career Compass. This page saves nothing and counts nothing: what you type goes only to your own Claude. Fonts load from Google Fonts.</span><a href="https://benskamps.github.io/career-compass-mcp/">About Career Compass</a></footer>`;
 const HEAD = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>\n${src("shared.css")}</style>`;
