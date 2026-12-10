@@ -345,7 +345,7 @@ function appLabel(id) { const a = srv.getStore().pipeline.applications.find((x) 
 const FIELD = { company: "Company", role: "Role", status: "Stage", dateApplied: "Applied on", followUpDue: "Follow up on", notes: "Note", postingUrl: "Posting link", postingText: "Posting text", source: "Found via", referral: "Referral", priority: "Priority", excitement: "Excitement", salaryMin: "Salary from", salaryMax: "Salary to", contactName: "Contact", contactTitle: "Contact title", contactEmail: "Contact email", contacts: "Contacts", interviewType: "Interview", interviewDate: "Interview date", interviewers: "Interviewers", roundOutcome: "Round outcome", offerBaseSalary: "Offer base", offerBonus: "Offer bonus", offerEquity: "Offer equity", offerCurrency: "Offer currency", offerExpiresDate: "Offer expires", offerStartDate: "Offer start", offerNotes: "Offer notes", tailoredResumeVersion: "Résumé version", ghosted: "Ghosted", allowDuplicate: "Allow a duplicate", summary: "Note", type: "Kind", tags: "Tags", section: "Section", restoreFrom: "Restore from", replace: "Remove entries", applicationId: "Role", id: "Role", emailContent: "Email" };
 function clampQ(v, max = 90) {
   let t = typeof v === "string" ? v : JSON.stringify(v);
-  t = String(t ?? "").normalize("NFKC").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, " ").replace(/\s+/g, " ").trim();
+  t = String(t ?? "").normalize("NFKC").replace(/[\u{E0000}-\u{E007F}]/gu, "").replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, " ").replace(/\s+/g, " ").trim();
   return "“" + (t.length > max ? t.slice(0, max - 1) + "…" : t) + "”";
 }
 function writeFields(name, a) {
@@ -645,7 +645,7 @@ function setBusy(b) { $("#sendBtn").disabled = b; $("#stopBtn").hidden = !b; $("
 function askUser(turn, title, detail, note, toolName, more = {}) {
   return new Promise((resolve) => {
     // Invisible and direction-changing characters show as escapes in the raw view too.
-    detail = String(detail ?? "").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+    detail = String(detail ?? "").replace(/[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u{E0000}-\u{E007F}]/gu, (c) => "\\u{" + c.codePointAt(0).toString(16) + "}");
     turn.asks.push({ title, detail, note, toolName, fields: more.fields || [], diff: more.diff || null, resolve, done: false });
     const k = turn.asks.length - 1; renderTurn(turn);
     // Move focus to the Allow card so keyboard and screen-reader users meet it first.

@@ -241,7 +241,7 @@ window.CCPrivacy = (() => {
   const NONCE = (() => { try { return [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(36).padStart(2, "0")).join("").slice(0, 10); } catch { return Math.random().toString(36).slice(2, 12); } })();
   const TAG = `untrusted-${NONCE}`;
   function untrusted(source, text) {
-    const body = String(text ?? "").normalize("NFKC").replace(/[\u200b-\u200f\u2060-\u2064\ufeff\u00ad]/g, "").split(NONCE).join("");
+    const body = String(text ?? "").normalize("NFKC").replace(/[\u061c\u200b-\u200f\u2060-\u2064\ufeff\u00ad\u{E0000}-\u{E007F}]/gu, "").split(NONCE).join("");
     return `<${TAG} source="${String(source).replace(/["<>]/g, "")}">\n${body}\n</${TAG}>`;
   }
   /** Does this text hold an untrusted block (from this visit or an earlier one)? */

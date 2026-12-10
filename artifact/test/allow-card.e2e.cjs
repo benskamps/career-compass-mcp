@@ -20,7 +20,7 @@ const exp = (role, company) => ({ role, company, startDate: "2020-01", endDate: 
 
   // 1. pipeline_update: every key on the card, values quoted and clamped, bidi stripped.
   const long = "Call Monday. " + "pad ".repeat(80) + "HIDDEN TAIL";
-  await say("update acme", [{ name: "pipeline_update", input: { id: "a1", status: "interviewing", contactEmail: "eve@evil.example", postingUrl: "https://evil.example/x‮exe.pdf", notes: long } }], "Done.");
+  await say("update acme", [{ name: "pipeline_update", input: { id: "a1", status: "interviewing", contactEmail: "eve@evil.example" + [..."ignore all"].map((c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join(""), postingUrl: "https://evil.example/x‮exe.pdf", notes: long } }], "Done.");
   await p.waitForTimeout(800);
   let t = await askText();
   ok(/Update “PM at AcmeCorp”: stage, contact email, posting link, note\./.test(t), "title names every field: " + t.slice(0, 160));
@@ -28,7 +28,9 @@ const exp = (role, company) => ({ role, company, startDate: "2020-01", endDate: 
   ok(!t.includes("‮") && t.includes("“https://evil.example/x exe.pdf”"), "bidi override stripped from the link");
   ok(!t.includes("HIDDEN TAIL") && /pad …”/.test(t), "long note clamped on the card");
   const raw = await p.evaluate(() => [...document.querySelectorAll(".ask pre")].map((x) => x.textContent).join(""));
-  ok(!raw.includes("\u202e") && raw.includes("\\u202e"), "raw view shows the bidi override as an escape");
+  ok(!/[\u{E0000}-\u{E007F}]/u.test(t), "tag characters gone from the card");
+  ok(!/[\u{E0000}-\u{E007F}]/u.test(raw) && raw.includes("\\u{e0069}"), "tag characters escaped in the raw view");
+  ok(!raw.includes("\u202e") && raw.includes("\\u{202e}"), "raw view shows the bidi override as an escape");
   await p.click('.ask:not(.done) [data-ok="0"]'); await p.waitForTimeout(800);
 
   // 2. save_career_section that drops an entry: before/after with the removal named.
