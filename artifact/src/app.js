@@ -521,6 +521,8 @@ function apiMessages() {
 let settleSample; const samplePromise = new Promise((r) => (settleSample = r));
 const NO_SAMPLE = "Asking Claude isn't available on this page.";
 const NO_SAMPLE_NEXT = "If someone shared this link with you, choose Make your own (or Duplicate) at the top of the page: your private copy runs with your own Claude. If you're signed out, sign in to claude.ai and reload.";
+const PHONE_UA = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const NO_SAMPLE_NEXT_PHONE = "Claude's Android and iPhone apps can't let a page ask Claude yet. Open this link in Chrome or Safari, signed in to claude.ai, or on a computer.";
 function showNotice(msg, next) {
   const el = $("#askNotice");
   if (!msg) { el.hidden = true; el.innerHTML = ""; return; }
@@ -529,9 +531,9 @@ function showNotice(msg, next) {
 async function canAsk() {
   if (!cap.sample) cap.sample = await withTimeout(samplePromise, 8000).catch(() => null);
   if (cap.sample) return true;
-  setView("ask"); showNotice(NO_SAMPLE, NO_SAMPLE_NEXT);
+  setView("ask"); showNotice(NO_SAMPLE, PHONE_UA ? NO_SAMPLE_NEXT_PHONE : NO_SAMPLE_NEXT);
   $("#askNotice").scrollIntoView?.({ block: "nearest", behavior: scrollMode() });
-  announce(NO_SAMPLE + " " + NO_SAMPLE_NEXT);
+  announce(NO_SAMPLE + " " + (PHONE_UA ? NO_SAMPLE_NEXT_PHONE : NO_SAMPLE_NEXT));
   return false;
 }
 /** Turns a failed request into what happened and what to do next. Nothing the user typed is lost. */
@@ -1343,7 +1345,16 @@ $("#wipeBtn").onclick = () => confirmBox("Delete everything Career Compass has s
   if (state.chat.length && currentView() === "ask") scrollEnd();
   samplePromise.then((s) => {
     cap.sample = s;
-    if (!s) { $("#shop").hidden = false; document.body.classList.add("shopmode"); showNotice(null); return; }
+    if (!s) {
+      // Claude's phone apps show artifacts but don't let them ask Claude or save yet (support article
+      // 17153992). On a phone, "make your own copy" is the wrong advice: say to open it in a browser.
+      const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+      if (phone) {
+        $("#shop h2").textContent = "Asking Claude doesn't work here on this phone yet";
+        $("#shop p").textContent = "Claude's Android and iPhone apps can show this page but can't let it ask Claude or save anything yet. Open this link in Chrome or Safari, signed in to claude.ai, or on a computer. If someone shared it with you, choose Make your own there. The sample below shows what you'll get.";
+      }
+      $("#shop").hidden = false; document.body.classList.add("shopmode"); showNotice(null); return;
+    }
     // A click that timed out waiting may have shown the not-available notice; take it down.
     if ($("#askNotice").textContent.startsWith(NO_SAMPLE)) showNotice(null);
   });
