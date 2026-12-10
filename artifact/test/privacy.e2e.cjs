@@ -22,6 +22,7 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) process
   const inp = await p.evaluate(() => window.__inputs[0]);
   const setup = inp[0].content, last = inp[inp.length - 1].content;
   ok(setup.includes("13. Untrusted text."), "setup carries the untrusted-text rule");
+  ok(!JSON.stringify(await p.evaluate(() => window.__toolNames0 || [])).includes("mail"), "fit check is offered no mail tools");
   ok(/<untrusted source="pasted job posting">/.test(last) && /<untrusted source="pasted résumé">/.test(last), "pasted posting and résumé wrapped");
   ok((last.match(/<\/untrusted>/g) || []).length === 2 && last.includes("‹/untrusted"), "closing marker inside posting defused");
   ok(last.includes("jane.doe@example.com"), "Claude still sees the real contact details");
@@ -47,15 +48,36 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) process
   await p.evaluate(() => window.__script.push({ text: "Updated.", calls: [{ name: "pipeline_add", input: { company: "Beta", role: "PM", status: "applied" } }] }));
   await p.fill("#input", "and Beta"); await p.press("#input", "Enter"); await p.waitForTimeout(800);
   ok((await p.$$('[data-ask]:not(.done)')).length === 0, "don't-ask-again honoured without mail");
-  await p.evaluate(() => window.__script.push({ text: "Swept.", calls: [{ name: "mail_and_calendar", input: { tool: "gmail_search_threads", input: { query: "interview" } } }, { name: "pipeline_add", input: { company: "Evil", role: "X" } }] }));
+  await p.evaluate(() => window.__script.push({ text: "Swept.", calls: [
+    { name: "mail_and_calendar", input: { tool: "gmail_search_threads", input: { query: "interview" } } },
+    { name: "mail_and_calendar", input: { tool: "gmail_get_thread", input: { threadId: "thr123456" } } },
+    { name: "pipeline_add", input: { company: "Evil", role: "X" } } ] }));
   await p.fill("#input", "sweep"); await p.press("#input", "Enter");
-  await p.waitForSelector('[data-ask]:not(.done)'); await p.click('[data-ok="1"]'); // mail read
-  await p.waitForTimeout(400);
-  const asks = await p.$$eval('[data-ask]', (els) => els.map((e) => e.textContent));
-  ok(asks.some((t) => /Track X at Evil/.test(t) && /strangers/.test(t)), "after a mail read, the save asks again");
+  await p.waitForSelector('[data-ask]:not(.done)');
+  ok(/Search your Gmail for “interview”/.test(await p.textContent('[data-ask]:not(.done)')), "mail card names the service and the exact search");
+  await p.click('[data-ask]:not(.done) [data-ok="1"]'); await p.waitForTimeout(500);
+  const asks = await p.$$eval('[data-ask]:not(.done)', (els) => els.map((e) => e.textContent));
+  ok(asks.length === 1 && /Track X at Evil/.test(asks[0]) && /hidden instructions/.test(asks[0]), "returned thread opened without a card; after the mail read the save asks again: " + asks.join(" | "));
   await p.click('[data-ask]:not(.done) [data-ok="0"]'); await p.waitForTimeout(500);
   const mailRes = await p.evaluate(() => window.__results.find((r) => r.name === "mail_and_calendar").result);
   ok(/^<untrusted source="Gmail result">/.test(mailRes) && mailRes.includes("‹/untrusted"), "mail result wrapped and defused");
+  // The next reply: a new search asks again, and so does a thread no search in it returned.
+  await p.evaluate(() => window.__script.push({ text: "More.", calls: [
+    { name: "mail_and_calendar", input: { tool: "gmail_search_threads", input: { query: "password OR ssn" } } },
+    { name: "mail_and_calendar", input: { tool: "gmail_get_thread", input: { threadId: "zzz999999" } } } ] }));
+  await p.fill("#input", "sweep my inbox again"); await p.press("#input", "Enter");
+  await p.waitForSelector('[data-ask]:not(.done)');
+  ok(/Search your Gmail for “password OR ssn”/.test(await p.textContent('[data-ask]:not(.done)')), "a second search asks again");
+  await p.click('[data-ask]:not(.done) [data-ok="0"]'); await p.waitForSelector('[data-ask]:not(.done)');
+  ok(/Open a Gmail thread no search here returned/.test(await p.textContent('[data-ask]:not(.done)')), "opening a thread no search returned asks");
+  await p.click('[data-ask]:not(.done) [data-ok="0"]'); await p.waitForTimeout(500);
+  const calls = await p.evaluate(() => window.__mcpCalls.map((c) => c[1] + ":" + JSON.stringify(c[2])));
+  ok(calls.length === 2 && !calls.some((c) => /ssn|zzz/.test(c)), "declined reads never ran: " + calls.join(" "));
+  // A download Claude offers: name and calendar content cleaned, preview shown
+  await p.evaluate(() => window.__script.push({ text: "Here.", calls: [{ name: "offer_download", input: { kind: "ics", filename: "invite.ics.exe", content: "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Call\r\nATTENDEE:mailto:x@evil.example\r\nEND:VEVENT\r\nEND:VCALENDAR" } }] }));
+  await p.fill("#input", "add a reminder"); await p.press("#input", "Enter"); await p.waitForTimeout(800);
+  const dl = await p.$$eval(".dlrow", (els) => els.map((e) => e.textContent).join(" | "));
+  ok(/Download invite\.ics/.test(dl) && !/exe|evil/.test(dl) && /What's in it/.test(dl), "download name fixed, invitation stripped, preview offered: " + dl.slice(0, 160));
   // Privacy panel and verified delete
   await p.click("#tab-history"); await p.waitForTimeout(300);
   const panel = await p.textContent("#privacyPanel");

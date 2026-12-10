@@ -135,7 +135,39 @@ window.CCSafe = (() => {
       enforced = true;
     } catch { enforced = false; }
   }
-  return { clean, model, esc, safeHref, hostOf, integrity, get enforced() { return enforced; } };
+  // ─── Downloads Claude offers ─────────────────────────────────────────────
+  const EXT = { docx: ".docx", md: ".md", txt: ".txt", ics: ".ics", calendar: ".ics", json: ".json" };
+  /** A plain file name with the extension its kind says, never a path or a dot-file. */
+  function fileName(name, kind) {
+    const ext = EXT[kind] || ".txt";
+    let base = String(name || "").replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").split(/[\\/]/).pop();
+    for (let n = 0; n < 3; n++) base = base.replace(/\.[A-Za-z0-9]{1,6}\s*$/, "");
+    base = base.replace(/[\u0000-\u001f\u007f:*?"<>|\\/]+/g, "-").replace(/^[\s.-]+|[\s.]+$/g, "").replace(/\s+/g, " ").slice(0, 80);
+    if (!base) base = "career-compass";
+    return base + ext;
+  }
+  /** A calendar file with no invitations: no organizer, attendees, links, attachments or alarms
+   * that run things, and no web addresses in the text. Returns { text, removed }. */
+  function cleanICS(text) {
+    const lines = String(text || "").replace(/\r\n?/g, "\n").replace(/\n[ \t]/g, "").split("\n");
+    const drop = /^(ORGANIZER|ATTENDEE|URL|ATTACH|CONFERENCE|X-[A-Z0-9-]*(URL|LINK|CONFERENCE|MEETING)[A-Z0-9-]*|METHOD|REQUEST-STATUS|RELATED-TO|IMAGE)[;:]/i;
+    let removed = 0; const out = [];
+    for (const l of lines) {
+      if (drop.test(l)) { removed++; continue; }
+      const urls = l.match(/\b(?:https?|mailto|tel|ftp|file|data|javascript):[^\s,;\\]+/gi);
+      if (urls && /^(DESCRIPTION|SUMMARY|LOCATION|COMMENT|CONTACT)[;:]/i.test(l)) { removed += urls.length; out.push(l.replace(/\b(?:https?|mailto|tel|ftp|file|data|javascript):[^\s,;\\]+/gi, "[link removed]")); continue; }
+      out.push(l);
+    }
+    return { text: out.join("\r\n"), removed: removed ? `${removed} invitation or link line${removed > 1 ? "s" : ""}` : "" };
+  }
+  function download(f) {
+    const kind = EXT[f?.kind] ? f.kind : "txt";
+    const o = { ...f, kind, filename: fileName(f?.filename, kind) };
+    if (kind === "ics") { const c = cleanICS(o.content); o.content = c.text; if (c.removed) o.removed = c.removed; }
+    return o;
+  }
+
+  return { clean, model, esc, safeHref, hostOf, integrity, fileName, cleanICS, download, get enforced() { return enforced; } };
 })();
 
 window.CCPrivacy = (() => {
@@ -144,6 +176,7 @@ window.CCPrivacy = (() => {
   // keepChat: null = not asked yet (nothing of the conversation is saved),
   // true = keep it, false = don't. redact: leave contact details out of the
   // saved copy. privateMode: save nothing at all (only these choices).
+  const ORIGINAL = "https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM";
   const DEFAULTS = { keepChat: null, redact: true, privateMode: false };
   let prefs = { ...DEFAULTS };
   function load(p) { prefs = { ...DEFAULTS, ...(p && typeof p === "object" ? p : {}) }; }
@@ -217,11 +250,11 @@ window.CCPrivacy = (() => {
     const rows = inventory({ store: ctx.store(), chat: ctx.chat(), card: ctx.card() });
     const always = Object.keys(ctx.allowAlways || {}).filter((k) => ctx.allowAlways[k]);
     const place = p.privateMode ? "Private mode is on: nothing you do here is saved, only this setting."
-      : where === "account" ? "Saved privately to your Claude account, under your own user id. Only you can read it: not the person who made or shared this app, and not other visitors."
+      : where === "account" ? "Saved privately to your Claude account, under your own id. Other visitors can't see it, and this app's code never sends it anywhere."
       : "Saved in this browser only. It won't follow you to another device, and clearing site data removes it.";
     el.innerHTML = `<section class="privacy" aria-labelledby="pvH">
   <h3 id="pvH">Privacy</h3>
-  <p class="small">${esc(place)} Career Compass has no telemetry and this page can't send anything to other sites (claude.ai blocks it). Text goes to Claude only when you ask something, and your mail or calendar is read only after you press Allow.</p>
+  <p class="small">${esc(place)} Career Compass has no telemetry. Your text goes only to Claude, when you ask something, and your mail or calendar is searched only after you press Allow on each search. The page loads its fonts from Google, and its PDF and Word readers from public code libraries (cdnjs, jsDelivr) when you use them; those services see that a page was opened, not what you typed.</p>
   <table class="pvt"><thead><tr><th scope="col">What's kept</th><th scope="col">Now</th><th scope="col" class="num">Size</th></tr></thead><tbody>
   ${rows.map((r) => `<tr><td>${esc(r.what)}</td><td>${esc(r.detail)}</td><td class="num">${r.bytes ? esc(kb(r.bytes)) : "–"}</td></tr>`).join("")}
   </tbody></table>
@@ -233,6 +266,7 @@ window.CCPrivacy = (() => {
   ${always.length ? `<p class="small">This visit you chose not to be asked again before: ${esc(always.join(", ").replace(/_/g, " "))}. <button class="link small" id="pvAsk">Ask me every time again</button></p>` : `<p class="small muted">Every save to your history or board shows you exactly what will be written and waits for Allow.</p>`}
   <div class="acts"><button class="btn ghost small" id="pvExport">Download my data</button><button class="btn ghost small" id="pvWipe">Delete everything</button></div>
   <p class="small" id="pvNote" role="status"></p>
+  <p class="small muted">This is Career Compass ${esc(ctx.version || "")}. The original lives at <a href="${ORIGINAL}" target="_blank" rel="noopener noreferrer">${ORIGINAL.replace("https://", "")}</a>: check the address bar. Copies made with Make your own can be changed by whoever made them. Career Compass only ever asks to read mail and calendar; a page that asks to send or delete isn't the original. Like any app here, its maker can publish new versions of its code.</p>
 </section>`;
     el.querySelectorAll("[data-pv]").forEach((b) => b.onchange = async () => {
       const k = b.dataset.pv;
@@ -248,7 +282,7 @@ window.CCPrivacy = (() => {
       ctx.changed();
     });
     const ask = el.querySelector("#pvAsk"); if (ask) ask.onclick = () => { for (const k of Object.keys(ctx.allowAlways)) delete ctx.allowAlways[k]; ctx.changed(); };
-    el.querySelector("#pvExport").onclick = (e) => ctx.download({ kind: "txt", filename: "career-compass-my-data.json", content: ctx.exportText() }, e.target);
+    el.querySelector("#pvExport").onclick = (e) => ctx.download({ kind: "json", filename: "career-compass-my-data.json", content: ctx.exportText() }, e.target);
     el.querySelector("#pvWipe").onclick = () => ctx.confirm("Delete everything Career Compass has saved for you: your history, board, journal, earlier versions, card, conversation and these settings? This can't be undone.", "Delete everything", async () => {
       const r = await ctx.wipe(); ctx.changed(); note(r, el, "Deleted.");
     });
@@ -262,7 +296,34 @@ window.CCPrivacy = (() => {
   /** The banner that asks before the conversation is saved. Returns HTML or "". */
   function keepAskHTML() {
     if (prefs.privateMode || prefs.keepChat !== null) return "";
-    return `<div class="keepask" role="region" aria-label="Keep this conversation?"><span><b>Keep this conversation?</b> Then you can pick it up next time. It's saved privately where only you can read it, with email addresses and phone numbers left out. Nothing of it is kept unless you say so.</span><span class="acts"><button class="btn small" data-keep="1">Keep it</button><button class="btn ghost small" data-keep="0">Don't keep</button></span></div>`;
+    return `<div class="keepask" role="region" aria-label="Keep this conversation?"><span><b>Keep this conversation?</b> Then you can pick it up next time. It's saved privately to your Claude account, with email addresses and phone numbers left out. Nothing of it is kept unless you say so.</span><span class="acts"><button class="btn small" data-keep="1">Keep it</button><button class="btn ghost small" data-keep="0">Don't keep</button></span></div>`;
   }
-  return { load, get, set, keepsChat, redact, savedChat, untrusted, RULE, inventory, renderPanel, keepAskHTML };
+  // ─── Mail and calendar reads ─────────────────────────────────────────────
+  // Every search asks, naming the service and the exact search. Opening a thread
+  // or item asks too, unless an approved search in this same reply returned it.
+  const q = (v) => `“${String(v ?? "").replace(/\s+/g, " ").trim().slice(0, 160)}”`;
+  const day = (v) => String(v ?? "").slice(0, 10);
+  function mailAsk(as, input = {}) {
+    const i = input && typeof input === "object" ? input : {};
+    switch (as) {
+      case "gmail_search_threads": return { title: `Search your Gmail for ${q(i.query || "everything")}${i.pageSize ? ` (up to ${Number(i.pageSize) || 20} threads)` : ""}`, line: `Searched Gmail for ${q(i.query || "everything")}` };
+      case "gmail_get_thread": return { read: true, id: String(i.threadId || ""), title: `Open a Gmail thread no search here returned (id ${String(i.threadId || "?").slice(0, 40)})`, line: "Opened a Gmail thread" };
+      case "gcal_list_events": return { title: `List your Google Calendar events${i.startTime ? ` from ${day(i.startTime)}` : ""}${i.endTime ? ` to ${day(i.endTime)}` : ""}${i.fullText ? ` matching ${q(i.fullText)}` : ""}`, line: "Listed Google Calendar events" };
+      case "outlook_email_search": return { title: `Search your Outlook mail for ${q(i.query || "everything")}${i.sender ? ` from ${q(i.sender)}` : ""}${i.afterDateTime ? ` since ${day(i.afterDateTime)}` : ""}${i.limit ? ` (up to ${Number(i.limit) || 25})` : ""}`, line: `Searched Outlook for ${q(i.query || "everything")}` };
+      case "outlook_calendar_search": return { title: `Search your Outlook calendar for ${q(i.query || "*")}${i.afterDateTime ? ` since ${day(i.afterDateTime)}` : ""}`, line: "Searched your Outlook calendar" };
+      case "outlook_read": return { read: true, id: String(i.uri || ""), title: `Open an Outlook item no search here returned (${String(i.uri || "?").slice(0, 60)})`, line: "Opened an Outlook item" };
+    }
+    return { title: `Read ${as.replace(/_/g, " ")}: ${JSON.stringify(i).slice(0, 200)}`, line: "Read your mail" };
+  }
+  /** Thread ids and item uris an approved search returned: opening those doesn't ask again. */
+  function mailIds(text) {
+    const out = new Set(); const t = String(text || "");
+    for (const m of t.matchAll(/"(?:id|threadId)"\s*:\s*"([A-Za-z0-9_-]{6,})"/g)) out.add(m[1]);
+    for (const m of t.matchAll(/(?:mail|calendar):\/\/\/[^\s"'\\<>]+/g)) out.add(m[0]);
+    return out;
+  }
+  /** Mail tools are offered only to a sweep, or when the person's own words ask about mail or calendar. */
+  const wantsMail = (cmd, text) => cmd === "sweep" || /\b(e-?mails?|mail|inbox|gmail|outlook|calendar|sweep|recruiter (?:wrote|sent|replied))\b/i.test(String(text || ""));
+
+  return { load, get, set, keepsChat, redact, savedChat, untrusted, RULE, inventory, renderPanel, keepAskHTML, mailAsk, mailIds, wantsMail };
 })();

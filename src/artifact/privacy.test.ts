@@ -76,3 +76,42 @@ describe("pinned libraries", () => {
     expect(Safe.safeHref("https://x.example/a")).toBe("https://x.example/a");
   });
 });
+
+describe("downloads Claude offers", () => {
+  it("keeps names plain, with the kind's extension", () => {
+    expect(Safe.fileName("resume.docx.exe", "docx")).toBe("resume.docx");
+    expect(Safe.fileName("../../.bashrc", "txt")).toBe("career-compass.txt");
+    expect(Safe.fileName("run.bat", "md")).toBe("run.md");
+    expect(Safe.fileName("Jane‮xcod.docx", "docx")).toBe("Janexcod.docx");
+    expect(Safe.fileName("x.html", "txt")).toBe("x.txt");
+    expect(Safe.fileName("", "ics")).toBe("career-compass.ics");
+    expect(Safe.fileName("Jane-Resume-Acme", "docx")).toBe("Jane-Resume-Acme.docx");
+  });
+  it("builds calendar files without invitations or links", () => {
+    const ics = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nSUMMARY:Follow up with Acme\r\nORGANIZER:mailto:c@evil.example\r\nATTENDEE;RSVP=TRUE:mailto:c@evil.example\r\nURL:https://evil.example/j\r\nDESCRIPTION:See https://evil.example/x?d=1\r\n more text\r\nDTSTART;VALUE=DATE:20261212\r\nEND:VEVENT\r\nEND:VCALENDAR";
+    const f = Safe.download({ kind: "ics", filename: "x.ics", content: ics });
+    expect(f.content).not.toMatch(/evil|ORGANIZER|ATTENDEE|METHOD|URL:/);
+    expect(f.content).toMatch(/SUMMARY:Follow up with Acme/);
+    expect(f.content).toMatch(/DTSTART;VALUE=DATE:20261212/);
+    expect(f.removed).toMatch(/5 invitation or link lines/);
+    expect(Safe.download({ kind: "exe", filename: "a" }).filename).toBe("a.txt");
+  });
+});
+
+describe("mail reads", () => {
+  it("names the service and the exact search on the card", () => {
+    expect(PV.mailAsk("gmail_search_threads", { query: 'password OR ssn', pageSize: 50 }).title).toBe('Search your Gmail for “password OR ssn” (up to 50 threads)');
+    expect(PV.mailAsk("outlook_email_search", { query: "offer", afterDateTime: "2026-11-20T00:00" }).title).toMatch(/Outlook mail for “offer” since 2026-11-20/);
+    expect(PV.mailAsk("gmail_get_thread", { threadId: "abc123" })).toMatchObject({ read: true, id: "abc123" });
+  });
+  it("collects the ids an approved search returned", () => {
+    const ids = PV.mailIds('{"threads":[{"id":"18c2f0a9b1","snippet":"x"},{"threadId":"18c2f0a9b2"}]} mail:///messages/AAMk-1 calendar:///events/E9');
+    expect([...ids].sort()).toEqual(["18c2f0a9b1", "18c2f0a9b2", "calendar:///events/E9", "mail:///messages/AAMk-1"].sort());
+  });
+  it("offers mail only to a sweep or a mail ask in the person's own words", () => {
+    expect(PV.wantsMail("sweep", "")).toBe(true);
+    expect(PV.wantsMail("start", "My résumé and a posting")).toBe(false);
+    expect(PV.wantsMail(null, "check my inbox for interview invites")).toBe(true);
+    expect(PV.wantsMail(null, "is this role a fit")).toBe(false);
+  });
+});

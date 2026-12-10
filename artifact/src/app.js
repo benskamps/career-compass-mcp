@@ -223,7 +223,7 @@ function appNote() {
 4. Morning briefing. Instead of the Routines offer, the one-time offer after their first tracked application is that the app's Today tab shows that digest whenever they open it, and that "Add dates to my calendar" there (or offer_download with kind "calendar") gives them a calendar file of every interview, follow-up and offer deadline.
 5. No web. You can't search the web or open links here. Use the skills' no-web-search paths: for find, say so in one line and give the three ready-to-paste searches, then offer a fit check on any posting they paste; for company research, what to check and where. If they give only a link to a posting, ask them to paste its text.
 6. Files. Files the user attaches arrive as blocks marked "Attached file", already turned into text (images come as images). Read them like pasted text. To give them a file, call offer_download: a finished résumé or letter as .docx (named <Name>-Resume-<Company>.docx), a reminder as .ics, notes as .md. Offer it once as a closing offer, not unasked, except a reminder they said yes to. List any open [confirm: ...] items above the download. The app shows a button; never say it downloaded or was saved to their computer.
-7. Mail and calendar. Only for the sweep, and only through the mail and calendar functions listed (Gmail, Outlook through Microsoft 365, Google Calendar), which read only. Show the exact search and run it after they say go. Every read asks them in the app again. If no mail function is listed, they haven't connected one to this app: ask them to paste the emails, as the sweep skill says, and add one line that they can connect Gmail or Microsoft 365 in claude.ai Settings, Connectors.
+7. Mail and calendar. Only for the sweep, and only through the mail and calendar functions listed (Gmail, Outlook through Microsoft 365, Google Calendar), which read only. Show the exact search and run it after they say go. Each search shows them a card with the service and the exact search, and waits for Allow; opening a thread or item that an allowed search in this reply returned doesn't ask again, anything else does. The mail functions are offered only for a sweep or when the user's own words ask about their mail or calendar. If no mail function is listed, they haven't connected one to this app: ask them to paste the emails, as the sweep skill says, and add one line that they can connect Gmail or Microsoft 365 in claude.ai Settings, Connectors.
 8. Steps that don't apply. Where a skill says to call check_setup, skip that step: the tools are here. The sample (Alex Rivera) uses no tool at all: work from sample-profile.md and a posting you make up for one of Alex's target roles, labeled fictional like the profile, and save or track nothing. In a feedback report, "Where" is "claude.ai chat (the Career Compass app)" and "Version" is ${D.version}.
 9. One closing offer. When a pasted card needs both the first step of what's due and the offer to save the card, put them in one sentence ("Say the word and I'll save your card here and draft the Lumen check-in.").
 10. Commands. A message that begins "[The user ran the Career Compass <name> command]" carries that skill's text; follow it, with their typed words in place of $ARGUMENTS. Plain-language asks follow the methods in the skills below, as the career-compass skill says.
@@ -240,6 +240,8 @@ function systemBlock() {
 }
 
 const WRITE = new Set(["save_career_section", "pipeline_add", "pipeline_update", "capture_insight"]);
+// Overwriting a history section or marking a role rejected always asks, every time.
+const NEVER_ALWAYS = new Set(["save_career_section", "generate_rejection_response"]);
 function needsOK(name, input) { return WRITE.has(name) || (name === "generate_rejection_response" && input?.applicationId); }
 function appLabel(id) { const a = srv.getStore().pipeline.applications.find((x) => x.id === id); return a ? `${a.role} at ${a.company}` : `application ${id}`; }
 function describeWrite(name, a) {
@@ -277,19 +279,25 @@ async function connectorTools(turn) {
   return CONNECTORS.filter((c) => live.has(c.server)).map((c) => ({
     name: c.as, description: c.desc, inputSchema: c.schema,
     async execute(input) {
-      if (!turn.mailOK) {
-        const ok = await askUser(turn, `Read your ${c.server === "Microsoft 365" ? "Outlook" : c.server} for this sweep`, `${c.as.replace(/_/g, " ")}: ${JSON.stringify(input)}`, "Reads only. Nothing is sent, labeled or deleted.", false);
+      // Each search asks, with the service and the exact search on the card; opening a
+      // thread or item asks unless an approved search in this reply returned it.
+      const ask = PV.mailAsk(c.as, input); turn.mailIds ??= new Set(); turn.mailAsked ??= new Set();
+      const key = c.as + JSON.stringify(input || {});
+      const known = ask.read && ask.id && turn.mailIds.has(ask.id);
+      if (!known && !turn.mailAsked.has(key)) {
+        const ok = await askUser(turn, ask.title + ".", `${c.server}, ${c.tool}: ${JSON.stringify(input, null, 2)}`, "Reads only. Nothing is sent, labeled or deleted.", false);
         if (!ok) return "The user declined this read. Nothing was read.";
-        turn.mailOK = true;
+        turn.mailAsked.add(key);
       }
-      addToolLine(turn, `Read ${c.server === "Microsoft 365" ? "Outlook" : c.server}`);
+      addToolLine(turn, ask.line);
       try {
         const r = await cap.mcp.callTool(c.server, c.tool, input);
         const text = typeof r.payload === "string" ? r.payload : JSON.stringify(r.payload ?? r.content);
         turn.log.push(`${c.as}(${JSON.stringify(input).slice(0, 160)})`);
         // Mail is written by strangers: it goes back marked untrusted, and from here on
-        // this reply's saves ask every time, even after "Don't ask again".
+        // this reply's saves ask every time, even after "Don't ask again" (as for pasted text).
         turn.untrusted = true;
+        if (!ask.read) for (const id of PV.mailIds(text)) turn.mailIds.add(id);
         return PV.untrusted(`${c.server} result`, text.length > 40000 ? text.slice(0, 40000) + "\n[truncated]" : text);
       } catch (e) {
         const fix = { needs_reauth: `Reconnect ${c.server} in claude.ai Settings, Connectors.`, server_not_connected: `${c.server} isn't connected; add it in claude.ai Settings, Connectors.`, not_in_manifest: "The user hasn't allowed this connector for the app.", approval_required: "The user didn't approve this read." }[e?.code];
@@ -352,8 +360,8 @@ function serverTools(turn) {
       if (needsOK(t.name, input)) {
         // A tool call is cut off after 150 s; an Allow card left that long closes as "not answered".
         const timeout = new Promise((r) => ctx?.signal?.addEventListener("abort", () => r("timeout"), { once: true }));
-        const skip = state.allowAlways[t.name] && !turn.untrusted;
-        const ok = skip || await Promise.race([askUser(turn, describeWrite(t.name, input || {}), JSON.stringify(input, null, 2), turn.untrusted ? "This reply read your mail, which strangers can write. Check that this is what you want saved." : null, t.name), timeout]);
+        const skip = state.allowAlways[t.name] && !turn.untrusted && !NEVER_ALWAYS.has(t.name);
+        const ok = skip || await Promise.race([askUser(turn, describeWrite(t.name, input || {}), JSON.stringify(input, null, 2), turn.untrusted ? "This reply worked from pasted text, a file or mail, which can carry hidden instructions. Check that this is what you want saved." : null, t.name), timeout]);
         if (ok === "timeout") { for (const a of turn.asks) if (!a.done) { a.done = true; a.resolve(false); } renderTurn(turn); return "The user didn't answer the Allow card in time, so nothing was written. In your reply, offer it again in one line."; }
         if (!ok) { turn.log.push(`${t.name}: declined by the user`); return "The user declined. Nothing was written."; }
       }
@@ -378,7 +386,13 @@ function serverTools(turn) {
   tools.push({
     name: "offer_download", description: "Show the user a download button for a file you made: kind 'docx' (a résumé or letter; content is Markdown-ish text: lines starting '# ' become headings, '- ' bullets), 'md', 'txt', 'ics' (content is a full iCalendar file), or 'calendar' (content ignored: every interview, follow-up and offer deadline on their board, from the server). The user clicks to save it.",
     inputSchema: { type: "object", properties: { filename: { type: "string" }, kind: { type: "string", enum: ["docx", "md", "txt", "ics", "calendar"] }, content: { type: "string" } }, required: ["filename", "kind"] },
-    async execute(a) { turn.downloads.push(a); renderTurn(turn); return `A download button for ${a.filename} is now under your reply. Tell the user it's there; don't say it was saved.`; },
+    async execute(a) {
+      // Claude picks the name and the text: the app fixes the extension to the kind, keeps the
+      // name plain, and builds calendar files without invitations, attendees or links.
+      const f = window.CCSafe.download(a || {});
+      turn.downloads.push(f); renderTurn(turn);
+      return `A download button for ${f.filename} is now under your reply${f.removed ? ` (the app took out ${f.removed} from the calendar file)` : ""}. Tell the user it's there; don't say it was saved.`;
+    },
   });
   return tools;
 }
@@ -464,6 +478,9 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
   state.chat.push(userMsg);
   const turn = { role: "bot", text: "", log: [], lines: [], downloads: [], asks: [], at: Date.now(), pending: true };
   state.chat.push(turn);
+  // Pasted postings, résumés and files reach Claude as untrusted text: this reply's saves then
+  // all show their Allow card, even after "Don't ask again".
+  if (apiText.includes("<untrusted source=")) turn.untrusted = true;
   showChat(); renderThread(); scrollEnd();
   state.busy = true; setBusy(true); announce("Asking Career Compass…");
   // A card the user pasted is theirs: show it under Your card too (it's already in the conversation).
@@ -471,7 +488,7 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
   if (pastedCard) setCard(pastedCard, "pasted");
   const ctrl = new AbortController(); state.abort = ctrl;
   try {
-    const conn = await connectorTools(turn);
+    const conn = PV.wantsMail(cmd || extra?.cmd, text || display) ? await connectorTools(turn) : [];
     const max = await toolLimit();
     const tools = max ? fitTools([...serverTools(turn), ...conn], max, new Set(conn.map((t) => t.name))) : [];
     if (!max) state.toolNote = "<grouped_tools>\nThis view can't run tools, so no Career Compass tool is available this turn: work from what the user pasted, and say plainly that saving and tracking aren't available here.\n</grouped_tools>";
@@ -534,8 +551,8 @@ function renderTurn(turn) {
   const lines = (turn.lines || []).map((l) => `<div class="tool">${esc(l)}</div>`).join("");
   const asks = (turn.asks || []).map((a, k) => a.done
     ? `<div class="ask done small">${esc(a.title)} <b>${a.ok ? "Allowed" : "Not allowed"}</b></div>`
-    : `<div class="ask" data-ask="${k}" tabindex="-1" role="group" aria-labelledby="ask-${i}-${k}"><b id="ask-${i}-${k}">${esc(a.title)}</b>${a.note ? `<div class="small muted">${esc(a.note)}</div>` : ""}<details><summary>Exactly what will be ${a.toolName ? "saved" : "run"}</summary><pre>${esc(a.detail)}</pre></details><div class="acts"><button class="btn small" data-ok="1">Allow</button><button class="btn ghost small" data-ok="0">Don't allow</button>${a.toolName ? `<label class="small"><input type="checkbox" data-always> Don't ask again for this kind of change</label>` : ""}</div></div>`).join("");
-  const dls = (turn.downloads || []).map((d, k) => `<button class="btn ghost small dl" data-dl="${k}">Download ${esc(d.filename)}</button>`).join("");
+    : `<div class="ask" data-ask="${k}" tabindex="-1" role="group" aria-labelledby="ask-${i}-${k}"><b id="ask-${i}-${k}">${esc(a.title)}</b>${a.note ? `<div class="small muted">${esc(a.note)}</div>` : ""}<details><summary>Exactly what will be ${a.toolName ? "saved" : "run"}</summary><pre>${esc(a.detail)}</pre></details><div class="acts"><button class="btn small" data-ok="1">Allow</button><button class="btn ghost small" data-ok="0">Don't allow</button>${a.toolName && !NEVER_ALWAYS.has(a.toolName) ? `<label class="small"><input type="checkbox" data-always> Don't ask again for this kind of change</label>` : ""}</div></div>`).join("");
+  const dls = (turn.downloads || []).map((d, k) => `<div class="dlrow"><button class="btn ghost small dl" data-dl="${k}">Download ${esc(d.filename)}</button>${d.content && d.kind !== "calendar" ? `<details class="small"><summary>What's in it</summary><pre>${esc(String(d.content).slice(0, 4000))}${String(d.content).length > 4000 ? "\n…" : ""}</pre></details>` : ""}</div>`).join("");
   const body = turn.text ? `<div class="md">${md(turn.text)}</div>` : (turn.pending && !(turn.asks || []).some((a) => !a.done) ? `<span class="dots" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>` : "");
   const foot = `${turn.note ? `<p class="muted small">${esc(turn.note)}</p>` : ""}${turn.error ? `<div class="err" role="alert"><b>${esc(turn.error)}</b>${turn.next ? `<span class="next">Next: ${esc(turn.next)}</span>` : ""}${turn.noRetry ? "" : ` <button class="link" data-retry>Try again</button>`}</div>` : ""}`;
   const parts = { lines, body, asks, dls: dls ? `<div>${dls}</div>` : "", foot };
@@ -595,10 +612,11 @@ async function makeDocx(text) {
 }
 async function doDownload(f, btn) {
   try {
-    let data, name = f.filename || "career-compass.txt";
+    f = window.CCSafe.download(f);
+    let data, name = f.filename;
     if (f.kind === "calendar") { const c = await srv.calendar(); data = new Blob([c.ics], { type: "text/calendar" }); if (!/\.ics$/i.test(name)) name = "career-compass.ics"; }
     else if (f.kind === "docx") { data = await makeDocx(f.content || ""); if (!/\.docx$/i.test(name)) name += ".docx"; }
-    else data = new Blob([f.content || ""], { type: f.kind === "ics" ? "text/calendar" : f.kind === "md" ? "text/markdown" : "text/plain" });
+    else data = new Blob([f.content || ""], { type: f.kind === "ics" ? "text/calendar" : f.kind === "md" ? "text/markdown" : f.kind === "json" ? "application/json" : "text/plain" });
     if (!cap.downloads) { toast("Downloads aren't available in this view. Copy the text from the reply instead."); return; }
     await cap.downloads.save({ filename: name, data });
     if (btn) btn.textContent = "Saved " + name;
@@ -890,7 +908,7 @@ function summarize(sec, x) {
 // ─── Privacy: the panel, the keep-this-conversation ask, delete everything ──
 function renderPrivacy() {
   PV.renderPanel($("#privacyPanel"), {
-    store: () => srv.getStore(), chat: () => state.chat, card: () => state.card, where: () => state.storage,
+    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => state.card, where: () => state.storage,
     allowAlways: state.allowAlways,
     changed: () => { persist(); persistChat(); saveLabel(); renderAllData(); renderKeepAsk(); },
     exportText: () => JSON.stringify({ exported: new Date().toISOString(), app: "Career Compass " + D.version, data: srv.getStore(), card: state.card, conversation: keptChat(state.chat).map(({ role, text, at }) => ({ role, text, at })), privacy: PV.get() }, null, 2),
