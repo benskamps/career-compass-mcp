@@ -371,7 +371,10 @@ function apiMessages() {
 
 // Asking Claude: the sample capability arrives a moment after boot, or not at all
 // outside claude.ai. Callers check before clearing what the user typed.
-let samplePromise = Promise.resolve(null);
+// samplePromise settles once claude.ai has answered use("sample"). It starts pending
+// (not resolved to null), so a click during boot waits for the answer instead of
+// being told that asking isn't available.
+let settleSample; const samplePromise = new Promise((r) => (settleSample = r));
 const NO_SAMPLE = "Asking Claude isn't available on this page.";
 const NO_SAMPLE_NEXT = "If someone shared this link with you, choose Make your own (or Duplicate) at the top of the page: your private copy runs with your own Claude. If you're signed out, sign in to claude.ai and reload.";
 function showNotice(msg, next) {
@@ -1090,6 +1093,8 @@ $("#wipeBtn").onclick = () => confirmBox("Delete everything Career Compass has s
 
 // ─── Boot ───────────────────────────────────────────────────────────────────
 (async () => {
+  // Ask for Claude first, so it is on its way while the server and saved data load.
+  Promise.resolve(CL.use("sample")).catch(() => null).then(settleSample);
   try { srv = await CareerCompassServer.start(); }
   catch (e) { $("#startHint").textContent = "Career Compass couldn't start in this browser: " + (e.message || e); return; }
   srv.onChange(() => persist());
@@ -1102,8 +1107,12 @@ $("#wipeBtn").onclick = () => confirmBox("Delete everything Career Compass has s
   if (last && Date.now() - (last.at || 0) > 6 * 3600 * 1000) state.fresh = true;
   renderThread(); showChat(); renderAllData();
   if (state.chat.length && currentView() === "ask") scrollEnd();
-  samplePromise = Promise.resolve(CL.use("sample")).catch(() => null);
-  samplePromise.then((s) => { cap.sample = s; if (!s) { $("#shop").hidden = false; document.body.classList.add("shopmode"); showNotice(null); } });
+  samplePromise.then((s) => {
+    cap.sample = s;
+    if (!s) { $("#shop").hidden = false; document.body.classList.add("shopmode"); showNotice(null); return; }
+    // A click that timed out waiting may have shown the not-available notice; take it down.
+    if ($("#askNotice").textContent.startsWith(NO_SAMPLE)) showNotice(null);
+  });
   CL.use("mcp").then((m) => (cap.mcp = m)).catch(() => {});
   CL.use("downloads").then((d) => (cap.downloads = d)).catch(() => {});
   CL.use("dictation").then((d) => {
