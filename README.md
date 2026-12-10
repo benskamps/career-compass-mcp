@@ -14,6 +14,22 @@ tailor your résumé, write the cover letter and prep the interview without padd
 history. Free, MIT-licensed, and in Claude Code and Cowork your files stay on your own
 computer.
 
+## Try it now, no install
+
+**[Open the Career Compass app](https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM)** (opens in Claude; sign in if asked). If the page asks
+you to, choose **Make your own** to get a private copy under your own account that starts
+empty. It's a page
+that runs Career Compass's own tools and skills, so you can do a fit check, keep a tracker
+of your applications, tailor a résumé and prep an interview without adding anything. What
+you save is kept under your own Claude account, in a private area for each person, and the app keeps no
+telemetry ([Privacy](PRIVACY.md#in-the-career-compass-app)).
+
+The app can't search the web, so for finding openings or researching a company it hands you
+the searches to run. To check your inbox for recruiter replies, connect Gmail or Microsoft
+365 in Claude or paste the emails in. Follow-up reminders come as a calendar file you add
+yourself. If you'd rather have Career Compass in your everyday Claude chats, or keep your
+files on your own computer, add the plugin below.
+
 ## Get it in the Claude directory
 
 **[Add Career Compass to Claude](https://claude.ai/customize/plugins/id/d064245b-6e22-4c7d-a5f3-e70b926fa474%40anthropic-plugin-directory?via=directory)** (opens its page in the Claude directory),

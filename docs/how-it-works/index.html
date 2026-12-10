@@ -181,6 +181,11 @@ a{color:var(--clay-deep)}
 .confirm{font-family:"JetBrains Mono",monospace;font-size:.82em;background:rgba(194,96,60,.12);color:var(--clay-deep);border:1px dashed var(--clay);border-radius:5px;padding:1px 6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .duo{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
 .duo .bullet-card{margin-top:28px}
+.try-app{margin-top:34px;border:2px solid var(--clay);border-radius:12px;padding:18px 22px;background:rgba(194,96,60,.06)}
+.try-app .eyebrow{display:block}
+.try-app h2{font-family:Fraunces,serif;font-style:italic;font-weight:500;font-size:26px;margin:4px 0 8px;line-height:1.1}
+.try-app p{margin:6px 0 0;font-size:16px}
+.try-app .note{color:var(--ink-soft);font-size:15px}
 .get-it{margin-top:34px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px;align-items:start}
 .get-it .how{border:2px solid var(--ink);border-radius:12px;padding:18px 22px;background:rgba(255,255,255,.5)}
 .get-it .how h2{font-family:Fraunces,serif;font-style:italic;font-weight:500;font-size:26px;margin:4px 0 8px;line-height:1.1}
@@ -217,6 +222,7 @@ a{color:var(--clay-deep)}
     <div class="kicker"><span class="eyebrow">Career Compass · a Claude plugin</span><span class="eyebrow" style="color:var(--ink-soft)">v2.17.1</span></div>
     <h1>Paste a job posting. <em>Get an honest fit verdict.</em></h1>
     <p class="dek">Paste a job posting and your resume to see how well you really fit. Then tailor your résumé, write the cover letter, and prep the interview without padding your history.</p>
+    <p class="dek" style="font-size:17px"><a href="https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM" rel="noopener noreferrer"><b>Try it now in Claude</b></a>, with no install, or <a href="#get-it">add the plugin</a>.</p>
   </div>
   <div class="plate-meta">free · MIT · no account<br>works in claude.ai chat, Cowork, Claude Code<br>your files stay on your computer</div>
 </header>
@@ -255,7 +261,14 @@ a{color:var(--clay-deep)}
   </figure>
 </div>
 
-<!-- Install, then what each surface gets. -->
+<!-- No-install app first, then the plugin install and what each surface gets. -->
+<div class="try-app" id="try-app">
+  <span class="eyebrow">Try it now · no install</span>
+  <h2>Open the Career Compass app</h2>
+  <p><a class="add-link" href="https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM" rel="noopener noreferrer"><b>Open Career Compass in Claude</b></a> (sign in if asked; if it asks, choose <b>Make your own</b> for a private copy that starts empty). The same tools and skills run in one page: fit checks, an application tracker, résumé tailoring and interview prep. What you save stays under your own Claude account.</p>
+  <p class="note">It can't search the web, so for finding openings it gives you the searches to run. Checking your inbox for replies needs Gmail or Microsoft 365 connected in Claude, or the emails pasted in. Want it in every Claude chat, or your files on your own computer? Add the plugin below.</p>
+</div>
+
 <div class="get-it" id="get-it">
   <div class="how">
     <span class="eyebrow">Get it in the Claude directory</span>
@@ -296,7 +309,7 @@ a{color:var(--clay-deep)}
   <ol class="steps" style="margin-top:26px">
     <li>
       <h3>Install</h3>
-      <p>Add Career Compass from the Claude directory (<a href="#get-it">above</a>). In claude.ai chat it helps with what you paste; in Cowork and Claude Code it also remembers. Other MCP apps: <a href="#other-clients">see below</a>.</p>
+      <p>Open <a href="#try-app">the app</a> to start with nothing installed, or add Career Compass from the Claude directory (<a href="#get-it">above</a>). In claude.ai chat it helps with what you paste; in Cowork and Claude Code it also remembers. Other MCP apps: <a href="#other-clients">see below</a>.</p>
     </li>
     <li>
       <h3>Tell it who you are</h3>
