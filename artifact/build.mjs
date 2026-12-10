@@ -62,7 +62,7 @@ const json = JSON.stringify(data).replace(/</g, "\\u003c");
 let html = readFileSync(join(here, "template.html"), "utf8");
 html = html.replace("/*__CC_DATA__*/", () => `window.CC_DATA=${json};`)
            .replace("/*__CC_SERVER__*/", () => serverJs.replace(/<\/script/gi, "<\\/script"))
-           .replace("/*__CC_APP__*/", () => readFileSync(join(here, "src/app.js"), "utf8").replace(/<\/script/gi, "<\\/script"))
+           .replace("/*__CC_APP__*/", () => ["src/markdown.js", "src/app.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n").replace(/<\/script/gi, "<\\/script"))
            .replaceAll("__CC_VERSION__", pkg.version);
 mkdirSync(join(here, "dist"), { recursive: true });
 writeFileSync(join(here, "dist/index.html"), html);
