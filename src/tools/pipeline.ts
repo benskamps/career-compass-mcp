@@ -178,7 +178,7 @@ export async function handleAdd(args: PipelineAddArgs, pipeline: Pipeline): Prom
   // Before this, `status` was ignored and every new record was "applied" — so a
   // job you had only found could not be tracked as `discovered`, which is the
   // stage's entire purpose.
-  const checked = args.status ? parseStatus(args.status) : ({ ok: true, status: "applied" } as const);
+  const checked = parseStatus(args.status ?? (args.dateApplied ? "applied" : "discovered"));
   if (!checked.ok) return { isError: true, content: [{ type: "text", text: checked.message }] };
   const status = checked.status;
 
@@ -206,7 +206,7 @@ export async function handleAdd(args: PipelineAddArgs, pipeline: Pipeline): Prom
   }
   const id = randomUUID().slice(0, 8);
   const now = new Date().toISOString();
-  const today = args.dateApplied?.trim() || now.slice(0, 10);
+  const statedDate = args.dateApplied?.trim();
   const first = pipeline.applications.length === 0;
   const newApp: Application = {
     id,
@@ -215,8 +215,8 @@ export async function handleAdd(args: PipelineAddArgs, pipeline: Pipeline): Prom
     status,
     // A discovered role has not been applied to. Stamping dateApplied anyway
     // would make it show up as an application awaiting a reply.
-    dateDiscovered: status === "discovered" ? today : undefined,
-    dateApplied: status === "discovered" ? undefined : today,
+    dateDiscovered: status === "discovered" ? statedDate : undefined,
+    dateApplied: status === "discovered" ? undefined : statedDate,
     dateUpdated: now,
     postingUrl: args.postingUrl,
     postingText: args.postingText,
@@ -224,7 +224,7 @@ export async function handleAdd(args: PipelineAddArgs, pipeline: Pipeline): Prom
     referral: args.referral,
     priority: args.priority ?? "medium",
     excitement: args.excitement,
-    salaryRange: (args.salaryMin || args.salaryMax) ? { min: args.salaryMin, max: args.salaryMax, currency: "USD" } : undefined,
+    salaryRange: (args.salaryMin !== undefined || args.salaryMax !== undefined) ? { min: args.salaryMin, max: args.salaryMax, currency: args.salaryCurrency } : undefined,
     contacts: [],
     interviewRounds: [],
     notes: [],
@@ -241,8 +241,8 @@ export async function handleAdd(args: PipelineAddArgs, pipeline: Pipeline): Prom
       text: `✅ Added application: **${args.role}** at **${args.company}**\nID: \`${id}\`\nStatus: ${status}${
         // The default is a guess about the user's world. Say so once, with the
         // alternative, so a role that was only found is not recorded as sent.
-        args.status ? "" : " (defaulted — if you haven't applied yet, update it to `discovered`)"
-      }\n${status === "discovered" ? "Found" : "Applied"}: ${today}${next ? `\n📅 ${nextOnBoardLine(next)}` : ""}${first ? `\n\n${FIRST_APPLICATION_BRIEFING}` : ""}`,
+        args.status || args.dateApplied ? "" : " (defaulted to discovered)"
+      }\n${status === "discovered" ? "Found" : "Applied"}: ${statedDate ?? "date not provided"}${next ? `\n📅 ${nextOnBoardLine(next)}` : ""}${first ? `\n\n${FIRST_APPLICATION_BRIEFING}` : ""}`,
     }],
   };
 }
@@ -322,7 +322,7 @@ export async function handleUpdate(args: PipelineUpdateArgs, pipeline: Pipeline)
     // Merge, never replace: a deadline recorded today must not wipe the base
     // salary recorded yesterday. Before this, no tool wrote `offer` at all, so
     // the digest's offer-deadline items could only fire after a hand edit.
-    const offer = app.offer ?? { currency: "USD", benefits: [] };
+    const offer = app.offer ?? { benefits: [] };
     if (args.offerBaseSalary !== undefined) offer.baseSalary = args.offerBaseSalary;
     if (args.offerBonus !== undefined) offer.bonus = args.offerBonus;
     if (args.offerEquity !== undefined) offer.equity = args.offerEquity;
@@ -361,8 +361,8 @@ function firstBadDate(dates: Record<string, string | undefined>): string | null 
 
 function describeOffer(offer: NonNullable<Application["offer"]>): string {
   const parts: string[] = [];
-  if (offer.baseSalary !== undefined) parts.push(`base ${offer.baseSalary.toLocaleString("en-US")} ${offer.currency}`);
-  if (offer.bonus !== undefined) parts.push(`bonus ${offer.bonus.toLocaleString("en-US")}`);
+  if (offer.baseSalary !== undefined) parts.push(`base ${offer.baseSalary.toLocaleString("en-US")} ${offer.currency ?? "(currency not stated)"}`);
+  if (offer.bonus !== undefined) parts.push(`bonus ${offer.bonus.toLocaleString("en-US")} ${offer.currency ?? "(currency not stated)"}`);
   if (offer.equity) parts.push(`equity ${offer.equity}`);
   if (offer.startDate) parts.push(`start ${offer.startDate}`);
   parts.push(offer.expiresDate ? `answer due ${offer.expiresDate}` : "no answer deadline recorded");
@@ -639,7 +639,7 @@ export function registerPipelineTools(server: McpServer): void {
         role: z.string().describe("Role title as posted"),
         status: z.string().optional().describe(
           `Where this one already stands, if not at the start. One of: ${STATUS_ORDER.join(", ")}. ` +
-            `Defaults to applied. Use 'discovered' for a role you have found but not applied to — ` +
+            `Defaults to discovered unless an application date was provided. Use 'discovered' for a role you have found but not applied to — ` +
             `it is dated as discovered rather than applied, so it will not show up as awaiting a reply.`,
         ),
         postingUrl: z.string().optional().describe("Link to the job posting"),
@@ -648,9 +648,10 @@ export function registerPipelineTools(server: McpServer): void {
         referral: z.string().optional().describe("Name of the person who referred you, if any"),
         priority: z.enum(["high", "medium", "low"]).optional().describe("How hard you intend to push on this one. Defaults to medium."),
         excitement: z.number().min(1).max(10).optional().describe("How excited you are about the role, 1-10. Used later to compare excitement against outcomes."),
+        salaryCurrency: z.string().optional().describe("Currency explicitly stated for the salary range. Leave out if unspecified."),
         salaryMin: z.number().optional().describe("Bottom of the posted or expected salary range, in whole currency units"),
         salaryMax: z.number().optional().describe("Top of the posted or expected salary range, in whole currency units"),
-        dateApplied: z.string().optional().describe("Date the user applied (or found the role, for status discovered), YYYY-MM-DD. Work it out from what they said (\"yesterday\", \"last Tuesday\"); defaults to today"),
+        dateApplied: z.string().optional().describe("Date the user applied (or found the role, for status discovered), YYYY-MM-DD. Work it out from what they said (\"yesterday\", \"last Tuesday\"); leave out if unknown"),
         allowDuplicate: z.boolean().optional().describe("Set true only for a genuinely separate application to a company and role already tracked (a re-application, a different team). Without it, a match by company and role adds nothing and returns the existing id."),
       },
     },
@@ -709,7 +710,7 @@ export function registerPipelineTools(server: McpServer): void {
         offerBaseSalary: z.number().optional().describe("Offered base salary per year, exactly as the offer states it"),
         offerBonus: z.number().optional().describe("Offered annual target bonus, as an amount"),
         offerEquity: z.string().optional().describe("Equity as the offer words it, e.g. '0.1% over 4 years'"),
-        offerCurrency: z.string().optional().describe("Currency of the offer amounts; defaults to USD"),
+        offerCurrency: z.string().optional().describe("Currency stated in the offer; leave out if unspecified"),
         offerStartDate: z.string().optional().describe("Proposed start date, YYYY-MM-DD"),
         offerExpiresDate: z.string().optional().describe("Date the company needs an answer by, YYYY-MM-DD. Puts the offer at the top of the daily digest as it nears"),
         offerNotes: z.string().optional().describe("Anything else the offer states (benefits, sign-on, conditions), in the offer's own terms"),
@@ -765,7 +766,7 @@ export function registerPipelineTools(server: McpServer): void {
         }
         throw error;
       }
-      const companyList = [...new Set(pipeline.applications.map(a => a.company))].join(", ");
+      const companyList = pipeline.applications.map(a => `${a.company} — ${a.role} (id: ${a.id})`).join("; ");
       // The reply draft speaks for the user, and outreach usually cites their past
       // work ("your MedFlow work caught our eye"). Without their roles the draft
       // either asks what MedFlow is or guesses. Best-effort: an unreadable KB just
@@ -804,7 +805,7 @@ Classify this email and extract structured data:
 - **Salary mentioned:** (if any)
 
 ### Suggested Pipeline Action
-- Which application does this match? (match against known companies: ${companyList || "none"})
+- Which application does this match? Use only an id listed above and only for an unambiguous match to the email. If several or no records fit, ask before proposing an update.
 - What status update should be made?
 - What follow-up action is needed and by when?
 - Write the change as a proposed \`pipeline_update\` call (application id + parameters) for the user to approve; do not run it. Use these exact parameter names:

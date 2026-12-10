@@ -32,6 +32,7 @@ describe("company and role names", () => {
 
   it("keeps different companies different", () => {
     expect(sameCompany("Acme", "Acme Health")).toBe(false);
+    expect(sameCompany("The Company Store", "The Store")).toBe(false);
     expect(sameCompany("", "")).toBe(false);
     expect(sameCompany(undefined, "Acme")).toBe(false);
   });
@@ -52,6 +53,11 @@ describe("company and role names", () => {
     } as unknown as Pipeline;
     expect(findApplication(pipeline, undefined, "Acme", undefined)?.id).toBe("a1");
     expect(findApplication(pipeline, undefined, "ACME corp", "senior pm")?.id).toBe("a1");
+    expect(findApplication(pipeline, undefined, "Acme", "Engineer")).toBeUndefined();
+    expect(findApplication(pipeline, "a1", "Different employer")).toBeUndefined();
+    pipeline.applications.push({ ...pipeline.applications[0], id: "a2", role: "Engineer" });
+    expect(findApplication(pipeline, undefined, "Acme")).toBeUndefined();
+    expect(findApplication(pipeline, undefined, "Acme", "Engineer")?.id).toBe("a2");
   });
 });
 

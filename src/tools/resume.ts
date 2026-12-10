@@ -8,7 +8,7 @@ import { noCareerDataMessage } from "../empty-state.js";
 import { TRUTH_RULE, AI_POLICY_RULE } from "./truth-rule.js";
 import { formatRoles, formatAchievements, formatCredentials, formatProjects, narrativeBlock } from "./career-context.js";
 import { KB_OVER_PASTED, PASTED_RESUME_CLOSE, workFromPastedResume } from "./opportunity.js";
-import { sameCompany, sameRole } from "./names.js";
+import { findApplication } from "./names.js";
 import type { CareerData } from "../schemas/career-schema.js";
 
 export function registerResumeTools(server: McpServer): void {
@@ -176,9 +176,10 @@ ${TRUTH_RULE}`,
       if (!posting || applicationId) {
         const pipeRead = await guardedRead(() => loadPipeline());
         if (!pipeRead.ok) return pipeRead.response;
-        const app = applicationId
-          ? pipeRead.value.applications.find(a => a.id === applicationId)
-          : pipeRead.value.applications.find(a => sameCompany(a.company, company) && (!role || sameRole(a.role, role)));
+        const app = findApplication(pipeRead.value, applicationId, company, role);
+        if (applicationId && !app) {
+          return { isError: true, content: [{ type: "text", text: "The application ID and supplied company or role do not identify one matching record. Check the pipeline and try again." }] };
+        }
         if (app) {
           role = role ?? app.role;
           posting = posting ?? app.postingText;
@@ -289,8 +290,7 @@ ${TRUTH_RULE}`,
       if (company) {
         const pipeRead = await guardedRead(() => loadPipeline());
         if (pipeRead.ok) {
-          const app = pipeRead.value.applications.find(a =>
-            sameCompany(a.company, company) && (!role || sameRole(a.role, role)));
+          const app = findApplication(pipeRead.value, undefined, company, role);
           if (app) {
             role = role ?? app.role;
             posting = posting ?? app.postingText;
@@ -301,7 +301,7 @@ ${TRUTH_RULE}`,
       }
 
       const source = fromPasted
-        ? `No saved Career KB with work history yet, so answer from the résumé the user pasted:\n\n${embedUntrusted("pasted résumé", resume!)}`
+        ? `No saved Career KB with work history yet, so answer from the résumé the user pasted:\n\n${embedUntrusted("pasted résumé", resume!)}${career ? `\n\n${eligibilityOnFile(career)}\n\n${narrativeBlock(career)}` : ""}`
         : `${formatResumeSource(career!)}\n\n${eligibilityOnFile(career!)}\n\n${narrativeBlock(career!)}`;
 
       return {
@@ -322,7 +322,7 @@ Answer every question, in order, in my voice. Under each answer show its length 
 
 - **From my history only.** Each answer uses facts from the Career KB above or from what I said in this conversation. Copy numbers exactly.
 - **"Why this company" and other company questions:** build them on my real experience. Say something about ${company ?? "the company"} only if the posting, my notes, or I said it; otherwise leave a [confirm: what draws you to ${company ?? "them"}?] placeholder rather than inventing a mission, product, or value.
-- **"Years of experience with X":** count only roles whose text above names X. If none do, say plainly that my history doesn't show X and leave the number as [confirm: ...]. Never round up, and never answer yes to a requirement my history doesn't show.
+- **"Years of experience with X":** use an explicit skill duration or a dated interval explicitly spent using X. A role mentioning X does not establish full-tenure use. Count overlapping intervals once. Without a supported duration leave the number as [confirm: ...]. Never round up, and never answer yes to a requirement my history doesn't show.
 - **Eligibility is mine to answer:** work authorization or sponsorship, relocation, salary expectation, start date or notice. Use only what "Eligibility on file" or my saved narrative says, quoted as saved and noted as my call; otherwise a [confirm: ...] placeholder. Never guess.
 - After the answers, one line counting the placeholders: "3 things to confirm before submitting: work authorization, salary, Epic years." No line when there are none.
 - Then one offer: when I fill in a narrative answer (work authorization, why I'm leaving, a gap), save it verbatim to \`narrative\` with save_career_section so the next form reuses it. Write nothing without my OK.
@@ -494,7 +494,7 @@ export function formatResumeSource(career: CareerData): string {
 export function eligibilityOnFile(career: CareerData): string {
   const p = career.profile;
   const salary = p.salaryMin !== undefined || p.salaryMax !== undefined
-    ? `${p.salaryCurrency} ${[p.salaryMin, p.salaryMax].filter((n) => n !== undefined).map((n) => n!.toLocaleString("en-US")).join("–")} (saved target)`
+    ? `${p.salaryMin === undefined ? "up to " : p.salaryMax === undefined ? "at least " : ""}${p.salaryCurrency ?? "(currency not stated)"} ${[p.salaryMin, p.salaryMax].filter((n) => n !== undefined).map((n) => n!.toLocaleString("en-US")).join("–")} (saved target)`
     : undefined;
   const rows: Array<[string, string | undefined]> = [
     ["Location", p.location],
