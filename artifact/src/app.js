@@ -9,71 +9,27 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pad = (n) => String(n).padStart(2, "0");
 const localISO = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** A stored timestamp's day on the user's own calendar (the server stores UTC). */
+const dayOf = (t) => { const ms = Date.parse(t); return Number.isFinite(ms) && /T/.test(String(t)) ? localISO(new Date(ms)) : String(t ?? "").slice(0, 10); };
 const longDate = (d = new Date()) => d.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 
-// The server's .ics line folding measures with Buffer.byteLength, which browsers
-// don't have; without this every calendar download with an event in it threw.
-if (typeof window.Buffer === "undefined") window.Buffer = { byteLength: (str) => new TextEncoder().encode(String(str)).length };
+// No window.Buffer here: a page-wide stand-in made the .docx library think it ran in
+// Node and every résumé download threw. The .ics folding now measures with TextEncoder.
 let srv = null;
 const cap = { sample: null, db: null, user: null, mcp: null, downloads: null, dictation: null };
-const state = { chat: [], card: null, loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false };
+const state = { chat: [], card: null, loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false, rev: 0, chatRev: 0, wroteData: false, wroteChat: false };
 const REDUCED = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const scrollMode = () => (REDUCED?.matches ? "auto" : "smooth");
 /** One polite live region for the page: the finished reply, Allow prompts, copies and saves. */
 function announce(t) { const el = $("#live"); if (!el) return; el.textContent = ""; setTimeout(() => (el.textContent = String(t).slice(0, 1500)), 60); }
 
-// ─── Markdown (escaped first; links only https) ─────────────────────────────
-function inline(t) {
-  let s = esc(t);
-  const codes = [];
-  s = s.replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
-  s = s.replace(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g, (_, a, u) => `<a href="${u}" target="_blank" rel="noopener">${a}</a>`);
-  s = s.replace(/(^|[\s(])(https:\/\/[^\s<)]+[^\s<).,;:!?'"])/g, (_, p, u) => `${p}<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
-  s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, "$1<em>$2</em>").replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s).,;:!?])/g, "$1<em>$2</em>");
-  s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[+i]}</code>`);
-  return s;
-}
-function md(src) {
-  const out = []; const lines = String(src ?? "").replace(/\r/g, "").split("\n");
-  let i = 0;
-  const isTableSep = (l) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
-  const cells = (l) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
-  while (i < lines.length) {
-    const l = lines[i];
-    if (/^\s*```/.test(l)) {
-      const buf = []; i++;
-      while (i < lines.length && !/^\s*```/.test(lines[i])) buf.push(lines[i++]);
-      i++;
-      out.push(`<div class="codebox"><button class="btn ghost small copy" data-copy aria-label="Copy this text">Copy</button><pre>${esc(buf.join("\n"))}</pre></div>`);
-      continue;
-    }
-    if (/^\s*$/.test(l)) { i++; continue; }
-    if (/^#{1,6}\s/.test(l)) { const n = Math.min(4, l.match(/^#+/)[0].length + 1); out.push(`<h${n}>${inline(l.replace(/^#+\s*/, ""))}</h${n}>`); i++; continue; }
-    if (/^\s*(---|\*\*\*)\s*$/.test(l)) { out.push("<hr>"); i++; continue; }
-    if (l.includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])) {
-      const head = cells(l); i += 2; const rows = [];
-      while (i < lines.length && lines[i].includes("|") && lines[i].trim()) rows.push(cells(lines[i++]));
-      out.push(`<table><thead><tr>${head.map((h) => `<th>${inline(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
-      continue;
-    }
-    if (/^\s*>/.test(l)) { const buf = []; while (i < lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/, "")); out.push(`<blockquote>${md(buf.join("\n"))}</blockquote>`); continue; }
-    if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) {
-      const ordered = /^\s*\d/.test(l); const items = [];
-      while (i < lines.length && (/^\s*([-*+]|\d+[.)])\s+/.test(lines[i]) || (/^\s{2,}\S/.test(lines[i]) && items.length))) {
-        const m = lines[i].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
-        if (m && m[1].length < 2) items.push([m[3]]); else if (m) items[items.length - 1].push(lines[i].trim()); else items[items.length - 1].push(lines[i].trim());
-        i++;
-      }
-      const tag = ordered ? "ol" : "ul";
-      out.push(`<${tag}>${items.map((it) => `<li>${inline(it[0])}${it.length > 1 ? md(it.slice(1).join("\n")) : ""}</li>`).join("")}</${tag}>`);
-      continue;
-    }
-    const buf = [];
-    while (i < lines.length && lines[i].trim() && !/^\s*(```|#{1,6}\s|>|[-*+]\s|\d+[.)]\s)/.test(lines[i]) && !(lines[i].includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1]))) buf.push(lines[i++]);
-    out.push(`<p>${buf.map(inline).join("<br>")}</p>`);
-  }
-  return out.join("");
-}
+// Markdown lives in markdown.js (CCMarkdown), loaded just before this file.
+const { md: mdRaw, inline } = window.CCMarkdown;
+// Every reply is cleaned once more by the safety layer (privacy.js), which also
+// shows the site each link goes to. Pasted and fetched text goes to Claude
+// marked as untrusted (CCPrivacy.untrusted), never as instructions.
+const md = (s) => window.CCSafe.model(mdRaw(s));
+const PV = window.CCPrivacy;
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-copy]");
   if (!b) return;
@@ -88,7 +44,10 @@ let uid = null, saveTimer = null, chatTimer = null;
 // Two private docs per person (the db holds a fixed number of docs in all):
 // cc-data = the server's store + the card; cc-chat = the conversation.
 const LEGACY = ["career", "pipeline", "journal", "meta", "card"];
-function packData(s) { return { v: { career: s.career, pipeline: s.pipeline, journal: s.journal, visits: s.visits, backups: s.backups, card: state.card ?? null } }; }
+// The roles looked at lately (visits.recent) are part of picking up where you left
+// off, so they're kept only when the person chose to keep the conversation.
+const keptVisits = (v) => (v && !PV.keepsChat() ? { version: v.version, lastSeen: v.lastSeen, seenDigest: v.seenDigest } : v);
+function packData(s) { return { v: { career: s.career, pipeline: s.pipeline, journal: s.journal, visits: keptVisits(s.visits), backups: s.backups, card: state.card ?? null, privacy: PV.get() } }; }
 function unpackData(v) { return { career: v?.career ?? {}, pipeline: v?.pipeline, journal: v?.journal ?? [], visits: v?.visits, backups: v?.backups }; }
 function joinLegacy(p) { return { career: p.career?.v ?? {}, pipeline: p.pipeline?.v, journal: p.journal?.v ?? [], visits: p.meta?.v?.visits, backups: p.meta?.v?.backups }; }
 function setSaveState(kind, text) {
@@ -97,6 +56,54 @@ function setSaveState(kind, text) {
   el.querySelector("span").textContent = text; el.title = text;
 }
 function withTimeout(p, ms) { return Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error("timeout")), ms))]); }
+// Which tab wrote a doc: a write from this tab never counts as "changed elsewhere".
+const TAB = Math.random().toString(36).slice(2, 10);
+const unsure = (snap) => !snap.exists && snap.metadata?.fromCache;
+/** The first snapshot that came from the server, not the cache; null after 10 s. */
+function serverSnap(ref) {
+  return new Promise((res) => {
+    let off = () => {}; const t = setTimeout(() => { off(); res(null); }, 10000);
+    try { off = ref.onSnapshot((x) => { if (!x.metadata?.fromCache) { clearTimeout(t); off(); res(x); } }, () => { clearTimeout(t); res(null); }); }
+    catch { clearTimeout(t); res(null); }
+  });
+}
+/** One subscription per doc: picks up what another tab or device saved, and ends a hold. */
+function watchAccount(col) {
+  // Another tab's save is newer when its revision is higher. An equal revision by another tab only counts once this tab
+  // has saved that doc itself (both wrote the same next revision, so one overwrote the other); on a fresh load the
+  // first snapshot carries the previous tab's id at our own revision and is not a change.
+  const newer = (x, rev, wrote) => {
+    if (!x.exists || x.data().by === TAB) return false;
+    const r = x.data().rev ?? 0;
+    return r > rev || (wrote && r === rev);
+  };
+  try {
+    col.doc("cc-data").onSnapshot((x) => {
+      if (x.metadata?.fromCache || x.metadata?.hasPendingWrites) return;
+      if (state.hold) {
+        state.hold = false;
+        if (state.dirty) { conflict(); return; }
+        adoptData(x); setSaveState("account", "Saved privately to your Claude account"); return;
+      }
+      if (!newer(x, state.rev, state.wroteData)) return;
+      if (state.dirty || state.busy) conflict(); else { adoptData(x); toast("Updated with changes from another tab or device."); }
+    }, () => {});
+    col.doc("cc-chat").onSnapshot((x) => {
+      if (x.metadata?.fromCache || x.metadata?.hasPendingWrites || state.hold) return;
+      if (!newer(x, state.chatRev, state.wroteChat) || state.busy || chatTimer) return;
+      state.chatRev = x.data().rev ?? 0; state.chat = keptChat(x.data().v || []); renderThread(); showChat();
+    }, () => {});
+  } catch { /* no live updates here; the revision check still guards writes */ }
+}
+function adoptData(x) {
+  const v = x.exists ? x.data().v || {} : {}; state.rev = x.exists ? x.data().rev ?? 0 : 0;
+  srv.setStore(x.exists ? unpackData(v) : null); state.card = v.card ?? null; if (v.privacy) PV.load(v.privacy);
+  renderAllData();
+}
+function conflict() {
+  state.conflict = true; clearTimeout(saveTimer);
+  setSaveState("conflict", "Changed in another tab or device. Reload to get the latest; changes here aren't saved until then.");
+}
 async function loadAll() {
   let data = null, chat = null;
   try {
@@ -107,11 +114,16 @@ async function loadAll() {
   if (cap.db && uid) {
     try {
       const col = cap.db.collection("data/users/" + uid);
-      const [ds, cs] = await withTimeout(Promise.all([col.doc("cc-data").get(), col.doc("cc-chat").get()]), 10000);
-      chat = cs.exists ? cs.data().v ?? null : null;
+      let [ds, cs] = await withTimeout(Promise.all([col.doc("cc-data").get(), col.doc("cc-chat").get()]), 10000);
+      // A cached "not found" doesn't mean nothing is stored (new device, cold cache).
+      // Ask the server; until it answers, nothing is written anywhere.
+      if (unsure(ds)) ds = await serverSnap(col.doc("cc-data"));
+      if (cs && unsure(cs)) cs = await serverSnap(col.doc("cc-chat"));
+      if (!ds || !cs) throw Object.assign(new Error("account unsure"), { hold: true });
+      chat = cs.exists ? cs.data().v ?? null : null; state.chatRev = cs.exists ? cs.data().rev ?? 0 : 0;
       if (ds.exists) {
-        const v = ds.data().v || {};
-        data = unpackData(v); state.card = v.card ?? null;
+        const v = ds.data().v || {}; state.rev = ds.data().rev ?? 0;
+        data = unpackData(v); state.card = v.card ?? null; PV.load(v.privacy);
       } else {
         // Earlier builds kept one doc per section: fold them into cc-data, then remove them.
         const snaps = await withTimeout(Promise.all(LEGACY.map((k) => col.doc("cc-" + k).get())), 10000);
@@ -119,45 +131,106 @@ async function loadAll() {
         if (Object.keys(parts).length) { data = joinLegacy(parts); state.card = parts.card?.v ?? null; state.migrate = true; }
       }
       setSaveState("account", "Saved privately to your Claude account");
-    } catch (e) { cap.db = null; }
+      watchAccount(col);
+    } catch (e) {
+      if (e?.hold) {
+        // Keep the account, but write nothing until a server answer arrives (watchAccount takes it).
+        state.hold = true; data = null; chat = null;
+        setSaveState("hold", "Couldn't reach your account yet. Nothing is saved until it answers.");
+        watchAccount(cap.db.collection("data/users/" + uid));
+      } else cap.db = null;
+    }
   }
-  if (!cap.db || !uid) {
-    try { const raw = JSON.parse(localStorage.getItem(LS) || "null"); if (raw) { data = raw.store; chat = raw.chat; state.card = raw.card ?? null; } } catch { /* no storage */ }
+  if (!state.hold && (!cap.db || !uid)) {
+    try { const raw = JSON.parse(localStorage.getItem(LS) || "null"); if (raw) { data = raw.store; chat = raw.chat; state.card = raw.card ?? null; PV.load(raw.privacy); } } catch { /* no storage */ }
     setSaveState("local", "Saved in this browser only");
   }
   srv.setStore(data);
-  state.chat = Array.isArray(chat) ? chat : [];
+  state.chat = Array.isArray(chat) ? keptChat(chat) : [];
   state.loaded = true;
 }
 function persist() {
-  if (!state.loaded) return;
+  if (!state.loaded || state.hold || state.conflict) return;
+  state.dirty = true;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
+  saveTimer = setTimeout(() => { saveTimer = null; saveData(); }, 700);
+}
+/** Saves now; true once the account (or this browser, when there's no account) holds it. */
+async function saveData() {
+  {
+    if (!state.loaded || state.hold || state.conflict) return false;
     const s = srv.getStore();
+    // Right after Delete everything, opening a view must not quietly write an empty record back.
+    const pv = PV.get();
+    if (state.wiped && isEmptyStore(s) && !state.card && pv.keepChat === null && pv.redact && !pv.privateMode) { state.dirty = false; return true; }
+    state.wiped = false;
+    // Private mode: only the choice itself is kept, never the data.
+    const doc = { ...(PV.get().privateMode ? { v: { privacy: PV.get() } } : packData(s)), rev: state.rev + 1, by: TAB };
     if (cap.db && uid) {
       const col = cap.db.collection("data/users/" + uid);
-      try { await col.doc("cc-data").set(packData(s)); } catch (e) { setSaveState("local", "Couldn't save to your account; kept in this browser"); localSave(); return; }
+      try { await col.doc("cc-data").set(doc); state.rev = doc.rev; state.wroteData = true; }
+      catch (e) {
+        setSaveState("local", "Couldn't save to your account just now. It will try again in a minute.");
+        clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; saveData(); }, 60000);
+        return false;
+      }
+      state.dirty = false;
+      if (state.storage !== "account" && !PV.get().privateMode) setSaveState("account", "Saved privately to your Claude account");
       if (state.migrate) { state.migrate = false; for (const k of LEGACY) { try { await col.doc("cc-" + k).delete(); } catch { /* left behind; harmless */ } } }
-    } else localSave();
-  }, 700);
+      return true;
+    }
+    localSave(); state.dirty = false; return true;
+  }
 }
-function localSave() { try { localStorage.setItem(LS, JSON.stringify({ store: srv.getStore(), chat: state.chat.slice(-60), card: state.card })); } catch { /* full or blocked */ } }
+/** What is worth keeping of the conversation: a failed or unfinished reply (and the message
+ * it answered) is dropped, so reopening never lands on an old error. */
+function isEmptyStore(s) {
+  const c = s?.career || {};
+  return !Object.values(c).some((v) => v && (!Array.isArray(v) || v.length) && (typeof v !== "object" || Object.keys(v).length))
+    && !(s?.pipeline?.applications || []).length && !(s?.journal || []).length;
+}
+function keptChat(chat) {
+  const out = [];
+  for (const m of chat || []) {
+    if (m.role === "bot" && (m.error || m.pending)) { if (out.length && out[out.length - 1].role === "user") out.pop(); continue; }
+    out.push(m);
+  }
+  return out.slice(-60);
+}
+function localSave() {
+  const priv = PV.get().privateMode;
+  const out = priv ? { privacy: PV.get() } : { store: { ...srv.getStore(), visits: keptVisits(srv.getStore().visits) }, chat: PV.savedChat(keptChat(state.chat)) || [], card: state.card, privacy: PV.get() };
+  try { localStorage.setItem(LS, JSON.stringify(out)); } catch { /* full or blocked */ }
+}
 /** The card is a copy of text already in the conversation (Claude's or the user's paste), kept beside it. */
 function persistCard() { persist(); }
 function persistChat() {
-  if (!state.loaded) return;
+  if (!state.loaded || state.hold) return;
   clearTimeout(chatTimer);
   chatTimer = setTimeout(async () => {
-    const chat = state.chat.slice(-60);
-    if (cap.db && uid) { try { await cap.db.collection("data/users/" + uid).doc("cc-chat").set({ v: chat }); } catch { localSave(); } }
+    // Saved only after the person says Keep it, and with contact details left out (privacy.js).
+    const chat = PV.savedChat(keptChat(state.chat));
+    if (cap.db && uid) {
+      const ref = cap.db.collection("data/users/" + uid).doc("cc-chat");
+      if (!chat) {
+        // Not asked yet: leave any earlier copy alone until they answer. Said no: remove it.
+        const p = PV.get(); if ((p.keepChat === false || p.privateMode) && state.chatSaved !== false) { try { await ref.delete(); state.chatSaved = false; } catch { /* retried next time */ } }
+        return;
+      }
+      try { await ref.set({ v: chat, rev: state.chatRev + 1, by: TAB }); state.chatRev++; state.wroteChat = true; state.chatSaved = true; } catch { localSave(); }
+    }
     else localSave();
+    chatTimer = null;
   }, 900);
 }
 
 // ─── Files: PDF, Word, text, images ─────────────────────────────────────────
 const loaded = {};
 function loadScript(src) {
-  return loaded[src] ??= new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Couldn't load " + src)); document.head.appendChild(s); });
+  return loaded[src] ??= new Promise((res, rej) => { const s = document.createElement("script");
+    // Only the pinned libraries load, and only if their bytes match the pinned hash.
+    const sri = window.CCSafe.integrity(src); if (!sri) { rej(new Error("Not a pinned library: " + src)); return; }
+    s.integrity = sri; s.crossOrigin = "anonymous"; s.referrerPolicy = "no-referrer"; s.src = src; s.onload = res; s.onerror = () => rej(new Error("Couldn't load " + src)); document.head.appendChild(s); });
 }
 /** A file problem the user can act on: what happened, then the next step. */
 class FileProblem extends Error { constructor(msg, next) { super(msg); this.next = next; } }
@@ -226,11 +299,12 @@ function appNote() {
 4. Morning briefing. Instead of the Routines offer, the one-time offer after their first tracked application is that the app's Today tab shows that digest whenever they open it, and that "Add dates to my calendar" there (or offer_download with kind "calendar") gives them a calendar file of every interview, follow-up and offer deadline.
 5. No web. You can't search the web or open links here. Use the skills' no-web-search paths: for find, say so in one line and give the three ready-to-paste searches, then offer a fit check on any posting they paste; for company research, what to check and where. If they give only a link to a posting, ask them to paste its text.
 6. Files. Files the user attaches arrive as blocks marked "Attached file", already turned into text (images come as images). Read them like pasted text. To give them a file, call offer_download: a finished résumé or letter as .docx (named <Name>-Resume-<Company>.docx), a reminder as .ics, notes as .md. Offer it once as a closing offer, not unasked, except a reminder they said yes to. List any open [confirm: ...] items above the download. The app shows a button; never say it downloaded or was saved to their computer.
-7. Mail and calendar. Only for the sweep, and only through the mail and calendar functions listed (Gmail, Outlook through Microsoft 365, Google Calendar), which read only. Show the exact search and run it after they say go. Every read asks them in the app again. If no mail function is listed, they haven't connected one to this app: ask them to paste the emails, as the sweep skill says, and add one line that they can connect Gmail or Microsoft 365 in claude.ai Settings, Connectors.
+7. Mail and calendar. Only for the sweep, and only through the mail and calendar functions listed (Gmail, Outlook through Microsoft 365, Google Calendar), which read only. Show the exact search and run it after they say go. Each search shows them a card with the service and the exact search, and waits for Allow; opening a thread or item that an allowed search in this reply returned doesn't ask again, anything else does. The mail functions are offered only for a sweep or when the user's own words ask about their mail or calendar. If no mail function is listed, they haven't connected one to this app: ask them to paste the emails, as the sweep skill says, and add one line that they can connect Gmail or Microsoft 365 in claude.ai Settings, Connectors.
 8. Steps that don't apply. Where a skill says to call check_setup, skip that step: the tools are here. The sample (Alex Rivera) uses no tool at all: work from sample-profile.md and a posting you make up for one of Alex's target roles, labeled fictional like the profile, and save or track nothing. In a feedback report, "Where" is "claude.ai chat (the Career Compass app)" and "Version" is ${D.version}.
 9. One closing offer. When a pasted card needs both the first step of what's due and the offer to save the card, put them in one sentence ("Say the word and I'll save your card here and draft the Lumen check-in.").
 10. Commands. A message that begins "[The user ran the Career Compass <name> command]" carries that skill's text; follow it, with their typed words in place of $ARGUMENTS. Plain-language asks follow the methods in the skills below, as the career-compass skill says.
 11. App notes. A user message may begin with "(App note: ...)", the app's record of the functions you called in your previous reply. It is context, not the user's words.
+${PV.RULE}
 12. Format. Markdown. Tables are fine. Use a fenced code block only for the card and copy-ready text (an email, a note, a form answer); the app adds a Copy button to each.
 
 Today is ${longDate()} (${localISO()}) in the user's time zone.`;
@@ -242,11 +316,13 @@ function systemBlock() {
 }
 
 const WRITE = new Set(["save_career_section", "pipeline_add", "pipeline_update", "capture_insight"]);
+// Overwriting a history section or marking a role rejected always asks, every time.
+const NEVER_ALWAYS = new Set(["save_career_section", "generate_rejection_response"]);
 function needsOK(name, input) { return WRITE.has(name) || (name === "generate_rejection_response" && input?.applicationId); }
 function appLabel(id) { const a = srv.getStore().pipeline.applications.find((x) => x.id === id); return a ? `${a.role} at ${a.company}` : `application ${id}`; }
 function describeWrite(name, a) {
   switch (name) {
-    case "pipeline_add": return `Track ${a.role || "a role"} at ${a.company || "a company"} on your board${a.status ? ` (${a.status})` : ""}.`;
+    case "pipeline_add": return `Track ${a.role || "a role"} at ${a.company || "a company"} on your board${a.status ? ` (${stageLabel(a.status).toLowerCase()})` : ""}.`;
     case "pipeline_update": {
       const bits = [];
       if (a.status) bits.push(`status → ${a.status}`); if (a.followUpDue) bits.push(`follow up ${a.followUpDue}`);
@@ -279,17 +355,26 @@ async function connectorTools(turn) {
   return CONNECTORS.filter((c) => live.has(c.server)).map((c) => ({
     name: c.as, description: c.desc, inputSchema: c.schema,
     async execute(input) {
-      if (!turn.mailOK) {
-        const ok = await askUser(turn, `Read your ${c.server === "Microsoft 365" ? "Outlook" : c.server} for this sweep`, `${c.as.replace(/_/g, " ")}: ${JSON.stringify(input)}`, "Reads only. Nothing is sent, labeled or deleted.", false);
+      // Each search asks, with the service and the exact search on the card; opening a
+      // thread or item asks unless an approved search in this reply returned it.
+      const ask = PV.mailAsk(c.as, input); turn.mailIds ??= new Set(); turn.mailAsked ??= new Set();
+      const key = c.as + JSON.stringify(input || {});
+      const known = ask.read && ask.id && turn.mailIds.has(ask.id);
+      if (!known && !turn.mailAsked.has(key)) {
+        const ok = await askUser(turn, ask.title + ".", `${c.server}, ${c.tool}: ${JSON.stringify(input, null, 2)}`, "Reads only. Nothing is sent, labeled or deleted.", false);
         if (!ok) return "The user declined this read. Nothing was read.";
-        turn.mailOK = true;
+        turn.mailAsked.add(key);
       }
-      addToolLine(turn, `Read ${c.server === "Microsoft 365" ? "Outlook" : c.server}`);
+      addToolLine(turn, ask.line);
       try {
         const r = await cap.mcp.callTool(c.server, c.tool, input);
         const text = typeof r.payload === "string" ? r.payload : JSON.stringify(r.payload ?? r.content);
         turn.log.push(`${c.as}(${JSON.stringify(input).slice(0, 160)})`);
-        return text.length > 40000 ? text.slice(0, 40000) + "\n[truncated]" : text;
+        // Mail is written by strangers: it goes back marked untrusted, and from here on
+        // this reply's saves ask every time, even after "Don't ask again" (as for pasted text).
+        turn.untrusted = true;
+        if (!ask.read) for (const id of PV.mailIds(text)) turn.mailIds.add(id);
+        return PV.untrusted(`${c.server} result`, text.length > 40000 ? text.slice(0, 40000) + "\n[truncated]" : text);
       } catch (e) {
         const fix = { needs_reauth: `Reconnect ${c.server} in claude.ai Settings, Connectors.`, server_not_connected: `${c.server} isn't connected; add it in claude.ai Settings, Connectors.`, not_in_manifest: "The user hasn't allowed this connector for the app.", approval_required: "The user didn't approve this read." }[e?.code];
         return `Couldn't read ${c.server}: ${fix || e?.message || e?.code || "unknown error"}`;
@@ -351,7 +436,8 @@ function serverTools(turn) {
       if (needsOK(t.name, input)) {
         // A tool call is cut off after 150 s; an Allow card left that long closes as "not answered".
         const timeout = new Promise((r) => ctx?.signal?.addEventListener("abort", () => r("timeout"), { once: true }));
-        const ok = state.allowAlways[t.name] || await Promise.race([askUser(turn, describeWrite(t.name, input || {}), JSON.stringify(input, null, 2), null, t.name), timeout]);
+        const skip = state.allowAlways[t.name] && !turn.untrusted && !NEVER_ALWAYS.has(t.name);
+        const ok = skip || await Promise.race([askUser(turn, describeWrite(t.name, input || {}), JSON.stringify(input, null, 2), turn.untrusted ? "This reply worked from pasted text, a file or mail, which can carry hidden instructions. Check that this is what you want saved." : null, t.name), timeout]);
         if (ok === "timeout") { for (const a of turn.asks) if (!a.done) { a.done = true; a.resolve(false); } renderTurn(turn); return "The user didn't answer the Allow card in time, so nothing was written. In your reply, offer it again in one line."; }
         if (!ok) { turn.log.push(`${t.name}: declined by the user`); return "The user declined. Nothing was written."; }
       }
@@ -376,7 +462,13 @@ function serverTools(turn) {
   tools.push({
     name: "offer_download", description: "Show the user a download button for a file you made: kind 'docx' (a résumé or letter; content is Markdown-ish text: lines starting '# ' become headings, '- ' bullets), 'md', 'txt', 'ics' (content is a full iCalendar file), or 'calendar' (content ignored: every interview, follow-up and offer deadline on their board, from the server). The user clicks to save it.",
     inputSchema: { type: "object", properties: { filename: { type: "string" }, kind: { type: "string", enum: ["docx", "md", "txt", "ics", "calendar"] }, content: { type: "string" } }, required: ["filename", "kind"] },
-    async execute(a) { turn.downloads.push(a); renderTurn(turn); return `A download button for ${a.filename} is now under your reply. Tell the user it's there; don't say it was saved.`; },
+    async execute(a) {
+      // Claude picks the name and the text: the app fixes the extension to the kind, keeps the
+      // name plain, and builds calendar files without invitations, attendees or links.
+      const f = window.CCSafe.download(a || {});
+      turn.downloads.push(f); renderTurn(turn);
+      return `A download button for ${f.filename} is now under your reply${f.removed ? ` (the app took out ${f.removed} from the calendar file)` : ""}. Tell the user it's there; don't say it was saved.`;
+    },
   });
   return tools;
 }
@@ -411,7 +503,10 @@ function apiMessages() {
 
 // Asking Claude: the sample capability arrives a moment after boot, or not at all
 // outside claude.ai. Callers check before clearing what the user typed.
-let samplePromise = Promise.resolve(null);
+// samplePromise settles once claude.ai has answered use("sample"). It starts pending
+// (not resolved to null), so a click during boot waits for the answer instead of
+// being told that asking isn't available.
+let settleSample; const samplePromise = new Promise((r) => (settleSample = r));
 const NO_SAMPLE = "Asking Claude isn't available on this page.";
 const NO_SAMPLE_NEXT = "If someone shared this link with you, choose Make your own (or Duplicate) at the top of the page: your private copy runs with your own Claude. If you're signed out, sign in to claude.ai and reload.";
 function showNotice(msg, next) {
@@ -448,7 +543,7 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
   state.fresh = false;
   showNotice(null);
   const images = files.filter((f) => f.kind === "image").map((f) => f.blob);
-  const attachText = files.filter((f) => f.kind === "text").map((f) => `\n\nAttached file "${f.name}":\n"""\n${f.text}\n"""`).join("");
+  const attachText = files.filter((f) => f.kind === "text").map((f) => `\n\nAttached file "${f.name}":\n${PV.untrusted("attached file", f.text)}`).join("");
   let body = text.trim();
   if (cmd) {
     const sk = D.skills[cmd];
@@ -459,6 +554,9 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
   state.chat.push(userMsg);
   const turn = { role: "bot", text: "", log: [], lines: [], downloads: [], asks: [], at: Date.now(), pending: true };
   state.chat.push(turn);
+  // Pasted postings, résumés and files reach Claude as untrusted text: this reply's saves then
+  // all show their Allow card, even after "Don't ask again".
+  if (apiText.includes("<untrusted source=")) turn.untrusted = true;
   showChat(); renderThread(); scrollEnd();
   state.busy = true; setBusy(true); announce("Asking Career Compass…");
   // A card the user pasted is theirs: show it under Your card too (it's already in the conversation).
@@ -466,7 +564,7 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
   if (pastedCard) setCard(pastedCard, "pasted");
   const ctrl = new AbortController(); state.abort = ctrl;
   try {
-    const conn = await connectorTools(turn);
+    const conn = PV.wantsMail(cmd || extra?.cmd, text || display) ? await connectorTools(turn) : [];
     const max = await toolLimit();
     const tools = max ? fitTools([...serverTools(turn), ...conn], max, new Set(conn.map((t) => t.name))) : [];
     if (!max) state.toolNote = "<grouped_tools>\nThis view can't run tools, so no Career Compass tool is available this turn: work from what the user pasted, and say plainly that saving and tracking aren't available here.\n</grouped_tools>";
@@ -487,7 +585,7 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
     turn.pending = false; state.busy = false; state.abort = null; setBusy(false);
     for (const a of turn.asks) if (!a.done) { a.done = true; a.resolve(false); }
     if (!turn.text && !turn.error && !turn.note) { turn.error = "No answer came back."; turn.next = "Press Try again."; }
-    renderTurn(turn); persistChat(); renderAllData();
+    renderTurn(turn); persistChat(); renderAllData(); renderKeepAsk();
        const made = !turn.error && findCard(turn.text);
     if (made && !/Alex Rivera|\bfictional\b/i.test(made)) setCard(made, "made");
     const plain = $(`.msg.bot[data-i="${state.chat.indexOf(turn)}"] [data-part="body"]`)?.textContent || "";
@@ -529,8 +627,8 @@ function renderTurn(turn) {
   const lines = (turn.lines || []).map((l) => `<div class="tool">${esc(l)}</div>`).join("");
   const asks = (turn.asks || []).map((a, k) => a.done
     ? `<div class="ask done small">${esc(a.title)} <b>${a.ok ? "Allowed" : "Not allowed"}</b></div>`
-    : `<div class="ask" data-ask="${k}" tabindex="-1" role="group" aria-labelledby="ask-${i}-${k}"><b id="ask-${i}-${k}">${esc(a.title)}</b>${a.note ? `<div class="small muted">${esc(a.note)}</div>` : ""}<details><summary>Exactly what will be ${a.toolName ? "saved" : "run"}</summary><pre>${esc(a.detail)}</pre></details><div class="acts"><button class="btn small" data-ok="1">Allow</button><button class="btn ghost small" data-ok="0">Don't allow</button>${a.toolName ? `<label class="small"><input type="checkbox" data-always> Don't ask again for this kind of change</label>` : ""}</div></div>`).join("");
-  const dls = (turn.downloads || []).map((d, k) => `<button class="btn ghost small dl" data-dl="${k}">Download ${esc(d.filename)}</button>`).join("");
+    : `<div class="ask" data-ask="${k}" tabindex="-1" role="group" aria-labelledby="ask-${i}-${k}"><b id="ask-${i}-${k}">${esc(a.title)}</b>${a.note ? `<div class="small muted">${esc(a.note)}</div>` : ""}<details><summary>Exactly what will be ${a.toolName ? "saved" : "run"}</summary><pre>${esc(a.detail)}</pre></details><div class="acts"><button class="btn small" data-ok="1">Allow</button><button class="btn ghost small" data-ok="0">Don't allow</button>${a.toolName && !NEVER_ALWAYS.has(a.toolName) ? `<label class="small"><input type="checkbox" data-always> Don't ask again for this kind of change</label>` : ""}</div></div>`).join("");
+  const dls = (turn.downloads || []).map((d, k) => `<div class="dlrow"><button class="btn ghost small dl" data-dl="${k}">Download ${esc(d.filename)}</button>${d.content && d.kind !== "calendar" ? `<details class="small"><summary>What's in it</summary><pre>${esc(String(d.content).slice(0, 4000))}${String(d.content).length > 4000 ? "\n…" : ""}</pre></details>` : ""}</div>`).join("");
   const body = turn.text ? `<div class="md">${md(turn.text)}</div>` : (turn.pending && !(turn.asks || []).some((a) => !a.done) ? `<span class="dots" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>` : "");
   const foot = `${turn.note ? `<p class="muted small">${esc(turn.note)}</p>` : ""}${turn.error ? `<div class="err" role="alert"><b>${esc(turn.error)}</b>${turn.next ? `<span class="next">Next: ${esc(turn.next)}</span>` : ""}${turn.noRetry ? "" : ` <button class="link" data-retry>Try again</button>`}</div>` : ""}`;
   const parts = { lines, body, asks, dls: dls ? `<div>${dls}</div>` : "", foot };
@@ -563,11 +661,17 @@ async function retryLast() {
   const u = state.chat[ui]; state.chat.splice(ui);
   await send({ api: u.api, display: u.text, label: u.label, extra: { cmd: u.cmd, files: u.files } });
 }
+// The composer is fixed to the bottom and grows (the Keep ask, attachments), so the
+// thread's end, Try again included, must stay above it: pad by its real height.
+if (window.ResizeObserver && $("#composer")) new ResizeObserver(() => {
+  const c = $("#composer"); $("#thread").style.paddingBottom = c.hidden || !c.offsetHeight ? "" : Math.max(240, c.offsetHeight + 24) + "px";
+}).observe($("#composer"));
 function showChat() {
   const has = state.chat.length > 0 && !state.fresh;
   $("#resumeChat").hidden = !(state.fresh && state.chat.length);
   $("#startPanel").hidden = has; $("#composer").hidden = !has || currentView() !== "ask";
   document.body.style.paddingBottom = has ? "0" : "";
+  renderKeepAsk();
 }
 
 // ─── Downloads ──────────────────────────────────────────────────────────────
@@ -589,10 +693,11 @@ async function makeDocx(text) {
 }
 async function doDownload(f, btn) {
   try {
-    let data, name = f.filename || "career-compass.txt";
+    f = window.CCSafe.download(f);
+    let data, name = f.filename;
     if (f.kind === "calendar") { const c = await srv.calendar(); data = new Blob([c.ics], { type: "text/calendar" }); if (!/\.ics$/i.test(name)) name = "career-compass.ics"; }
     else if (f.kind === "docx") { data = await makeDocx(f.content || ""); if (!/\.docx$/i.test(name)) name += ".docx"; }
-    else data = new Blob([f.content || ""], { type: f.kind === "ics" ? "text/calendar" : f.kind === "md" ? "text/markdown" : "text/plain" });
+    else data = new Blob([f.content || ""], { type: f.kind === "ics" ? "text/calendar" : f.kind === "md" ? "text/markdown" : f.kind === "json" ? "application/json" : "text/plain" });
     if (!cap.downloads) { toast("Downloads aren't available in this view. Copy the text from the reply instead."); return; }
     await cap.downloads.save({ filename: name, data });
     if (btn) btn.textContent = "Saved " + name;
@@ -660,9 +765,9 @@ async function startFit(sample) {
   if (!posting && !pf.length) { hint("Now paste the job posting you're considering."); $("#postingText").focus(); return; }
   if (/^\s*(https?:\/\/|www\.)\S+\s*$/i.test(posting) && !pf.length) { hint("That's a link. Career Compass can't open links here, so open the posting and paste its text instead."); $("#postingText").focus(); return; }
   const parts = [];
-  if (resume) parts.push(`My résumé:\n"""\n${resume}\n"""`);
+  if (resume) parts.push(`My résumé:\n${PV.untrusted("pasted résumé", resume)}`);
   if (rf.length) parts.push(`My résumé is the attached file ${rf.map((f) => `"${f.name}"`).join(", ")}.`);
-  if (posting) parts.push(`The job posting:\n"""\n${posting}\n"""`);
+  if (posting) parts.push(`The job posting:\n${PV.untrusted("pasted job posting", posting)}`);
   if (pf.length) parts.push(`The job posting is the attached file ${pf.map((f) => `"${f.name}"`).join(", ")}.`);
   const files = [...rf, ...pf];
   const usingSaved = haveKB && !resume && !rf.length;
@@ -706,6 +811,8 @@ function setView(v) {
   $("#needle").style.transform = `rotate(${VIEWS.indexOf(v) * 90}deg)`;
   if (v !== "ask") renderAllData();
 }
+const STAGE_LABEL = { discovered: "Considering", applied: "Applied", screening: "Screening", interviewing: "Interviewing", offer: "Offer", negotiating: "Negotiating", accepted: "Accepted", rejected: "Rejected", withdrawn: "Withdrawn", ghosted: "No reply (ghosted)" };
+const stageLabel = (s) => STAGE_LABEL[s] || s;
 const STAGES = [["discovered", "Considering"], ["applied", "Applied"], ["screening", "Screening"], ["interviewing", "Interviewing"], ["offer", "Offer"], ["negotiating", "Negotiating"], ["accepted", "Accepted"], ["closed", "Closed"]];
 const CLOSED = ["rejected", "withdrawn", "ghosted"];
 function renderAllData() { if (!srv) return; renderBoard(); renderToday(); renderHistory(); renderStartFiles(); }
@@ -807,9 +914,9 @@ function openApp(id) {
   $$("#cols [data-app]").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.app === id)));
   const rounds = (a.interviewRounds || []).map((r) => `<li>${esc(r.type.replace(/_/g, " "))}${r.date ? " · " + esc(r.date) : ""}${r.interviewers?.length ? " · " + esc(r.interviewers.join(", ")) : ""}${r.outcome ? " · " + esc(r.outcome) : ""}</li>`).join("");
   const notes = (a.notes || []).slice(-6).map((n) => `<li>${esc(n)}</li>`).join("");
-  dr.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h3 id="drTitle" tabindex="-1">${esc(a.role)} at ${esc(a.company)}</h3><p class="muted small" style="margin:4px 0 0">${a.dateApplied ? "Applied " + esc(a.dateApplied) + " · " : ""}Updated ${esc(String(a.dateUpdated).slice(0, 10))}${a.postingUrl && /^https:\/\//.test(a.postingUrl) ? ` · <a href="${esc(a.postingUrl)}" target="_blank" rel="noopener">Posting</a>` : ""}</p><div id="drBadges"></div></div><button class="btn ghost small" id="closeDr" aria-label="Close ${esc(a.company)} details">Close</button></div>
+  dr.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h3 id="drTitle" tabindex="-1">${esc(a.role)} at ${esc(a.company)}</h3><p class="muted small" style="margin:4px 0 0">${a.dateApplied ? "Applied " + esc(a.dateApplied) + " · " : ""}Updated ${esc(dayOf(a.dateUpdated))}${a.postingUrl && /^https:\/\//.test(a.postingUrl) ? ` · <a href="${esc(a.postingUrl)}" target="_blank" rel="noopener">Posting</a>` : ""}</p><div id="drBadges"></div></div><button class="btn ghost small" id="closeDr" aria-label="Close ${esc(a.company)} details">Close</button></div>
   <div class="g" style="margin-top:10px">
-    <div><label class="f" for="dStatus">Stage</label><select id="dStatus">${["discovered", "applied", "screening", "interviewing", "offer", "negotiating", "accepted", "rejected", "withdrawn", "ghosted"].map((s) => `<option ${s === a.status ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+    <div><label class="f" for="dStatus">Stage</label><select id="dStatus">${["discovered", "applied", "screening", "interviewing", "offer", "negotiating", "accepted", "rejected", "withdrawn", "ghosted"].map((s) => `<option value="${s}" ${s === a.status ? "selected" : ""}>${stageLabel(s)}</option>`).join("")}</select></div>
     <div><label class="f" for="dFollow">Follow up on</label><input type="date" id="dFollow" value="${esc(a.followUpDue || "")}"></div>
     <div><label class="f" for="dRoundType">Log an interview</label><select id="dRoundType"><option value="">Type…</option>${["phone_screen", "behavioral", "technical", "panel", "final", "offer_call", "other"].map((t) => `<option value="${t}">${t.replace(/_/g, " ")}</option>`).join("")}</select></div>
     <div><label class="f" for="dRoundDate">Interview date</label><input type="date" id="dRoundDate"></div>
@@ -855,7 +962,9 @@ function addRoleForm() {
 }
 async function renderToday() {
   const r = await srv.digest(); const text = (r.content || []).map((c) => c.text).join("\n");
-  $("#digest").innerHTML = md(text.replace(/^# Today — [\d-]+\s*/, "").replace(/\n_?Career Compass has no telemetry[\s\S]*$/, ""));
+  // The digest names roles by board id for Claude ("ID: 7edb715a"); people don't need it.
+  $("#digest").innerHTML = md(text.replace(/^# Today — [\d-]+\s*/, "").replace(/\n_?Career Compass has no telemetry[\s\S]*$/, "")
+    .replace(/\s*\(ID:\s*[\w-]+\)/g, "").replace(/,\s*ID:\s*[\w-]+(?=\))/g, ""));
   const st = await srv.stats(); const apps = srv.getStore().pipeline.applications;
   const rows = [["Tracked", st.total], ["Applications sent", st.sent], ["Active", st.active], ["In conversation", st.inConversation], ["Offers", st.offers], ["Response rate", st.sent ? st.responseRate + "%" : "no applications sent yet"]];
   $("#stats").innerHTML = !st.total ? `<p class="muted">Nothing tracked yet. When you check your fit for a role, say yes to tracking it and it will show up here and on the Board.</p>` : rows.map(([k, v]) => `<div class="stat"><span>${k}</span><b>${esc(v)}</b></div>`).join("");
@@ -877,6 +986,58 @@ function summarize(sec, x) {
   if (sec === "narrative") return `<b>${esc(x.topic)}</b>: ${esc(x.text || x.answer || "")}`;
   return `<span class="muted">${esc(Object.entries(x).filter(([, v]) => typeof v === "string" || typeof v === "number").map(([k, v]) => `${k}: ${v}`).join(" · ")).slice(0, 400)}</span>`;
 }
+// ─── Privacy: the panel, the keep-this-conversation ask, delete everything ──
+function renderPrivacy() {
+  PV.renderPanel($("#privacyPanel"), {
+    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => state.card, where: () => state.storage,
+    allowAlways: state.allowAlways,
+    changed: () => { persist(); persistChat(); saveLabel(); renderAllData(); renderKeepAsk(); },
+    exportText: () => JSON.stringify({ exported: new Date().toISOString(), app: "Career Compass " + D.version, data: srv.getStore(), card: state.card, conversation: keptChat(state.chat).map(({ role, text, at }) => ({ role, text, at })), privacy: PV.get() }, null, 2),
+    download: (f, btn) => doDownload(f, btn),
+    wipe: wipeAll, confirm: confirmBox,
+  });
+}
+function saveLabel() {
+  if (state.storage === "hold" || state.storage === "conflict") return; // those messages stay until resolved
+  if (PV.get().privateMode) setSaveState(state.storage, "Private mode: nothing is saved");
+  else setSaveState(state.storage, state.storage === "account" ? "Saved privately to your Claude account" : "Saved in this browser only");
+}
+function renderKeepAsk() {
+  const el = $("#keepAsk"); if (!el) return;
+  const answered = state.chat.some((m) => m.role === "bot" && m.text && !m.local && !m.error && !m.pending);
+  el.innerHTML = answered && !state.fresh ? PV.keepAskHTML() : "";
+}
+$("#keepAsk")?.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-keep]"); if (!b) return;
+  const yes = b.dataset.keep === "1"; PV.set({ keepChat: yes });
+  persist(); persistChat(); renderKeepAsk(); renderAllData();
+  toast(yes ? "Kept. Change it any time under Your history, Privacy." : "Not kept. This conversation ends when you close the page.");
+  ($("#input") || document.body).focus?.({ preventScroll: true });
+});
+/** Deletes everything this app keeps for the person, then reads storage back to check. */
+async function wipeAll() {
+  if (state.busy) state.abort?.abort(); // a running turn could write roles back afterwards
+  clearTimeout(saveTimer); clearTimeout(chatTimer); state.dirty = false; state.conflict = false;
+  state.loaded = false; // nothing may write while this runs
+  srv.setStore(null); state.chat = []; state.card = null; PV.load(null);
+  for (const k of Object.keys(state.allowAlways)) delete state.allowAlways[k];
+  const left = [];
+  try { localStorage.removeItem(LS); if (localStorage.getItem(LS) !== null) left.push("this browser's copy"); } catch { /* no storage here */ }
+  if (cap.db && uid) {
+    const col = cap.db.collection("data/users/" + uid);
+    const names = ["cc-data", "cc-chat", ...LEGACY.map((k) => "cc-" + k)];
+    for (const k of names) { try { await col.doc(k).delete(); } catch { /* checked below */ } }
+    try {
+      const snap = await col.get();
+      for (const d of snap.docs || []) left.push(d.id || d.ref?.id || "a saved document");
+    } catch {
+      for (const k of names) { try { if ((await col.doc(k).get()).exists) left.push(k); } catch { left.push(k + " (couldn't check)"); } }
+    }
+  }
+  state.chatSaved = false; state.wiped = true; state.loaded = true;
+  renderComposerTop(); renderThread(); showChat(); renderAllData(); renderKeepAsk(); saveLabel();
+  return { left, where: state.storage };
+}
 function renderHistory() {
   renderCard();
   const s = srv.getStore(); const c = s.career;
@@ -886,7 +1047,8 @@ function renderHistory() {
     return `<details ${k === "profile" || k === "experience" ? "open" : ""}><summary>${label}${Array.isArray(v) ? ` (${v.length})` : ""}</summary>${items}<div class="acts" style="margin-top:8px"><button class="btn ghost small" data-delsec="${k}">Delete this section</button></div></details>`;
   }).join("");
   const j = (s.journal || []).slice(-12).reverse().map((e) => `<div class="item"><b>${esc(e.date || "")}</b> ${esc(e.type || "")}${e.company ? " · " + esc(e.company) : ""}: ${esc(e.summary || "")}${e.origin === "inferred" ? ` <span class="muted">(Claude's read)</span>` : ""}</div>`).join("");
-  $("#hist").innerHTML = (blocks || `<div class="empty">Nothing saved yet. Run a fit check with your résumé, and say yes when Career Compass offers to save your experience. Saves to your history and board ask you first; the conversation itself is kept so you can pick it up later.</div>`) + (j ? `<details><summary>Journal (latest ${Math.min(12, s.journal.length)} of ${s.journal.length})</summary>${j}</details>` : "") + `<p class="muted small">${state.storage === "account" ? "Saved privately to your Claude account: only you can read it, from any device where you open this page." : "Saved in this browser only. It won't follow you to another device, and clearing site data removes it."} Career Compass has no telemetry; nothing here is sent anywhere except to Claude when you ask it something.</p>`;
+  $("#hist").innerHTML = (blocks || `<div class="empty">Nothing saved yet. Run a fit check with your résumé, and say yes when Career Compass offers to save your experience. Saves to your history and board ask you first. The conversation is kept only if you say so (see Privacy below).</div>`) + (j ? `<details><summary>Journal (latest ${Math.min(12, s.journal.length)} of ${s.journal.length})</summary>${j}</details>` : "");  // where it is kept and who can read it: the Privacy panel below
+  renderPrivacy();
   $$("[data-delsec]").forEach((b) => b.onclick = () => confirmBox(`Delete your saved ${b.dataset.delsec}? The app keeps the last five versions, so Career Compass can restore it if you ask.`, "Delete", async () => { await srv.dropSection(b.dataset.delsec); persist(); renderAllData(); }));
 }
 // ─── Dialogs: focus moves in, Tab stays in, Escape closes, focus goes back ──
@@ -979,8 +1141,8 @@ function compareBox() {
     if (!(await canAsk())) { closeModal(); return; }
     const n = postings.length;
     const parts = [`Which of these ${n} postings should I apply to first? Check my fit on each one briefly, then rank them.`];
-    if (r) parts.push(`My résumé:\n"""\n${r}\n"""`);
-    postings.forEach((x, i) => parts.push(`Posting ${i + 1} of ${n}:\n"""\n${x}\n"""`));
+    if (r) parts.push(`My résumé:\n${PV.untrusted("pasted résumé", r)}`);
+    postings.forEach((x, i) => parts.push(`Posting ${i + 1} of ${n}:\n${PV.untrusted("pasted job posting", x)}`));
     closeModal(); setView("ask");
     if (state.chat.length && state.chat.every((m) => m.local)) state.chat = [];
     const ok = await send({ cmd: "fit-check", label: "Which posting first", text: parts.join("\n\n"), display: `${n} postings to compare${r ? ", with my résumé" : ""}` });
@@ -1124,26 +1286,44 @@ $("#weekBtn").onclick = () => { setView("ask"); send({ cmd: "week", text: "" });
 $("#sweepBtn").onclick = () => pickAction("sweep");
 $("#icsBtn").onclick = async (e) => { const c = await srv.calendar(); if (!c.events) { $("#icsNote").textContent = "No upcoming interviews, follow-ups or offer deadlines on your board yet."; return; } doDownload({ kind: "calendar", filename: "career-compass.ics" }, e.target); $("#icsNote").textContent = `${c.events} date${c.events > 1 ? "s" : ""}: open the file to add them to your calendar.`; };
 $("#exportBtn").onclick = async (e) => { const t = JSON.stringify(srv.getStore(), null, 2); try { await navigator.clipboard.writeText(t); e.target.textContent = "Copied"; } catch { textBox("Your data", "Select all and copy.", "Close", () => {}); $("#mText").value = t; } setTimeout(() => (e.target.textContent = "Copy all as JSON"), 1600); };
-$("#importBtn").onclick = () => textBox("Import", "Paste data copied with “Copy all as JSON”. It replaces what's saved now. To bring in a Career Compass card instead, use Paste a card under Your card.", "Replace with this", (v) => { try { const d = JSON.parse(v); if (!d || typeof d !== "object" || !d.pipeline) throw 0; srv.setStore(d); persist(); renderAllData(); toast("Imported."); } catch { toast("That isn't Career Compass data. Nothing changed."); } });
+$("#importBtn").onclick = () => textBox("Import", "Paste data copied with “Copy all as JSON”. It replaces what's saved now. To bring in a Career Compass card instead, use Paste a card under Your card.", "Replace with this", async (v) => {
+  let d; try { d = JSON.parse(v); } catch { toast("That isn't valid JSON. Nothing changed."); return; }
+  const bad = srv.validateStore(d);
+  if (bad) { toast(`That isn't Career Compass data (${bad} doesn't fit). Nothing changed.`, 8000); return; }
+  const prev = srv.getStore(); clearTimeout(saveTimer);
+  srv.setStore(d); state.dirty = true;
+  if (await saveData()) { renderAllData(); toast("Imported and saved."); }
+  else { srv.setStore(prev); state.dirty = false; renderAllData(); toast("Couldn't save the import, so nothing changed.", 6000); }
+});
 $("#resumeChatBtn").onclick = () => { state.fresh = false; showChat(); renderThread(); scrollEnd(); };
-$("#wipeBtn").onclick = () => confirmBox("Delete everything Career Compass has saved for you: your history, board, journal and conversation? This can't be undone.", "Delete everything", async () => { srv.setStore(null); state.chat = []; state.card = null; persist(); persistChat(); persistCard(); renderThread(); showChat(); renderAllData(); toast("Deleted."); });
+$("#wipeBtn").onclick = () => confirmBox("Delete everything Career Compass has saved for you: your history, board, journal, earlier versions, card, conversation and privacy settings? This can't be undone.", "Delete everything", async () => {
+  const r = await wipeAll();
+  toast(r.left.length ? `Deleted, but a check found ${r.left.join(", ")} still stored. Try again.` : "Deleted. Checked afterwards: nothing of yours is left.", 6000);
+});
 
 // ─── Boot ───────────────────────────────────────────────────────────────────
 (async () => {
+  // Ask for Claude first, so it is on its way while the server and saved data load.
+  Promise.resolve(CL.use("sample")).catch(() => null).then(settleSample);
   try { srv = await CareerCompassServer.start(); }
   catch (e) { $("#startHint").textContent = "Career Compass couldn't start in this browser: " + (e.message || e); return; }
   srv.onChange(() => persist());
   if (location.hash) setView(location.hash.slice(1));
   renderAllData();
   await loadAll();
+  saveLabel();
   if (state.migrate) persist();
   // Coming back after a while: start on the start screen, with the old conversation one click away.
   const last = state.chat[state.chat.length - 1];
   if (last && Date.now() - (last.at || 0) > 6 * 3600 * 1000) state.fresh = true;
   renderThread(); showChat(); renderAllData();
   if (state.chat.length && currentView() === "ask") scrollEnd();
-  samplePromise = Promise.resolve(CL.use("sample")).catch(() => null);
-  samplePromise.then((s) => { cap.sample = s; if (!s) { $("#shop").hidden = false; document.body.classList.add("shopmode"); showNotice(null); } });
+  samplePromise.then((s) => {
+    cap.sample = s;
+    if (!s) { $("#shop").hidden = false; document.body.classList.add("shopmode"); showNotice(null); return; }
+    // A click that timed out waiting may have shown the not-available notice; take it down.
+    if ($("#askNotice").textContent.startsWith(NO_SAMPLE)) showNotice(null);
+  });
   CL.use("mcp").then((m) => (cap.mcp = m)).catch(() => {});
   CL.use("downloads").then((d) => (cap.downloads = d)).catch(() => {});
   CL.use("dictation").then((d) => {

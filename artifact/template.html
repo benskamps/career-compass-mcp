@@ -7,6 +7,11 @@
 <meta name="claude:search" content="Career Compass is a job search app and application tracker: paste a résumé and a job posting to get a fit check with an honest verdict, the top gaps and what to fix first. It writes cover letters and tailored résumés from your real history, runs interview prep and mock interviews, weighs offers and answers application forms. A paper-notebook look with a compass mark, a chat, a Today list and a board of applications.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="artifact-thumbnail" href="thumb-dark.png" media="(prefers-color-scheme: dark)">
+<!-- The thumbnail and search tags above must sit in the first 8 KB of the file, so the policy and privacy.js come after them
+     (they are inert tags; the policy still covers every script and style that loads). -->
+<!-- Safety: every HTML string the page draws passes the sanitizer in privacy.js (Trusted Types); no plugins, no <base>, no form posts. -->
+<meta http-equiv="Content-Security-Policy" content="__CC_CSP__">
+<script>/*__CC_PRIVACY__*/</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
 <style>
@@ -25,7 +30,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html{scroll-padding-top:72px}
+html{scroll-padding-top:72px;scrollbar-gutter:stable}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:650;line-height:1.08;margin:0;text-wrap:balance}
 h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:24px}h3{font-size:18px}
@@ -192,6 +197,21 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .shop{margin:16px 0 4px;padding:18px 20px;border:1px solid var(--rule);border-radius:12px;background:var(--sunk)}.shop h2{font-size:24px}.shop p{max-width:70ch}.shop-sample{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--paper);border:1px solid var(--rule)}.shop-sample summary{cursor:pointer;font-weight:600}
 body.shopmode .go{position:static;box-shadow:none}
 .resume-chat{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 0;padding:10px 14px;border:1px solid var(--rule);border-radius:10px;background:var(--sunk)}
+/* privacy: link hosts, the keep-this-conversation ask, the privacy panel */
+.md .linkhost{color:var(--soft);font-size:.9em}
+.md a[data-long]{text-decoration-style:dotted}
+.keepask{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;justify-content:space-between;border:1px solid var(--rust);background:var(--paper);border-radius:12px;padding:10px 14px;margin:0 0 8px;font-size:14px;box-shadow:0 10px 30px -20px rgba(0,0,0,.5)}
+.keepask .acts{display:flex;gap:8px;flex-wrap:wrap}
+.privline{margin:10px 0 0}
+.privacy{border-top:1px solid var(--rule);margin-top:18px;padding-top:14px}
+.privacy h3{margin:0 0 6px}
+.pvt{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}
+.pvt th,.pvt td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+.pvt .num{text-align:right;white-space:nowrap}
+.pvopts{display:grid;gap:8px;margin:10px 0}
+.pvopts label{display:flex;gap:8px;align-items:flex-start}
+.pvopts input{margin-top:3px;width:18px;height:18px;flex:none}
+.privacy .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 </style>
 </head>
 <body>
@@ -256,6 +276,7 @@ body.shopmode .go{position:static;box-shadow:none}
       <button class="link" id="sampleBtn">Show me a sample first</button>
       <span class="muted small" id="startHint"></span>
     </div>
+    <p class="muted small privline">Your résumé and the posting go only to Claude, to answer you. Nothing is saved unless you say so, and you can delete everything under Your history.</p>
     <div class="more">
       <h2>Or start with something else</h2>
       <div class="grid3" id="tiles"></div>
@@ -296,11 +317,12 @@ body.shopmode .go{position:static;box-shadow:none}
 <section class="view" id="v-history" role="tabpanel" aria-labelledby="tab-history">
   <div class="boardhead"><div><h2>Your history</h2><p class="muted small" style="margin:4px 0 0">What Career Compass knows about you. Everything it writes is drawn from here or from what you tell it.</p></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost small" id="exportBtn">Copy all as JSON</button><button class="btn ghost small" id="importBtn">Import</button><button class="btn ghost small" id="wipeBtn">Delete everything</button></div></div>
-  <div class="hist"><div id="cardView"></div><div class="hist" id="hist" style="padding-top:0"></div></div>
+  <div class="hist"><div id="cardView"></div><div class="hist" id="hist" style="padding-top:0"></div><div id="privacyPanel"></div></div>
 </section>
 </main>
 
 <div class="composer" id="composer" hidden><div class="wrap">
+  <div id="keepAsk"></div>
   <div class="minichips" id="minichips"></div>
   <div class="box">
     <div id="composerTop" style="display:flex;gap:6px;flex-wrap:wrap;padding:2px 4px"></div>

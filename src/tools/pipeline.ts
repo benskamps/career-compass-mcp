@@ -22,6 +22,13 @@ import type {
   ToolResponse,
 } from "../types/tool-args.js";
 
+/** Today on the user's own calendar. toISOString() is UTC, which is already
+ *  tomorrow for anyone west of Greenwich in the evening. */
+function localToday(): string {
+  const d = clockNow();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 // ─── Status validation ────────────────────────────────────────────────────────
 
 /**
@@ -230,7 +237,7 @@ export async function handleAdd(args: PipelineAddArgs, pipeline: Pipeline): Prom
   // this week" and start its silence clock from a date nobody gave. Unknown
   // stays unknown, and the reply says so.
   const defaultsToToday = status === "discovered" || status === "applied";
-  const today = given ?? (defaultsToToday ? now.slice(0, 10) : undefined);
+  const today = given ?? (defaultsToToday ? localToday() : undefined);
   const first = pipeline.applications.length === 0;
   const newApp: Application = {
     id,
@@ -324,7 +331,7 @@ export async function handleUpdate(args: PipelineUpdateArgs, pipeline: Pipeline)
   if (args.followUpDue) app.followUpDue = args.followUpDue;
   if (args.priority) app.priority = args.priority;
   if (args.tailoredResumeVersion?.trim()) app.tailoredResumeVersion = args.tailoredResumeVersion.trim();
-  if (args.notes) app.notes = [...app.notes, `[${new Date().toISOString().slice(0, 10)}] ${args.notes}`];
+  if (args.notes) app.notes = [...app.notes, `[${localToday()}] ${args.notes}`];
   // One person (contactName) or several (contacts), or both. A name already on
   // the application is filled in, not added twice, so recording the same
   // recruiter from two emails leaves one entry.

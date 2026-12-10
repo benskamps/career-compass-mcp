@@ -22,7 +22,7 @@ import { PKG_VERSION } from "../../src/version.js";
 import { buildTodayDigest } from "../../src/tools/today-digest.js";
 import { computeStats } from "../../src/pipeline-stats.js";
 import { buildCalendar } from "../../src/tools/pipeline-calendar.js";
-import { __getStore, __setStore, __onChange, __rawStore, __emit, loadPipeline, loadCareerData, listCareerBackups, mutatePipeline, saveCareerSection } from "./shims/file-store.js";
+import { __getStore, __setStore, __onChange, __rawStore, __emit, loadPipeline, loadCareerData, listCareerBackups, mutatePipeline, saveCareerSection, validateStore } from "./shims/file-store.js";
 
 export async function start() {
   const server = new McpServer({ name: "career-compass", version: PKG_VERSION }, { instructions: SERVER_INSTRUCTIONS });
@@ -71,6 +71,7 @@ export async function start() {
       delete __rawStore().career[section];
       __emit("career:" + section);
     },
+    validateStore,
     getStore: __getStore,
     setStore: __setStore,
     onChange: __onChange,

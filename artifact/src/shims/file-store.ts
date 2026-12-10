@@ -44,6 +44,31 @@ export function __setStore(s: Partial<Store> | null | undefined): void {
 }
 export function __onChange(fn: (what: string) => void): void { listeners.push(fn); }
 export function __rawStore(): Store { return store; }
+/**
+ * Checks a whole store (an Import) against the same schemas the tools read with.
+ * Returns the first part that doesn't fit, or null when all of it does.
+ */
+export function validateStore(d: unknown): string | null {
+  if (!d || typeof d !== "object" || Array.isArray(d)) return "the data";
+  const x = d as Record<string, unknown>;
+  // Names the first field that doesn't fit, e.g. "your history: skills 1 category".
+  const where = (label: string, r: { success: boolean; error?: { issues: Array<{ path: PropertyKey[] }> } }) => {
+    if (r.success) return null;
+    const path = (r.error?.issues[0]?.path ?? []).map((k) => (typeof k === "number" ? String(k + 1) : String(k))).join(" ");
+    return path ? `${label}: ${path}` : label;
+  };
+  const bad =
+    where("the board", Pipeline.safeParse(x.pipeline)) ??
+    (x.journal !== undefined ? where("the journal", z.array(JournalEntrySchema).safeParse(x.journal)) : null);
+  if (bad) return bad;
+  if (x.career !== undefined && (typeof x.career !== "object" || x.career === null || Array.isArray(x.career))) return "your history";
+  const career = { ...((x.career as Record<string, unknown>) ?? {}), journal: x.journal ?? [] };
+  const c = where("your history", CareerData.partial().safeParse(career));
+  if (c) return c;
+  const b = x.backups;
+  if (b !== undefined && (typeof b !== "object" || b === null || Array.isArray(b) || Object.values(b).some((v) => !Array.isArray(v)))) return "the earlier versions";
+  return null;
+}
 export function __emit(what: string): void { for (const l of listeners) { try { l(what); } catch { /* page handler */ } } }
 
 export class CorruptDataError extends Error {
