@@ -57,13 +57,12 @@ textarea{resize:vertical;line-height:1.45}
 label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .muted{color:var(--soft)}.small{font-size:14px}
 /* start */
-.hero{padding:clamp(24px,4vw,44px) 0 10px}
+.hero{padding:24px 0 4px}
 .hero p.lede{font-size:18px;color:var(--soft);max-width:62ch;margin:12px 0 0}
-.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:22px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
 .sheet{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:16px;box-shadow:0 1px 0 var(--rule),0 10px 24px -18px rgba(43,34,24,.5);position:relative}
-.sheet h3{display:flex;align-items:center;gap:8px}
-.sheet h3 .num{width:26px;height:26px;border-radius:50%;background:var(--rust);color:#fff;font:600 14px/26px "Source Sans 3",sans-serif;text-align:center}
-.sheet textarea{min-height:220px;margin-top:10px;background:repeating-linear-gradient(var(--paper) 0 26px,var(--sunk) 26px 27px);border-color:var(--rule)}
+.sheet label{display:block;font-weight:600}
+.sheet textarea{min-height:118px;margin-top:6px;background:repeating-linear-gradient(var(--paper) 0 26px,var(--sunk) 26px 27px);border-color:var(--rule)}
 .sheet .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .sheet.drop{outline:3px dashed var(--rust);outline-offset:-6px}
 .chipfile{display:inline-flex;gap:6px;align-items:center;background:var(--olivebg);color:var(--olive);border-radius:999px;padding:4px 10px;font-size:14px}
@@ -148,7 +147,7 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .modal{position:fixed;inset:0;background:rgba(20,15,10,.45);display:grid;place-items:center;z-index:50;padding:16px}
 .modal .in{background:var(--paper);border-radius:14px;padding:18px;max-width:520px;width:100%}
 .needle{transform-origin:16px 16px;transition:transform .9s cubic-bezier(.3,1.6,.5,1)}
-@media (max-width:760px){.pair,.today{grid-template-columns:minmax(0,1fr)}.sheet textarea{min-height:150px}}
+@media (max-width:760px){.pair,.today{grid-template-columns:minmax(0,1fr)}.sheet{padding:12px}.sheet textarea{min-height:78px}}
 @media (max-width:600px){header.top{position:static}.minichips{display:none}nav.tabs button{padding:8px 10px}.brand small{display:none}.save span{display:none}}
 </style>
 </head>
@@ -171,27 +170,29 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 <section class="view on" id="v-ask">
   <div id="startPanel">
     <div class="hero">
-      <h1>Know if you fit before you apply.</h1>
-      <p class="lede">Paste your résumé and one job you're considering. You'll get an honest verdict, your top two gaps, and what to fix first. Nothing is sent or applied for on your behalf.</p>
+      <h1>Should I apply?</h1>
+      <p class="lede">Paste your résumé and a job posting for a fit verdict, the gaps, and what to do next.</p>
     </div>
+    <form id="fitForm">
     <div class="pair">
       <div class="sheet" id="sheetResume">
-        <h3><span class="num">1</span> Your résumé</h3>
+        <label for="resumeText">Your résumé</label>
         <div id="resumeSaved" class="saved-note" hidden></div>
-        <textarea id="resumeText" placeholder="Paste your résumé or LinkedIn experience here, or attach a PDF or Word file." aria-label="Your résumé"></textarea>
-        <div class="row"><button class="btn ghost small" data-attach="resume">Attach a file</button><span class="muted small">PDF, Word, text or a screenshot</span><span id="resumeFiles"></span></div>
+        <textarea id="resumeText" rows="3" placeholder="Paste your experience"></textarea>
+        <div class="row"><button class="btn ghost small" type="button" data-attach="resume">Attach a file</button><span class="muted small">PDF, Word, text or a screenshot</span><span id="resumeFiles"></span></div>
       </div>
       <div class="sheet" id="sheetPosting">
-        <h3><span class="num">2</span> The job posting</h3>
-        <textarea id="postingText" placeholder="Paste the full job posting. A link alone won't work here, so copy the posting's text." aria-label="The job posting"></textarea>
-        <div class="row"><button class="btn ghost small" data-attach="posting">Attach a file</button><span id="postingFiles"></span></div>
+        <label for="postingText">Job posting</label>
+        <textarea id="postingText" rows="3" placeholder="Paste the full posting text"></textarea>
+        <div class="row"><button class="btn ghost small" type="button" data-attach="posting">Attach a file</button><span id="postingFiles"></span></div>
       </div>
     </div>
     <div class="go">
-      <button class="btn rust" id="checkFit">Check my fit</button>
-      <button class="link" id="sampleBtn">Show me a sample first</button>
-      <span class="muted small" id="startHint"></span>
+      <button type="submit" class="btn rust" id="checkFit">Check my fit</button>
+      <button type="button" class="link" id="sampleBtn">Show me a sample first</button>
+      <span class="muted small" id="startHint" role="status"></span>
     </div>
+    </form>
     <div class="more">
       <h2>Or start with something else</h2>
       <div class="grid3" id="tiles"></div>

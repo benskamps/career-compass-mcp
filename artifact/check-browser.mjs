@@ -1,0 +1,60 @@
+// Run after npm run build:artifact (use PLAYWRIGHT_CHANNEL=msedge for installed Edge).
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
+const artifact = new URL("./dist/index.html", import.meta.url).href;
+try {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
+    const page = await browser.newPage({ viewport });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.route(/^https?:/, (route) => route.abort());
+    await page.goto(artifact);
+    const resume = page.locator("#resumeText");
+    const posting = page.locator("#postingText");
+    const submit = page.locator("#checkFit");
+    await page.locator("#startHint").getByText(/available/).waitFor();
+    const bounds = await submit.boundingBox();
+    assert.ok(bounds.y + bounds.height <= viewport.height, "Fit button is below the fold");
+    await resume.fill("Engineering at Fictional Labs");
+    await posting.fill("Platform engineer at Example Co");
+    await submit.click();
+    assert.equal(await resume.inputValue(), "Engineering at Fictional Labs");
+    assert.equal(await posting.inputValue(), "Platform engineer at Example Co");
+
+    await page.addInitScript(() => {
+      window.testRequests = [];
+      window.claude = {
+        use: async (capability) => capability === "sample"
+          ? async (messages, options) => {
+            window.testRequests.push({ messages, tools: options.tools.map(({ name }) => name) });
+            return { text: "**Stretch**. Platform ownership is unclear." };
+          }
+          : null,
+      };
+    });
+    await page.reload();
+    await page.locator('#saveState[title*="browser only"]').waitFor();
+    assert.ok(!(await page.evaluate(() => window.CC_DATA.skills["fit-check"])).startsWith("---"));
+    await resume.fill("Engineering at Fictional Labs");
+    await posting.fill("https://example.com/jobs/1");
+    await submit.click();
+    await page.getByRole("status").getByText("Paste the full job posting text.").waitFor();
+    assert.equal(await page.evaluate(() => window.testRequests.length), 0);
+    await posting.fill("Platform engineer at Example Co");
+    await submit.click();
+    await page.getByText("Platform ownership is unclear.", { exact: false }).waitFor();
+    const [request] = await page.evaluate(() => window.testRequests);
+    assert.equal(await page.evaluate(() => window.testRequests.length), 1);
+    assert.match(request.messages.at(-1).content, /Engineering at Fictional Labs/);
+    assert.match(request.messages.at(-1).content, /Platform engineer at Example Co/);
+    assert.match(request.messages.at(-1).content, /only the résumé supplied in this message/);
+    assert.deepEqual(request.tools, []);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  console.log("Artifact flow passed at desktop and mobile widths.");
+} finally {
+  await browser.close();
+}
