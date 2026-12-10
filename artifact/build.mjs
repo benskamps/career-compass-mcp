@@ -69,6 +69,11 @@ html = html.replace("/*__CC_DATA__*/", () => `window.CC_DATA=${json};`)
            .replace("/*__CC_APP__*/", () => ["src/markdown.js", "src/app.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n").replace(/<\/script/gi, "<\\/script"))
            .replaceAll("__CC_VERSION__", pkg.version);
 mkdirSync(join(here, "dist"), { recursive: true });
+// claude.ai reads the thumbnail and search tags only in the first 8 KB of the page.
+for (const tag of ['<link rel="artifact-thumbnail"', '<meta name="claude:search"']) {
+  const at = html.indexOf(tag);
+  if (at < 0 || at > 8192 - 300) throw new Error(`${tag} must sit in the first 8 KB of index.html (found at ${at}); keep it above any inlined script.`);
+}
 writeFileSync(join(here, "dist/index.html"), html);
 // Gallery thumbnails (pages that use db get no automatic screenshot). Re-render with thumb/render.cjs.
 for (const f of ["thumb.png", "thumb-dark.png"]) copyFileSync(join(here, "thumb", f), join(here, "dist", f));

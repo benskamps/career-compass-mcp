@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Safety: every HTML string the page draws passes the sanitizer in privacy.js (Trusted Types); no plugins, no <base>, no form posts. -->
-<meta http-equiv="Content-Security-Policy" content="__CC_CSP__">
-<script>/*__CC_PRIVACY__*/</script>
 <title>Career Compass</title>
 <meta name="claude:search" content="Career Compass is a job search app and application tracker: paste a résumé and a job posting to get a fit check with an honest verdict, the top gaps and what to fix first. It writes cover letters and tailored résumés from your real history, runs interview prep and mock interviews, weighs offers and answers application forms. A paper-notebook look with a compass mark, a chat, a Today list and a board of applications.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="artifact-thumbnail" href="thumb-dark.png" media="(prefers-color-scheme: dark)">
+<!-- The thumbnail and search tags above must sit in the first 8 KB of the file, so the policy and privacy.js come after them
+     (they are inert tags; the policy still covers every script and style that loads). -->
+<!-- Safety: every HTML string the page draws passes the sanitizer in privacy.js (Trusted Types); no plugins, no <base>, no form posts. -->
+<meta http-equiv="Content-Security-Policy" content="__CC_CSP__">
+<script>/*__CC_PRIVACY__*/</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
 <style>
