@@ -20,7 +20,9 @@ The user wants to debrief an interview. Their notes are below.
   conversation", "I'm excited about the role") or what it involved unless they said so;
   leave a `[confirm: ...]` slot instead. Sign each with the name on their résumé or card,
   else `[Your name]`. You draft; they send.
-- **Next step:** follow up tomorrow, plus two or three things to do before the next round.
+- **Next step:** follow up once the employer's stated reply window has passed, or suggest
+  a date if none was given, plus two or three things to do before the next round. Call a
+  next round possible until they confirm it.
 
 With the Career Compass tools, then offer one batch and write it only after one yes:
 
@@ -28,7 +30,7 @@ With the Career Compass tools, then offer one batch and write it only after one 
   honest `sentiment`, recurring strengths or gaps as `signals`, `origin: "user_said"`).
   Anything that is your read rather than theirs goes in as `origin: "inferred"`, and say so.
 - `pipeline_update`: the round (`interviewType`, `interviewDate`, `interviewers`,
-  `roundOutcome` in their words), any status change, and `followUpDue` set to tomorrow.
+  `roundOutcome` in their words), any status change, and the follow-up date they agreed to.
 - Stories: offer to save a story they told that isn't in `stories`, and to add `usedWith`
   (company, round, interviewer, date) to the saved ones they used.
   `save_career_section` replaces the whole section, so send every story.
