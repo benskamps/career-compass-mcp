@@ -126,7 +126,7 @@ async function loadAll() {
     setSaveState("local", "Saved in this browser only");
   }
   srv.setStore(data);
-  state.chat = Array.isArray(chat) ? chat : [];
+  state.chat = Array.isArray(chat) ? keptChat(chat) : [];
   state.loaded = true;
 }
 function persist() {
@@ -141,14 +141,24 @@ function persist() {
     } else localSave();
   }, 700);
 }
-function localSave() { try { localStorage.setItem(LS, JSON.stringify({ store: srv.getStore(), chat: state.chat.slice(-60), card: state.card })); } catch { /* full or blocked */ } }
+/** What is worth keeping of the conversation: a failed or unfinished reply (and the message
+ * it answered) is dropped, so reopening never lands on an old error. */
+function keptChat(chat) {
+  const out = [];
+  for (const m of chat || []) {
+    if (m.role === "bot" && (m.error || m.pending)) { if (out.length && out[out.length - 1].role === "user") out.pop(); continue; }
+    out.push(m);
+  }
+  return out.slice(-60);
+}
+function localSave() { try { localStorage.setItem(LS, JSON.stringify({ store: srv.getStore(), chat: keptChat(state.chat), card: state.card })); } catch { /* full or blocked */ } }
 /** The card is a copy of text already in the conversation (Claude's or the user's paste), kept beside it. */
 function persistCard() { persist(); }
 function persistChat() {
   if (!state.loaded) return;
   clearTimeout(chatTimer);
   chatTimer = setTimeout(async () => {
-    const chat = state.chat.slice(-60);
+    const chat = keptChat(state.chat);
     if (cap.db && uid) { try { await cap.db.collection("data/users/" + uid).doc("cc-chat").set({ v: chat }); } catch { localSave(); } }
     else localSave();
   }, 900);
