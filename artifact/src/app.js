@@ -549,8 +549,14 @@ function apiMessages() {
 let settleSample; const samplePromise = new Promise((r) => (settleSample = r));
 const NO_SAMPLE = "Asking Claude isn't available on this page.";
 const NO_SAMPLE_NEXT = "If someone shared this link with you, choose Make your own (or Duplicate) at the top of the page: your private copy runs with your own Claude. If you're signed out, sign in to claude.ai and reload.";
-const PHONE_UA = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-const NO_SAMPLE_NEXT_PHONE = "Claude's Android and iPhone apps can't let a page ask Claude yet. Open this link in Chrome or Safari, signed in to claude.ai, or on a computer.";
+const UA = navigator.userAgent;
+const PHONE_UA = /Android|iPhone|iPad|iPod/i.test(UA) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(UA));
+// Inside Claude's phone app (an Android WebView marks itself "; wv)"; an iPhone in-app view has no "Safari/"),
+// or in a phone browser, where asking Claude from a page is still rolling out (support article 17153992).
+const IN_APP = /; wv\)/.test(UA) || (/iPhone|iPad|iPod/.test(UA) && !/Safari\//.test(UA));
+const NO_SAMPLE_NEXT_PHONE = IN_APP
+  ? "Claude's Android and iPhone apps can't let a page ask Claude yet. Open this link in Chrome or Safari, signed in to claude.ai, or on a computer."
+  : "This phone browser can't let a page ask Claude yet; it's still rolling out. Open this link on a computer for now. If someone shared it with you, choose Make your own at the top of the page.";
 function showNotice(msg, next) {
   const el = $("#askNotice");
   if (!msg) { el.hidden = true; el.innerHTML = ""; return; }
@@ -729,7 +735,9 @@ async function retryLast() {
 // The composer is fixed to the bottom and grows (the Keep ask, attachments), so the
 // thread's end, Try again included, must stay above it: pad by its real height.
 if (window.ResizeObserver && $("#composer")) new ResizeObserver(() => {
-  const c = $("#composer"); $("#thread").style.paddingBottom = c.hidden || !c.offsetHeight ? "" : Math.max(240, c.offsetHeight + 24) + "px";
+  // The space under the conversation (and under the phone's inline Keep ask) that the pinned composer covers.
+  const c = $("#composer"); const pad = c.hidden || !c.offsetHeight ? "" : Math.max(240, c.offsetHeight + 24) + "px";
+  $("#thread").style.paddingBottom = pad ? "16px" : ""; $("#keepAskInline").style.paddingBottom = pad;
 }).observe($("#composer"));
 function showChat() {
   const has = state.chat.length > 0 && !state.fresh;
@@ -1069,17 +1077,24 @@ function saveLabel() {
   else setSaveState(state.storage, state.storage === "account" ? "Saved privately to your Claude account" : "Saved in this browser only");
 }
 function renderKeepAsk() {
-  const el = $("#keepAsk"); if (!el) return;
+  // On a phone the ask sits at the end of the conversation, not in the pinned composer,
+  // so the composer and the ask don't cover half the screen together.
+  const phone = matchMedia("(max-width:600px)").matches;
+  const el = $(phone ? "#keepAskInline" : "#keepAsk"), other = $(phone ? "#keepAsk" : "#keepAskInline");
+  if (other) other.innerHTML = ""; if (!el) return;
   const answered = state.chat.some((m) => m.role === "bot" && m.text && !m.local && !m.error && !m.pending);
   el.innerHTML = answered && !state.fresh ? PV.keepAskHTML() : "";
 }
-$("#keepAsk")?.addEventListener("click", (e) => {
+matchMedia("(max-width:600px)").addEventListener?.("change", () => renderKeepAsk());
+const onKeepClick = (e) => {
   const b = e.target.closest("[data-keep]"); if (!b) return;
   const yes = b.dataset.keep === "1"; PV.set({ keepChat: yes });
   persist(); persistChat(); renderKeepAsk(); renderAllData();
   toast(yes ? "Kept. Change it any time under Your history, Privacy." : "Not kept. This conversation ends when you close the page.");
   ($("#input") || document.body).focus?.({ preventScroll: true });
-});
+};
+$("#keepAsk")?.addEventListener("click", onKeepClick);
+$("#keepAskInline")?.addEventListener("click", onKeepClick);
 /** Deletes everything this app keeps for the person, then reads storage back to check. */
 async function wipeAll() {
   state.gen = (state.gen || 0) + 1; // a reply still running writes nothing after this
@@ -1392,10 +1407,11 @@ $("#wipeBtn").onclick = () => confirmBox("Delete everything Career Compass has s
     if (!s) {
       // Claude's phone apps show artifacts but don't let them ask Claude or save yet (support article
       // 17153992). On a phone, "make your own copy" is the wrong advice: say to open it in a browser.
-      const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
-      if (phone) {
+      if (PHONE_UA) {
         $("#shop h2").textContent = "Asking Claude doesn't work here on this phone yet";
-        $("#shop p").textContent = "Claude's Android and iPhone apps can show this page but can't let it ask Claude or save anything yet. Open this link in Chrome or Safari, signed in to claude.ai, or on a computer. If someone shared it with you, choose Make your own there. The sample below shows what you'll get.";
+        $("#shop p").textContent = IN_APP
+          ? "Claude's Android and iPhone apps can show this page but can't let it ask Claude or save anything yet. Open this link in Chrome or Safari, signed in to claude.ai, or on a computer. If someone shared it with you, choose Make your own there. The sample below shows what you'll get."
+          : "Asking Claude from a page is still rolling out to phone browsers, so it may not work here yet. Open this link on a computer for now. If someone shared it with you, choose Make your own at the top of the page. The sample below shows what you'll get.";
       }
       $("#shop").hidden = false; document.body.classList.add("shopmode"); showNotice(null); return;
     }
