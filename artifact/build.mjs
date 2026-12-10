@@ -1,0 +1,69 @@
+// Builds the Career Compass artifact: one HTML page that runs the real tool
+// handlers in the browser and the real skills as Claude's instructions.
+//   node artifact/build.mjs   ->  artifact/dist/index.html
+import { build } from "esbuild";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, "..");
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const shim = (f) => join(here, "src/shims", f);
+
+const redirect = {
+  plugins: [{
+    name: "cc-browser-shims",
+    setup(b) {
+      const map = [
+        [/storage\/file-store\.js$/, shim("file-store.ts")],
+        [/storage\/visit-state\.js$/, shim("visit-state.ts")],
+        [/storage\/write-claim\.js$/, shim("write-claim.ts")],
+        [/(^|\/)sample-data\.js$/, shim("sample-data.ts")],
+        [/(^|\/)version\.js$/, shim("version.ts")],
+      ];
+      b.onResolve({ filter: /.*/ }, (args) => {
+        if (args.importer.includes("/artifact/src/shims/")) return undefined;
+        if (/^(node:)?(fs|fs\/promises|path|os|url|crypto|child_process)$/.test(args.path)) return { path: shim("node.ts") };
+        if (!args.path.startsWith(".")) return undefined;
+        for (const [re, to] of map) if (re.test(args.path)) return { path: to };
+        return undefined;
+      });
+    },
+  }],
+};
+
+const out = await build({
+  entryPoints: [join(here, "src/server-entry.ts")],
+  bundle: true, format: "iife", globalName: "CareerCompassServer", platform: "browser",
+  target: "es2020", minify: true, write: false, legalComments: "none",
+  define: { __CC_VERSION__: JSON.stringify(pkg.version) },
+  inject: [shim("process.ts")],
+  ...redirect,
+  logLevel: "warning",
+});
+const serverJs = out.outputFiles[0].text;
+
+// Skills: the same text the directory build ships (full-only spans removed).
+function stripFullOnly(s) {
+  return s.replace(/<!-- full-only -->[\s\S]*?<!-- \/full-only -->/g, "");
+}
+function body(md) { return stripFullOnly(md).replace(/^---[\s\S]*?\n---\n/, "").replace(/\$ARGUMENTS\s*$/, "").trim(); }
+const skillsDir = join(root, "plugin/skills");
+const skills = {};
+for (const name of readdirSync(skillsDir)) {
+  skills[name] = body(readFileSync(join(skillsDir, name, "SKILL.md"), "utf8"));
+}
+const evidence = stripFullOnly(readFileSync(join(skillsDir, "career-compass/evidence.md"), "utf8"));
+const sample = stripFullOnly(readFileSync(join(skillsDir, "career-compass/sample-profile.md"), "utf8"));
+
+const data = { version: pkg.version, skills, evidence, sample };
+const json = JSON.stringify(data).replace(/</g, "\\u003c");
+let html = readFileSync(join(here, "template.html"), "utf8");
+html = html.replace("/*__CC_DATA__*/", () => `window.CC_DATA=${json};`)
+           .replace("/*__CC_SERVER__*/", () => serverJs.replace(/<\/script/gi, "<\\/script"))
+           .replace("/*__CC_APP__*/", () => readFileSync(join(here, "src/app.js"), "utf8").replace(/<\/script/gi, "<\\/script"))
+           .replaceAll("__CC_VERSION__", pkg.version);
+mkdirSync(join(here, "dist"), { recursive: true });
+writeFileSync(join(here, "dist/index.html"), html);
+console.log(`artifact/dist/index.html  ${(html.length / 1024).toFixed(0)} KB  (server ${(serverJs.length / 1024).toFixed(0)} KB, v${pkg.version})`);
