@@ -62,6 +62,10 @@ const json = JSON.stringify(data).replace(/</g, "\\u003c");
 let html = readFileSync(join(here, "template.html"), "utf8");
 html = html.replace("/*__CC_DATA__*/", () => `window.CC_DATA=${json};`)
            .replace("/*__CC_SERVER__*/", () => serverJs.replace(/<\/script/gi, "<\\/script"))
+           // privacy.js runs first, in <head>, right after the CSP that makes it the page's one HTML door.
+           // CC_TT=off builds without Trusted Types enforcement (the sanitizer still runs on every reply).
+           .replace("__CC_CSP__", () => (process.env.CC_TT === "off" ? "" : "require-trusted-types-for 'script'; ") + "object-src 'none'; base-uri 'none'; form-action 'none'")
+           .replace("/*__CC_PRIVACY__*/", () => readFileSync(join(here, "src/privacy.js"), "utf8").replace(/<\/script/gi, "<\\/script"))
            .replace("/*__CC_APP__*/", () => ["src/markdown.js", "src/app.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n").replace(/<\/script/gi, "<\\/script"))
            .replaceAll("__CC_VERSION__", pkg.version);
 mkdirSync(join(here, "dist"), { recursive: true });

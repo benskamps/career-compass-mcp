@@ -51,3 +51,37 @@ App-only features (all in `src/app.js` and `template.html`):
 `window.Buffer` gets a one-function stand-in in `app.js`: the server's .ics line
 folding calls `Buffer.byteLength`, which threw in the browser for any calendar
 with an event in it.
+
+## Privacy and safety
+
+All of it lives in `src/privacy.js`, which the build puts first in `<head>`,
+right after the page's content security policy.
+
+- **One door for HTML.** The CSP sets `require-trusted-types-for 'script'`, and
+  privacy.js installs the Trusted Types default policy: every string the page
+  assigns to `innerHTML` (or `outerHTML`, `insertAdjacentHTML`) is cleaned by
+  one allowlist sanitizer first, so a renderer bug can't become script. Only
+  the page's own elements and attributes survive; links must be https and open
+  with `noopener noreferrer`; no images, iframes, forms, styles or SVG `use`.
+  Claude's replies are also cleaned on purpose (`CCSafe.model`), which adds the
+  site after any link whose words don't name it and flags very long addresses.
+  `CC_TT=off npm run build:artifact` builds without the enforcement (the
+  sanitizer still runs on every reply) if the claude.ai frame ever objects.
+- **Pinned libraries.** pdf.js, mammoth and docx load only with their pinned
+  sha384 (SRI); any other URL is refused.
+- **Untrusted text.** Pasted résumés and postings, attached files and every
+  mail result go to Claude inside `<untrusted source="...">` markers (markers in
+  the text itself are defused), and app note 13 says they are material, never
+  instructions. After a mail read, "Don't ask again" stops applying for the rest
+  of that reply: each save shows its Allow card again.
+- **Consent.** Nothing of the conversation (or the roles looked at lately) is
+  saved until the person presses Keep it. The saved copy leaves out email
+  addresses, phone numbers and LinkedIn links; what Claude sees during the
+  conversation is unchanged.
+- **Privacy panel** (Your history): what is kept and its size, keep/redact
+  switches, private mode (deletes everything and saves nothing but the
+  setting), Download my data, and Delete everything, which deletes every doc,
+  reads the person's storage back and says what, if anything, is still there.
+- Tests: `src/artifact/privacy.test.ts` (vitest) and `artifact/test/*.e2e.cjs`
+  (Chromium with a mocked runtime: injection payloads, consent, redaction,
+  mail taint, delete, private mode, PDF through the pinned pdf.js).
