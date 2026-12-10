@@ -1,6 +1,6 @@
 // Mocked claude.ai runtime for the artifact page.
 (() => {
-  const docs = new Map(); window.__docs = docs; window.__inputs = []; window.__script = [];
+  const docs = new Map(); window.__docs = docs; for (const [k, v] of Object.entries(window.__seedDocs || {})) docs.set(k, v); window.__inputs = []; window.__script = [];
   const col = (path) => ({
     doc: (k) => ({
       get: async () => ({ exists: docs.has(path + "/" + k), data: () => docs.get(path + "/" + k) }),

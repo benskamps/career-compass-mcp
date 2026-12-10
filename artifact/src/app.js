@@ -52,14 +52,16 @@ const keptVisits = (v) => (v && !PV.keepsChat() ? { version: v.version, lastSeen
 /** A card already in storage when the app loads was saved by the person under an earlier version: it stays
  *  until they remove it. The keep-only-with-consent rule below applies to cards made from here on. */
 function loadedCard(c) {
-  if (!c) return null;
-  if (typeof c === "string") return { text: c, source: "saved", at: null, kept: true };
-  return c.source === "pasted" ? c : { ...c, kept: true };
+  const card = !c ? null : typeof c === "string" ? { text: c, source: "saved", at: null, kept: true } : c.source === "pasted" ? c : { ...c, kept: true };
+  state.storedCard = card; return card;
 }
 function cardToSave() {
   const c = state.card; if (!c) return null;
-  if (c.source !== "pasted" && !c.kept && !PV.keepsChat()) return null;
-  return PV.get().redact ? { ...c, text: PV.redact(c.text) } : c;
+  // A new card that isn't kept leaves the card already in storage as it was.
+  const pick = c.source === "pasted" || c.kept || PV.keepsChat() ? c : state.storedCard;
+  if (!pick) return null;
+  if (pick === c) state.storedCard = c;
+  return PV.get().redact ? { ...pick, text: PV.redact(pick.text) } : pick;
 }
 function packData(s) { return { v: { career: s.career, pipeline: s.pipeline, journal: s.journal, visits: keptVisits(s.visits), backups: s.backups, card: cardToSave(), privacy: PV.get() } }; }
 function unpackData(v) { return { career: v?.career ?? {}, pipeline: v?.pipeline, journal: v?.journal ?? [], visits: v?.visits, backups: v?.backups }; }
@@ -1018,7 +1020,7 @@ function summarize(sec, x) {
 function renderPrivacy() {
   PV.renderPanel($("#privacyPanel"), {
     version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => cardToSave(), where: () => state.storage,
-    leavePrivate: () => { srv.setStore(null); state.card = null; renderAllData(); },
+    leavePrivate: () => { srv.setStore(null); state.card = null; state.storedCard = null; renderAllData(); },
     allowAlways: state.allowAlways,
     changed: () => { persist(); persistChat(); saveLabel(); renderAllData(); renderKeepAsk(); },
     exportText: () => JSON.stringify({ exported: new Date().toISOString(), app: "Career Compass " + D.version, data: srv.getStore(), card: state.card, conversation: keptChat(state.chat).map(({ role, text, at }) => ({ role, text, at })), privacy: PV.get() }, null, 2),
@@ -1049,7 +1051,7 @@ async function wipeAll() {
   if (state.busy) state.abort?.abort(); // a running turn could write roles back afterwards
   clearTimeout(saveTimer); clearTimeout(chatTimer); state.dirty = false; state.conflict = false;
   state.loaded = false; // nothing may write while this runs
-  srv.setStore(null); state.chat = []; state.card = null; PV.load(null);
+  srv.setStore(null); state.chat = []; state.card = null; state.storedCard = null; PV.load(null);
   for (const k of Object.keys(state.allowAlways)) delete state.allowAlways[k];
   const left = [];
   try { localStorage.removeItem(LS); if (localStorage.getItem(LS) !== null) left.push("this browser's copy"); } catch { /* no storage here */ }
