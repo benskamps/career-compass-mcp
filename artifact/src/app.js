@@ -485,12 +485,11 @@ function submit() {
 function autosize() { const t = $("#input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, window.innerHeight * 0.4) + "px"; }
 
 // Start screen
-async function startFit(sample) {
+async function startFit() {
   if (!state.loaded || !cap.sample) {
     hint("Open this artifact on claude.ai while signed in to get a verdict.");
     return;
   }
-  if (sample) { send({ cmd: "start", text: "show me a sample first" }); return; }
   const resume = $("#resumeText").value.trim();
   const posting = $("#postingText").value.trim();
   const rf = state.files.resume, pf = state.files.posting;
@@ -681,8 +680,13 @@ window.addEventListener("hashchange", () => setView(location.hash.slice(1)));
 $("#tiles").innerHTML = ACTIONS.map((a) => `<button class="tile" data-act="${a.id}"><b>${esc(a.label)}</b><span>${esc(a.d)}</span></button>`).join("");
 $("#minichips").innerHTML = ACTIONS.map((a) => `<button class="chip" data-act="${a.id}">${esc(a.label)}</button>`).join("");
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b) pickAction(b.dataset.act); });
-$("#fitForm").onsubmit = (e) => { e.preventDefault(); startFit(false); };
-$("#sampleBtn").onclick = () => startFit(true);
+$("#fitForm").onsubmit = (e) => { e.preventDefault(); startFit(); };
+$("#sampleBtn").onclick = (e) => {
+  const example = $("#fitExample");
+  example.hidden = !example.hidden;
+  e.currentTarget.setAttribute("aria-expanded", String(!example.hidden));
+  if (!example.hidden) example.scrollIntoView({ block: "nearest" });
+};
 $("#sendBtn").onclick = submit;
 $("#stopBtn").onclick = () => state.abort?.abort();
 $("#input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });

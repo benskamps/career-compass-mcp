@@ -42,6 +42,13 @@ try {
     await submit.click();
     await page.getByRole("status").getByText("Paste the full job posting text.").waitFor();
     assert.equal(await page.evaluate(() => window.testRequests.length), 0);
+    const example = page.getByRole("button", { name: "See an example" });
+    await example.click();
+    await page.getByRole("heading", { name: "Example fit check" }).waitFor();
+    assert.equal(await page.evaluate(() => window.testRequests.length), 0);
+    assert.equal(await resume.inputValue(), "Engineering at Fictional Labs");
+    await example.click();
+    assert.equal(await page.locator("#fitExample").isVisible(), false);
     await posting.fill("Platform engineer at Example Co");
     await submit.click();
     await page.getByText("Platform ownership is unclear.", { exact: false }).waitFor();

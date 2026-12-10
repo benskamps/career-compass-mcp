@@ -189,10 +189,18 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
     </div>
     <div class="go">
       <button type="submit" class="btn rust" id="checkFit">Check my fit</button>
-      <button type="button" class="link" id="sampleBtn">Show me a sample first</button>
+      <button type="button" class="link" id="sampleBtn" aria-expanded="false" aria-controls="fitExample">See an example</button>
       <span class="muted small" id="startHint" role="status"></span>
     </div>
     </form>
+    <section id="fitExample" class="sheet md" aria-labelledby="fitExampleTitle" hidden>
+      <h2 id="fitExampleTitle">Example fit check</h2>
+      <p class="muted small">Fictional candidate and job posting.</p>
+      <p><strong>Stretch.</strong> Alex Rivera has managed programs across 14 hospital systems. The posting also requires direct Epic rollout experience.</p>
+      <p><strong>Relevant evidence.</strong> Alex led digital health programs and launched a capacity dashboard that clinical staff used.</p>
+      <p><strong>Confirm before applying.</strong> Alex lists EHR experience. The résumé does not name Epic or say whether Alex led an Epic rollout.</p>
+      <p><strong>Ask the recruiter.</strong> “Is a hands-on Epic rollout required, or would leading other EHR programs qualify?”</p>
+    </section>
     <div class="more">
       <h2>Or start with something else</h2>
       <div class="grid3" id="tiles"></div>
