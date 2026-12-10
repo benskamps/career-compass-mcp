@@ -64,10 +64,10 @@ describe("handleAdd", () => {
     expect(pipeline.applications).toHaveLength(1);
     expect(result.content[0].text).toContain("Acme Inc");
     expect(result.content[0].text).toContain("Staff Engineer");
-    expect(result.content[0].text).toContain("applied");
+    expect(result.content[0].text).toContain("discovered");
   });
 
-  it("generates an ID, sets status to applied, and uses current date", async () => {
+  it("tracking creates an ID without inventing an application or a discovery date", async () => {
     const pipeline = makePipeline();
     const args: PipelineAddArgs = {
       action: "add",
@@ -80,8 +80,9 @@ describe("handleAdd", () => {
     const app = pipeline.applications[0];
     expect(app.id).toBeDefined();
     expect(app.id.length).toBe(8);
-    expect(app.status).toBe("applied");
-    expect(app.dateApplied).toBe(new Date().toISOString().slice(0, 10));
+    expect(app.status).toBe("discovered");
+    expect(app.dateApplied).toBeUndefined();
+    expect(app.dateDiscovered).toBeUndefined();
   });
 
   it("uses provided priority and excitement", async () => {
@@ -126,7 +127,7 @@ describe("handleAdd", () => {
     await handleAdd(args, pipeline);
 
     const app = pipeline.applications[0];
-    expect(app.salaryRange).toEqual({ min: 150000, max: 200000, currency: "USD" });
+    expect(app.salaryRange).toEqual({ min: 150000, max: 200000, currency: undefined });
   });
 });
 

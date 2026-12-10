@@ -105,6 +105,7 @@ matches on skills but misses the salary floor or the location constraint is not 
 
 ### 3. Compensation Check
 Compare the posting's compensation to the salary band above, explicitly:
+- Compare only like currencies, pay periods and compensation components. When either side leaves one unclear, ask instead of classifying it.
 - Quote the posting's number or range, then say **above the band / inside the band / below the floor**, with the figures side by side.
 - If the posting gives no compensation at all, say **"posting silent on comp"** in those words. Do not infer, estimate, or borrow a number from elsewhere. Say when in the process to ask, and what to ask for.
 - If the band above reads "not set", say so plainly and note that the compensation half of this verdict is unverifiable until it is filled in.
@@ -120,7 +121,7 @@ Compare the posting's location and onsite expectation to **Open to remote** and 
 Graders such as Workday HiredScore, Greenhouse Talent Matching, Indeed's Smart Fit Score and Ashby score the résumé against the posting's must-haves, and recruiters read the top of that sorted list first. Mirror that: list each must-have the posting names, and mark it:
 - **Meets**: quote the posting and the career history line that proves it.
 - **Unclear**: the history suggests it but the résumé doesn't say it in words a grader can match. Name which real line to reword and how, using only facts already in the history.
-- **Doesn't meet**: nothing in the history shows it. It goes in section 6.
+- **Doesn't meet**: the user or history explicitly contradicts the requirement. Missing evidence alone is **Unclear**. It goes in section 6.
 End with the count, e.g. "Meets 5 of 8 must-haves, 2 unclear". The unclear ones are where tailoring honestly moves the score.
 
 ### 6. Skill Gaps
@@ -243,7 +244,7 @@ ${COMPANY_FACTS_RULE}`,
 
 /** Group digits without depending on ICU being present in the host's Node build. */
 function money(amount: number): string {
-  return Math.round(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return amount.toLocaleString("en-US", { maximumFractionDigits: 20 });
 }
 
 /**
@@ -270,7 +271,7 @@ function money(amount: number): string {
  * `.optional()` now and `undefined` prints as "not set" like everything else.
  */
 function buildPreferenceContract(profile: CareerData["profile"]): string {
-  const currency = profile.salaryCurrency || "USD";
+  const currency = profile.salaryCurrency || "(currency not stated)";
   const { salaryMin: min, salaryMax: max } = profile;
   const band =
     min !== undefined && max !== undefined ? `${currency} ${money(min)}–${money(max)}`
@@ -306,7 +307,7 @@ export function workFromPastedResume(career: CareerData | null, resume: string |
  * new user sees value; asking them to save first was setup before value.
  */
 export const PASTED_RESUME_CLOSE =
-  "**Worked from pasted text:** there is no saved Career KB yet, so this used the résumé pasted in this " +
+  "**Worked from pasted text:** this used the résumé pasted in this " +
   "conversation. Say so in one short line, and make your one closing offer this: save that background to the " +
   "Career KB with save_career_section (with the user's OK), so the next fit check, résumé and interview prep " +
   "start from it.";
@@ -326,12 +327,12 @@ export const KB_OVER_PASTED =
  * above" in a copied template inert.
  */
 function buildPastedSummary(career: CareerData | null, resume: string): string {
-  return `**Source:** no saved Career KB yet${career ? " (a profile is saved, but no work history)" : ""}. This check works from the résumé the user pasted:
+  return `**Source:** ${career ? "saved profile, no saved work history" : "no saved Career KB yet"}. This check works from the résumé the user pasted:
 
 ${embedUntrusted("pasted résumé", resume)}
 
 **Preference contract — the hard constraints this fit must be checked against:**
-${career ? buildPreferenceContract(career.profile) : NO_PREFERENCES}`;
+${career ? buildPreferenceContract(career.profile) + authorizationOnFile(career) : NO_PREFERENCES}`;
 }
 
 /** The preference contract when nothing about it has been saved. */
@@ -353,7 +354,7 @@ function buildCareerSummary(career: Awaited<ReturnType<typeof loadCareerData>>):
   if (!career) return "No career data available.";
   const { profile, skills } = career;
 
-  const topSkills = skills.slice(0, 15).map(s => s.name).join(", ");
+  const topSkills = skills.map(s => s.yearsUsed === undefined ? s.name : `${s.name} (${s.yearsUsed} yrs)`).join(", ");
 
   return `**Name:** ${profile.name}
 **Summary:** ${profile.summary}
@@ -372,5 +373,10 @@ ${formatCredentials(career)}
 **Target industries:** ${profile.targetIndustries.join(", ") || "Not specified"}
 
 **Preference contract — the hard constraints this fit must be checked against:**
-${buildPreferenceContract(profile)}`;
+${buildPreferenceContract(profile)}${authorizationOnFile(career)}`;
+}
+
+function authorizationOnFile(career: CareerData): string {
+  return career.narrative.filter(n => n.topic === "work_authorization")
+    .map(n => `\n**Work authorization (user’s words):** ${n.text}`).join("");
 }

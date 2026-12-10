@@ -255,7 +255,7 @@ export async function handleAdd(args: PipelineAddArgs, pipeline: Pipeline): Prom
     referral: args.referral,
     priority: args.priority ?? "medium",
     excitement: args.excitement,
-    salaryRange: (args.salaryMin || args.salaryMax) ? { min: args.salaryMin, max: args.salaryMax, currency: "USD" } : undefined,
+    salaryRange: (args.salaryMin !== undefined || args.salaryMax !== undefined) ? { min: args.salaryMin, max: args.salaryMax, currency: args.salaryCurrency } : undefined,
     contacts: [],
     interviewRounds: [],
     notes: [],
@@ -367,7 +367,7 @@ export async function handleUpdate(args: PipelineUpdateArgs, pipeline: Pipeline)
     // Merge, never replace: a deadline recorded today must not wipe the base
     // salary recorded yesterday. Before this, no tool wrote `offer` at all, so
     // the digest's offer-deadline items could only fire after a hand edit.
-    const offer = app.offer ?? { currency: "USD", benefits: [] };
+    const offer = app.offer ?? { benefits: [] };
     if (args.offerBaseSalary !== undefined) offer.baseSalary = args.offerBaseSalary;
     if (args.offerBonus !== undefined) offer.bonus = args.offerBonus;
     if (args.offerEquity !== undefined) offer.equity = args.offerEquity;
@@ -409,8 +409,8 @@ function firstBadDate(dates: Record<string, string | undefined>): string | null 
 
 function describeOffer(offer: NonNullable<Application["offer"]>): string {
   const parts: string[] = [];
-  if (offer.baseSalary !== undefined) parts.push(`base ${offer.baseSalary.toLocaleString("en-US")} ${offer.currency}`);
-  if (offer.bonus !== undefined) parts.push(`bonus ${offer.bonus.toLocaleString("en-US")}`);
+  if (offer.baseSalary !== undefined) parts.push(`base ${offer.baseSalary.toLocaleString("en-US")} ${offer.currency ?? "(currency not stated)"}`);
+  if (offer.bonus !== undefined) parts.push(`bonus ${offer.bonus.toLocaleString("en-US")} ${offer.currency ?? "(currency not stated)"}`);
   if (offer.equity) parts.push(`equity ${offer.equity}`);
   if (offer.startDate) parts.push(`start ${offer.startDate}`);
   parts.push(offer.expiresDate ? `answer due ${offer.expiresDate}` : "no answer deadline recorded");
@@ -713,6 +713,7 @@ export function registerPipelineTools(server: McpServer): void {
         referral: z.string().optional().describe("Name of the person who referred you, if any"),
         priority: z.enum(["high", "medium", "low"]).optional().describe("How hard you intend to push on this one. Defaults to medium."),
         excitement: z.number().min(1).max(10).optional().describe("How excited you are about the role, 1-10. Used later to compare excitement against outcomes."),
+        salaryCurrency: z.string().optional().describe("Currency explicitly stated for the salary range. Leave out if unspecified."),
         salaryMin: z.number().optional().describe("Bottom of the posted or expected salary range, in whole currency units"),
         salaryMax: z.number().optional().describe("Top of the posted or expected salary range, in whole currency units"),
         dateApplied: z.string().optional().describe("Date the user applied (or found the role, for status discovered), YYYY-MM-DD. Work it out from what they said (\"yesterday\", \"last Tuesday\"). Defaults to today for applied and discovered; for a later status it is left unset unless given, never guessed"),
@@ -780,7 +781,7 @@ export function registerPipelineTools(server: McpServer): void {
         offerBaseSalary: z.number().optional().describe("Offered base salary per year, exactly as the offer states it"),
         offerBonus: z.number().optional().describe("Offered annual target bonus, as an amount"),
         offerEquity: z.string().optional().describe("Equity as the offer words it, e.g. '0.1% over 4 years'"),
-        offerCurrency: z.string().optional().describe("Currency of the offer amounts; defaults to USD"),
+        offerCurrency: z.string().optional().describe("Currency stated in the offer; leave out if unspecified"),
         offerStartDate: z.string().optional().describe("Proposed start date, YYYY-MM-DD"),
         offerExpiresDate: z.string().optional().describe("Date the company needs an answer by, YYYY-MM-DD. Puts the offer at the top of the daily digest as it nears"),
         offerNotes: z.string().optional().describe("Anything else the offer states (benefits, sign-on, conditions), in the offer's own terms"),
