@@ -32,10 +32,16 @@ function showNotice(el, title, next, isErr, kind = null) {
   el.innerHTML = title ? `<b>${esc(title)}</b><span>${esc(next || "")}</span>` : "";
 }
 const MAKE_OWN = "To run it with your own Claude, choose Make your own (or Duplicate) at the top of this page. Your copy is private, starts empty and saves nothing here. Signed out? Sign in to claude.ai and reload.";
+// Claude's phone apps show artifacts but don't let them ask Claude yet (support article 17153992),
+// so on a phone a missing Claude is almost never "you're a visitor". Say what to do instead.
+const ON_PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+const PHONE_TITLE = "Asking Claude doesn't work here on this phone yet.";
+const PHONE_NEXT = "Claude's Android and iPhone apps can show this page but can't let it ask Claude yet. Open this link in Chrome or Safari, signed in to claude.ai, or on a computer. If someone shared it with you, choose Make your own there.";
+const noClaude = (what) => ON_PHONE ? [PHONE_TITLE, PHONE_NEXT] : [what ? what + " needs your own copy of this page." : "You're looking at the shared copy.", MAKE_OWN];
 function bootCaps(noticeEl) {
   useCap("sample").then((s) => {
     cap.sample = s || null; capWait.splice(0).forEach((f) => f());
-    if (!s) showNotice(noticeEl, "You're looking at the shared copy.", MAKE_OWN, false, "visitor");
+    if (!s) { const [a, b] = noClaude(); showNotice(noticeEl, a, b, false, "visitor"); }
     else if (noticeKind === "connecting" || noticeKind === "visitor") showNotice(noticeEl, null);
   });
 }
@@ -43,9 +49,9 @@ function bootCaps(noticeEl) {
 async function needSample(noticeEl, what) {
   if (cap.sample === undefined) {
     showNotice(noticeEl, "Connecting to Claude…", "This can take a few seconds the first time.", false, "connecting");
-    await new Promise((res) => { const t = setTimeout(res, 60000); capWait.push(() => { clearTimeout(t); res(); }); });
+    await new Promise((res) => { const t = setTimeout(res, ON_PHONE ? 15000 : 60000); capWait.push(() => { clearTimeout(t); res(); }); });
   }
-  if (!cap.sample) { showNotice(noticeEl, what + " needs your own copy of this page.", MAKE_OWN, false, "visitor"); return null; }
+  if (!cap.sample) { const [a, b] = noClaude(what); showNotice(noticeEl, a, b, false, "visitor"); return null; }
   if (noticeKind === "connecting") showNotice(noticeEl, null);
   return cap.sample;
 }
