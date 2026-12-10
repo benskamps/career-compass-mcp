@@ -45,6 +45,7 @@
   <div class="hd">
     <h1>Practice the interview out loud</h1>
     <p class="lede">Claude plays the interviewer for your role and round: five questions, one at a time, honest feedback after each, and the follow-up a real interviewer would ask.</p>
+    <button type="button" class="jump jump-top" data-jump>Skip the sample: practise with your role</button>
   </div>
   <div class="side">
     <form id="setup" novalidate>
@@ -89,14 +90,14 @@ const SAMPLE = {
 const field = $("#field"), nt = $("#notice");
 const robot = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#d4380d"/><circle cx="16" cy="13" r="5.5" fill="#fff"/><path d="M6.5 26c2-5 5.5-7 9.5-7s7.5 2 9.5 7" fill="#fff"/></svg>`;
 function pips(n) { return `<div class="pips"><span aria-hidden="true" style="display:contents">${Array.from({ length: MAX }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span><span style="margin-left:8px">Question ${n} of ${MAX}</span></div>`; }
-function fbHTML(fb) {
+function fbHTML(fb, sample = false) {
   const c = isObj(fb.checks) ? fb.checks : {};
   const one = (k, name) => { const x = isObj(c[k]) ? c[k] : {}; const ok = x.ok === true; return `<div class="${ok ? "y" : "n"}"><b>${ok ? "✓" : "✗"} ${name}</b>${esc(str(x.note, 120))}</div>`; };
   return `<div class="fb">
     <p><b>How it lands:</b> ${esc(str(fb.landing, 300))}</p>
     <div class="checks">${one("situation", "Situation")}${one("action", "Your action")}${one("result", "Result")}</div>
-    ${str(fb.drift) ? `<p><b>Off the question:</b> ${esc(str(fb.drift, 300))}</p>` : ""}
-    ${str(fb.tighter) ? `<div><b>Tighter, in your words</b><p class="tight">${esc(str(fb.tighter, 1500))}</p></div>` : ""}
+    ${str(fb.drift) ? `<p class="${sample ? "sm-hide" : ""}"><b>Off the question:</b> ${esc(str(fb.drift, 300))}</p>` : ""}
+    ${str(fb.tighter) ? `<div class="${sample ? "sm-hide" : ""}"><b>Tighter, in your words</b><p class="tight">${esc(str(fb.tighter, 1500))}</p></div>` : ""}
   </div>`;
 }
 function renderField() {
@@ -105,8 +106,8 @@ function renderField() {
     const x = SAMPLE;
     field.innerHTML = `<p class="tag">Sample: Alex Rivera and Northwind Clinics are made up</p>${pips(1)}
       <div class="qcard"><div class="who">${robot}<span>Interviewer · ${esc(x.setup.round)} · ${esc(x.setup.role)}</span></div><p class="qtext">${esc(x.q)}</p></div>
-      <div class="card"><p class="note" style="margin-bottom:6px">Alex answered:</p><p style="margin-bottom:14px">${esc(x.a)}</p>${fbHTML(x.fb)}</div>
-      <div class="qcard"><div class="who">${robot}<span>Follow-up</span></div><p class="qtext">${esc(x.fb.next_question)}</p></div>`;
+      <div class="card"><p class="note" style="margin-bottom:6px">Alex answered:</p><p style="margin-bottom:14px">${esc(x.a)}</p>${fbHTML(x.fb, true)}</div>
+      <div class="qcard sm-hide"><div class="who">${robot}<span>Follow-up</span></div><p class="qtext">${esc(x.fb.next_question)}</p></div>${jumpHTML("Practise with your role")}`;
     return;
   }
   if (S.phase === "wrap") {
@@ -208,7 +209,7 @@ async function nextMain(why) {
     const r = await call(`Task: ${why ? why + " " : ""}Ask main question ${S.n + 1} of ${MAX}. JSON: {"question":"","kind":"story|gap|role|why"}`);
     if (r === null) return;
     if (!isObj(r) || !str(r.question)) throw { code: "invalid_json" };
-    renderLog(); S.n++; S.cur = { q: str(r.question, 600), followup: false }; renderField(); announce("Question " + S.n + ": " + S.cur.q); $("#answer")?.focus();
+    renderLog(); S.n++; S.cur = { q: str(r.question, 600), followup: false }; renderField(); announce("Question " + S.n + ": " + S.cur.q); showNext(".qcard", "#answer");
   } catch (e) {
     if (!S.n) { reset(); fail(e); return; } // the first question never came: back to the setup, inputs kept
     // Keep the real question on screen: the skip didn't happen.
@@ -244,7 +245,7 @@ JSON: {"landing":"","checks":{"situation":{"ok":true,"note":""},"action":{"ok":t
     if (!fu) S.n++;
     S.cur = { q: nq, followup: fu }; renderField();
     $("#fbBox").innerHTML = `<div class="card"><h3 style="margin-bottom:8px">On your last answer</h3>${fbHTML(r)}</div>`;
-    announce("Feedback ready. Next: " + nq); $("#answer").focus();
+    announce("Feedback ready. Next: " + nq); showNext(".qcard", "#answer");
   } catch (e) { fail(e); renderField(); $("#answer").value = a; $("#answer").focus(); }
 }
 async function finish() {

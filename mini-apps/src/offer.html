@@ -45,6 +45,7 @@
   <div class="hd">
     <h1>Rehearse the offer call</h1>
     <p class="lede">Make your counter out loud before the real call. Claude plays the recruiter with one pushback at a time, coaches each reply, and hands you the script you'll use.</p>
+    <button type="button" class="jump jump-top" data-jump>Skip the sample: rehearse your offer</button>
   </div>
   <div class="side">
     <form id="setup" novalidate>
@@ -107,7 +108,7 @@ function renderField() {
       <div class="call"><div class="callbar"><span class="live"></span><span>Practice call · ${esc(x.setup.company)}</span><time>02:14</time></div>${bars(x.setup.base, x.setup.ask)}
         <div><p class="rwho">Recruiter</p><p class="rline">${esc(x.r1)}</p></div></div>
       <div class="card"><p class="note" style="margin-bottom:6px">Alex said:</p><p style="margin-bottom:12px">${esc(x.a1)}</p>${coachHTML(x.coach)}</div>
-      <div class="call"><div><p class="rwho">Recruiter</p><p class="rline">${esc(x.r2)}</p></div></div>`;
+      <div class="call sm-hide"><div><p class="rwho">Recruiter</p><p class="rline">${esc(x.r2)}</p></div></div>${jumpHTML("Rehearse your offer")}`;
     return;
   }
   if (S.phase === "final") {
@@ -183,7 +184,7 @@ async function begin() {
     const r = await call(`\nTask: open the call as the recruiter in one or two sentences, then stop so they can make their ask. JSON: {"recruiter":""}`);
     if (r === null) return;
     if (!isObj(r) || !str(r.recruiter)) throw { code: "invalid_json" };
-    S.cur = str(r.recruiter, 600); renderField(); announce("Recruiter: " + S.cur); $("#reply")?.focus();
+    S.cur = str(r.recruiter, 600); renderField(); announce("Recruiter: " + S.cur); showNext(".call", "#reply");
   } catch (e) { reset(); fail(e); } // back to the setup, with everything typed still there
 }
 async function reply() {
@@ -207,7 +208,7 @@ JSON: {"coach":{"worked":"","change":"","tighter":""},"recruiter":""}`);
     if (!isObj(r) || !isObj(r.coach)) throw { code: "invalid_json" };
     S.turns.push({ r: said, a: ans, coach: r.coach }); renderLog();
     if (last) return finish();
-    S.cur = str(r.recruiter, 600) || "Let me take that back to the team."; renderField(); announce("Recruiter: " + S.cur); $("#reply").focus();
+    S.cur = str(r.recruiter, 600) || "Let me take that back to the team."; renderField(); announce("Recruiter: " + S.cur); showNext(".call", "#reply");
   } catch (e) { fail(e); renderField(); $("#reply").value = a; $("#reply").focus(); }
 }
 async function finish() {

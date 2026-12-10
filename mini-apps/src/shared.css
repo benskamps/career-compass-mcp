@@ -66,6 +66,8 @@ footer{padding:18px max(5vw,16px) 28px;font-size:14px;color:var(--mute);display:
 @media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "field" "ctrl"}.hd{padding-bottom:20px}.more{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}.top .kit{margin-left:0;width:100%}.top .kit a{flex:1;text-align:center}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.jump{display:none}
+@media(max-width:860px){.jump{display:inline-flex;align-self:flex-start;background:var(--on);color:var(--ink-on-acc,#0b0b10);border-color:var(--on)}.field .sm-hide{display:none}.jump-top{margin-top:14px;background:var(--acc);color:#fff;border-color:var(--acc)}.top .kit a{font-size:14px;padding:8px 10px;white-space:nowrap}}
 .field .tag{background:color-mix(in srgb,#000 26%,var(--acc));color:#fff}
 .field :focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #0b0b10}
 .field textarea:focus,.field input:focus{border-color:#fff;box-shadow:0 0 0 3px #0b0b10}

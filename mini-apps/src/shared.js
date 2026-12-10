@@ -172,6 +172,19 @@ function say(text, again = false) {
   voice.t.speak(String(text).slice(0, 1900)).catch((e) => { if (e?.code === "not_granted") { voice.t = null; syncVoice(); } });
 }
 function stopVoice() { voice.last = ""; try { voice.t?.stop?.(); } catch { /* nothing playing */ } }
+const NARROW = () => matchMedia("(max-width:860px)").matches;
+/** After a new question or line: on a phone, show the card (no keyboard popping up over it); elsewhere, focus the answer box. */
+function showNext(cardSel, boxSel) {
+  if (NARROW()) $(cardSel)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth", block: "start" });
+  else $(boxSel)?.focus();
+}
+/** Under the sample on a small screen: one button down to the inputs. */
+const jumpHTML = (label) => `<button type="button" class="jump" data-jump>${esc(label)}</button>`;
+document.addEventListener("click", (e) => {
+  if (!e.target.closest?.("[data-jump]")) return;
+  const first = $("#resume, #role, #company"); const side = $(".side");
+  side?.scrollIntoView({ behavior: "smooth", block: "start" }); first?.focus({ preventScroll: true });
+});
 function announce(t) { const el = $("#live"); if (el) { el.textContent = ""; setTimeout(() => (el.textContent = t), 30); } }
 const TRUTH = `Truth rules (these override everything else):
 - Use only facts the user gave you. Never invent employers, titles, years, numbers, team sizes, outcomes, degrees, eligibility, salaries, market rates or feelings.

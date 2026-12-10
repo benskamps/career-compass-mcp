@@ -43,6 +43,7 @@
   <div class="hd">
     <h1>Do you fit this job?</h1>
     <p class="lede">Paste your résumé and the posting. In about half a minute you get a verdict, the must-haves you meet, and the two gaps to fix before you apply.</p>
+    <button type="button" class="jump jump-top" data-jump>Skip the sample: check your own fit</button>
   </div>
   <form class="side" id="form" novalidate>
     <div>
@@ -102,7 +103,7 @@ function dialSVG() {
 const VERDICTS = { strong: "strong", stretch: "stretch", "long shot": "long shot" };
 /** Exact match only: "Not a strong fit" is not "strong". */
 const verdictOf = (v) => { const c = clean(v); return VERDICTS[c] || VERDICTS[c.replace(/ fit$/, "")] || null; };
-function koStatus(v) { const c = clean(v); return /^fail/.test(c) ? "fails" : /^(clear|pass|meet|met)/.test(c) ? "clears" : "unknown"; }
+function koStatus(v) { const c = clean(v); return /^(not|doesn|does not|fail)/.test(c) ? "fails" : /^(clear|pass|meet|met\b)/.test(c) ? "clears" : "unknown"; }
 function mustStatus(v) { const c = clean(v); return /^(not|doesn|does not|missing|no\b|fail)/.test(c) ? "missing" : /^(meet|met\b|yes)/.test(c) ? "meets" : "unclear"; }
 function render(r, isSample) {
   const ks = objs(r.knockouts).slice(0, 6).map((k) => ({ req: str(k.req, 140), status: koStatus(k.status), note: str(k.note, 200) })).filter((k) => k.req);
@@ -123,10 +124,10 @@ function render(r, isSample) {
       <div><div class="vword">${esc(v)}</div><p class="why">${esc(str(r.why, 300))}</p>${rule ? `<p class="why"><b>${esc(rule)}</b></p>` : ""}${counts ? `<p class="counts">${esc(counts)}</p>` : ""}</div></div>
     ${ks.length ? `<div class="card kl" style="margin-top:20px"><h3>Knockouts</h3><p class="note" style="margin-bottom:6px">Requirements a screening question can reject on before anyone reads your résumé.</p><ul class="list">${ks.map((k) => `<li><span class="st ${k.status}">${esc(k.status)}</span><span class="req">${esc(k.req)}</span>${k.note ? `<span class="pf">${esc(k.note)}</span>` : ""}</li>`).join("")}</ul></div>` : ""}
     ${ms.length ? `<div class="card kl" style="margin-top:12px"><h3>Must-haves</h3><ul class="list">${ms.map((m) => `<li><span class="st ${m.status}">${esc(label[m.status] || m.status)}</span><span class="req">${esc(m.req)}</span>${m.proof ? `<span class="pf">${esc(m.proof)}</span>` : ""}</li>`).join("")}</ul></div>` : ""}
-    ${gs.length ? `<h3 style="margin:22px 0 10px">The two gaps to fix</h3><div class="gaps">${gs.map((g) => `<div class="card"><b>${esc(g.gap)}</b>${esc(g.fix)}</div>`).join("")}</div>` : ""}
+    ${gs.length ? `<h3 class="${isSample ? "sm-hide" : ""}" style="margin:22px 0 10px">The two gaps to fix</h3><div class="gaps${isSample ? " sm-hide" : ""}">${gs.map((g) => `<div class="card"><b>${esc(g.gap)}</b>${esc(g.fix)}</div>`).join("")}</div>` : ""}
     ${str(r.next) ? `<p class="sub" style="margin-top:18px"><b>Next:</b> ${esc(str(r.next, 300))}</p>` : ""}
     ${!isSample && v !== "long shot" && str(r.company) ? `<p class="sub" style="margin-top:8px">Do you know anyone at ${esc(str(r.company, 80))}? A referral reaches interview far more often than a cold application.</p>` : ""}
-    <div class="resact" style="margin-top:20px">${isSample ? "" : `<button type="button" class="go" id="copyBtn">Copy as text</button><button type="button" id="againBtn">Check another posting</button>`}</div>
+    <div class="resact" style="margin-top:20px">${isSample ? jumpHTML("Check your own fit") : `<button type="button" class="go" id="copyBtn">Copy as text</button><button type="button" id="againBtn">Check another posting</button>`}</div>
   </div>`;
   requestAnimationFrame(() => requestAnimationFrame(() => { const nd = $(".needle", out); if (nd) nd.style.transform = `rotate(${ANG[v]}deg)`; }));
   if (!isSample) {

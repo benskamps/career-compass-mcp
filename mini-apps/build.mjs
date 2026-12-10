@@ -11,7 +11,7 @@ const href = (k) => esc(L[k] || "#");
 const MARK = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 4.5 20.2 16H11.8Z" fill="var(--acc)"/><path d="M11.8 16h8.4L16 27.5Z" fill="currentColor"/><circle cx="16" cy="16" r="2" fill="var(--bg)"/></svg>`;
 const TOOLS = [
   ["fit", "Fit check", "Paste a résumé and a posting, get a verdict and the two gaps."],
-  ["interview", "Mock interviewer", "Five questions, honest feedback, the follow-up."],
+  ["interview", "Mock interview", "Five questions, honest feedback, the follow-up."],
   ["offer", "Offer call", "Rehearse your counter against a recruiter's pushbacks."],
 ];
 const top = (cur) => `<header class="top"><a class="brand" href="${href("app")}">${MARK}Career Compass</a>
