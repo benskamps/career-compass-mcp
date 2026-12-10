@@ -643,7 +643,7 @@
             "description": "Role title as posted"
           },
           "status": {
-            "description": "Where this one already stands, if not at the start. One of: discovered, applied, screening, interviewing, offer, negotiating, accepted, rejected, withdrawn, ghosted. Defaults to applied. Use 'discovered' for a role you have found but not applied to — it is dated as discovered rather than applied, so it will not show up as awaiting a reply.",
+            "description": "Where this one already stands, if not at the start. One of: discovered, applied, screening, interviewing, offer, negotiating, accepted, rejected, withdrawn, ghosted. Defaults to discovered unless an application date was provided. Use 'discovered' for a role you have found but not applied to — it is dated as discovered rather than applied, so it will not show up as awaiting a reply.",
             "type": "string"
           },
           "postingUrl": {
@@ -677,6 +677,10 @@
             "minimum": 1,
             "maximum": 10
           },
+          "salaryCurrency": {
+            "description": "Currency explicitly stated for the salary range. Leave out if unspecified.",
+            "type": "string"
+          },
           "salaryMin": {
             "description": "Bottom of the posted or expected salary range, in whole currency units",
             "type": "number"
@@ -686,7 +690,7 @@
             "type": "number"
           },
           "dateApplied": {
-            "description": "Date the user applied (or found the role, for status discovered), YYYY-MM-DD. Work it out from what they said (\"yesterday\", \"last Tuesday\"); defaults to today",
+            "description": "Date the user applied (or found the role, for status discovered), YYYY-MM-DD. Work it out from what they said (\"yesterday\", \"last Tuesday\"); leave out if unknown",
             "type": "string"
           },
           "allowDuplicate": {
@@ -795,7 +799,7 @@
             "type": "string"
           },
           "offerCurrency": {
-            "description": "Currency of the offer amounts; defaults to USD",
+            "description": "Currency stated in the offer; leave out if unspecified",
             "type": "string"
           },
           "offerStartDate": {
@@ -1125,7 +1129,6 @@
             "type": "string"
           },
           "hadGoodRapport": {
-            "default": false,
             "description": "Did you have positive interactions during the process?",
             "type": "boolean"
           }
@@ -1263,7 +1266,7 @@
             "description": "Which part of the Career KB to write. 'profile' is a single object; every other section is a list."
           },
           "data": {
-            "description": "The complete contents for this section — an object for 'profile', an array for every other section. Send it as structured JSON, not as a stringified blob. Required unless `restoreFrom` is given. Shapes (? marks optional):\n\nprofile: one object: { name, summary, email?, phone?, location?, linkedIn?, portfolio?, targetRoles?: [string], targetIndustries?: [string], salaryMin?: number, salaryMax?: number }\nexperience: array of { role, company, startDate: 'YYYY-MM', endDate: 'YYYY-MM' | 'present', summary?, industry?, location?, tags?: [string], achievements: [{ metric, context, impact, keywords?: [string] }] } — achievements are OBJECTS, not strings: metric is the quantified outcome ('cut onboarding from 6 weeks to 9 days'), context is the situation, impact is why it mattered\nskills: array of { name, category ('Technical' | 'Leadership' | 'Domain' | …), proficiency?: 1-5, yearsUsed?: number, lastUsed?: 'YYYY' | 'current' }\neducation: array of { degree, institution, date: 'YYYY' | 'YYYY-MM', honors?, relevantCoursework?: [string], certifications?: [string] }\nprojects: array of { name, role, description, technologies?: [string], metrics?: [string], outcomes?: [string], url? }\ntestimonials: array of { source (name and title), relationship ('Direct Manager' | 'Peer' | …), quote, date?, context? }\nnarrative: array of { topic: 'why_looking' | 'why_left' | 'gap' | 'switch' | 'work_authorization' | 'notice_period' | 'optimizing_for' | 'other', text (the user's own words), updated?: 'YYYY-MM-DD' }\nstories: array of { title, situation?, task?, action?, result?, text?, sourceCompany?, sourceRole?, themes?: [string], usedWith?: [{ applicationId?, company?, round?, interviewer?, date? }] }\npeople: array of { name, howWeKnow?, company?, role?, lastContact?: 'YYYY-MM-DD', offered?, applicationIds?: [string], reconnectEveryDays?: number, notes? }",
+            "description": "The complete contents for this section — an object for 'profile', an array for every other section. Send it as structured JSON, not as a stringified blob. Required unless `restoreFrom` is given. Shapes (? marks optional):\n\nprofile: one object: { name, summary, email?, phone?, location?, linkedIn?, portfolio?, targetRoles?: [string], targetIndustries?: [string], salaryMin?: number, salaryMax?: number, salaryCurrency?: string }\nexperience: array of { role, company, startDate: 'YYYY-MM', endDate: 'YYYY-MM' | 'present', summary?, industry?, location?, tags?: [string], achievements: [{ metric, context, impact, keywords?: [string] }] } — achievements are OBJECTS, not strings: metric is the quantified outcome ('cut onboarding from 6 weeks to 9 days'), context is the situation, impact is why it mattered\nskills: array of { name, category ('Technical' | 'Leadership' | 'Domain' | …), proficiency?: 1-5, yearsUsed?: number, lastUsed?: 'YYYY' | 'current' }\neducation: array of { degree, institution, date: 'YYYY' | 'YYYY-MM', honors?, relevantCoursework?: [string], certifications?: [string] }\nprojects: array of { name, role, description, technologies?: [string], metrics?: [string], outcomes?: [string], url? }\ntestimonials: array of { source (name and title), relationship ('Direct Manager' | 'Peer' | …), quote, date?, context? }\nnarrative: array of { topic: 'why_looking' | 'why_left' | 'gap' | 'switch' | 'work_authorization' | 'notice_period' | 'optimizing_for' | 'other', text (the user's own words), updated?: 'YYYY-MM-DD' }\nstories: array of { title, situation?, task?, action?, result?, text?, sourceCompany?, sourceRole?, themes?: [string], usedWith?: [{ applicationId?, company?, round?, interviewer?, date? }] }\npeople: array of { name, howWeKnow?, company?, role?, lastContact?: 'YYYY-MM-DD', offered?, applicationIds?: [string], reconnectEveryDays?: number, notes? }",
             "anyOf": [
               {
                 "type": "object",

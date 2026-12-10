@@ -1,5 +1,5 @@
 ✅ Added application: **{{input.role}}** at **{{input.company}}**
 ID: `5eed0001`
-Status: applied (defaulted — if you haven't applied yet, update it to `discovered`)
+Status: applied
 Applied: {{input.dateApplied}}
 📅 Next up: your Veridian Health panel, Wed, Nov 18 (tomorrow).

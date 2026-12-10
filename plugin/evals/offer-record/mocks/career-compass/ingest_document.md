@@ -25,9 +25,7 @@ and wording exactly, and never fill a field the document doesn't support. A metr
 document doesn't give is `"[confirm: metric?]"`, not an estimate. Leave proficiency out
 unless the document rates the skill. A recommendation's quote must be verbatim. Describe
 what the user did in the document's own terms: "made a real difference" is not "improved
-workflows", and "bringing stakeholders along" is not "buy-in across groups". The person
-the document names is the user (people go by nicknames); don't compare it with an account
-or system name.
+workflows", and "bringing stakeholders along" is not "buy-in across groups". Attribute achievements to the person the document identifies as doing the work. A sender, recipient, manager or teammate can also be named; if the subject is unclear, ask which person is the user. Respect the name the user identifies, including a nickname.
 
 Produce output in two formats:
 
