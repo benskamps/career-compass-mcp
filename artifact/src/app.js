@@ -329,10 +329,17 @@ ${PV.RULE}
 
 Today is ${longDate()} (${localISO()}) in the user's time zone.`;
 }
+// Skills that are only a command's wrapper around the main skill. When the person runs that
+// command, send() puts the skill's text in their message, so the setup doesn't repeat it every
+// call. The six the main skill tells Claude to follow on a plain ask (debrief, week, sweep,
+// find, feedback, answer) stay in the setup.
+const COMMAND_ONLY = new Set(["fit-check", "interview-prep", "today", "start"]);
 function systemBlock() {
-  const others = Object.entries(D.skills).filter(([k]) => k !== "career-compass")
+  const others = Object.entries(D.skills).filter(([k]) => k !== "career-compass" && !COMMAND_ONLY.has(k))
     .map(([k, v]) => `<skill name="${k}" file="../${k}/SKILL.md">\n${v}\n</skill>`).join("\n\n");
-  return `<career_compass_app>\n${appNote()}\n</career_compass_app>\n\n<server_instructions>\n${srv.instructions}\n</server_instructions>\n\n<skill name="career-compass">\n${D.skills["career-compass"]}\n</skill>\n\n<skill_file name="evidence.md">\n${D.evidence}\n</skill_file>\n\n<skill_file name="sample-profile.md">\n${D.sample}\n</skill_file>\n\n<skills_beside_it>\n${others}\n</skills_beside_it>`;
+  // The fictional sample profile only matters once the sample has come up in this conversation.
+  const sample = state.chat.some((m) => m.role === "user" && (m.label === "Sample" || /\bsample\b/i.test(m.text || "")));
+  return `<career_compass_app>\n${appNote()}\n</career_compass_app>\n\n<server_instructions>\n${srv.instructions}\n</server_instructions>\n\n<skill name="career-compass">\n${D.skills["career-compass"]}\n</skill>\n\n<skill_file name="evidence.md">\n${D.evidence}\n</skill_file>${sample ? `\n\n<skill_file name="sample-profile.md">\n${D.sample}\n</skill_file>` : ""}\n\n<skills_beside_it>\n${others}\n</skills_beside_it>`;
 }
 
 const WRITE = new Set(["save_career_section", "pipeline_add", "pipeline_update", "capture_insight"]);
