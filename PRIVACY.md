@@ -144,6 +144,9 @@ There:
   you came back on a later day, and whether you got a fit verdict. Nothing you write is in
   it, and it is filed under an id that does not carry your name or email. You can turn it
   off on the app's Data tab, which also empties it, and "Delete everything" does the same;
+- if you use your own copy of the app (Claude's "Make your own" or "Duplicate"), the copy and
+  everything it saves, the tally included, sit in your own Claude account. The original's
+  owner sees none of it;
 - Career Compass makes no other network requests, and the app has no web search.
 
 ## Untrusted text

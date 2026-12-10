@@ -16,7 +16,9 @@ computer.
 
 ## Try it now, no install
 
-**[Open the Career Compass app](https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM)** (opens in Claude; sign in if asked). It's a page
+**[Open the Career Compass app](https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM)** (opens in Claude; sign in if asked). If the page asks
+you to, choose **Make your own** to get a private copy under your own account that starts
+empty. It's a page
 that runs Career Compass's own tools and skills, so you can do a fit check, keep a tracker
 of your applications, tailor a résumé and prep an interview without adding anything. What
 you save is kept under your own Claude account, where nobody else can read it (apart from
