@@ -16,6 +16,7 @@ export type PipelineAddArgs = {
   excitement?: number;
   salaryMin?: number;
   salaryMax?: number;
+  salaryCurrency?: string;
   /**
    * YYYY-MM-DD the user applied (or found the role, for `discovered`). Defaults to
    * today only for `applied` and `discovered`; for a later stage it stays unset

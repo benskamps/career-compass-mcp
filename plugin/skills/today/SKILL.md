@@ -26,7 +26,8 @@ The user wants today's job-search digest: the one thing to do first, then the re
 - If the pipeline is empty, say so in one line and ask for one thing: "Tell me one role
   you've applied to or are considering (company and title) and I'll start tracking it."
   That is the whole reply. When they answer, show the `pipeline_add` calls as one batch,
-  make them after one yes, then give the first digest (`pipeline_view` `next_actions`) in
+  using `discovered` for roles they are considering and `applied` only when they say they applied.
+  Make them after one yes, then give the first digest (`pipeline_view` `next_actions`) in
   the same reply. Since these were their first applications, end with the career-compass
   skill's one-time morning briefing offer.
 - If the search has ended in an accepted offer, offer the career-compass skill's landing
@@ -37,7 +38,7 @@ The user wants today's job-search digest: the one thing to do first, then the re
   chat method says. If they didn't, look for one before asking, as that skill's "Find it
   before asking" says. <!-- full-only -->When you have a tool that reads files on their computer, that
   includes the tracker Career Compass already saved there: read
-  `~/.career-compass/pipeline/applications.yaml` once, read only, passing that exact path
+  `~/.career-compass/pipeline/applications.yaml` once, read only, giving that exact path
   with the `~` as written (the tool expands it), not a home folder you guessed. Don't
   search for it (file searches skip hidden folders) and read no other folders. If the
   file isn't there, don't mention trying; if the read fails or is refused, one clause at

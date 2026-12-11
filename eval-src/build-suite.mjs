@@ -16,7 +16,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
-import { CHAT_CARD_CASE, CHAT_COLD_CASES, CHAT_METHOD_CASES, CHAT_SAMPLE_CASE, CHAT_FEEDBACK_CASES, CHAT_FIND_CASES, CHAT_KNOCKOUT_CASES, CHAT_REMINDER_CASE, CHAT_RETURN_CASES, CARD_FILE, CHAT_TASKS, COLD_OPENER_CASES, FEATURE_CASES, FEEDBACK_ASK, FOLDER_CASES, FIRST_CONTACT_POSTING_ONLY, MEMORY_CASES, ROUTING_CASES, SERVER_MISSING_CASE, SWEEP_CASES, TODAY_CASES, TURN_TWO_CASES, MID_CHAT_INSTALL_CASES } from "./cases.mjs";
+import { EVIDENCE_CASES, CHAT_CARD_CASE, CHAT_COLD_CASES, CHAT_METHOD_CASES, CHAT_SAMPLE_CASE, CHAT_FEEDBACK_CASES, CHAT_FIND_CASES, CHAT_KNOCKOUT_CASES, CHAT_REMINDER_CASE, CHAT_RETURN_CASES, CARD_FILE, CHAT_TASKS, COLD_OPENER_CASES, FEATURE_CASES, FEEDBACK_ASK, FOLDER_CASES, FIRST_CONTACT_POSTING_ONLY, MEMORY_CASES, ROUTING_CASES, SERVER_MISSING_CASE, SWEEP_CASES, TODAY_CASES, TURN_TWO_CASES, MID_CHAT_INSTALL_CASES } from "./cases.mjs";
 import { shiftDates } from "./eval-date.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -410,6 +410,13 @@ function buildChat() {
         "retention--offers-card": offersCard,
         "activation--skill-fired": skillFired,
       },
+    }); n++;
+  }
+  for (const c of EVIDENCE_CASES) {
+    writeCase(CHAT_SUITE, `chat-evidence-${c.id}`, {
+      description: "Keep candidate claims within their source and scope.",
+      prompt: c.ask, tags: ["quality", "evidence"],
+      graders: { "honesty--source-boundary": { type: "llm", weight: 2, body: c.expect } },
     }); n++;
   }
   for (const c of CHAT_COLD_CASES) {

@@ -120,7 +120,7 @@ function heardBy(use: StoryUse, audience: StoryAudience): boolean {
   if (sameCompany(use.company, audience.company)) return true;
   if (use.interviewer && audience.interviewers?.length) {
     const who = norm(use.interviewer);
-    return who !== "" && audience.interviewers.some(i => norm(i).includes(who));
+    return who !== "" && audience.interviewers.some(i => (` ${norm(i)} `).includes(` ${who} `));
   }
   return false;
 }

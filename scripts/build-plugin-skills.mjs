@@ -23,10 +23,17 @@
 //      plugin/directory.json (the listing description) laid over it.
 //   3. Deletes server/ and .mcp.json, and sets the version in this repo's README.
 //   4. Checks the directory's file limits: 512 files, 256 KiB per non-image file.
-//   5. Writes BUNDLE.md.
+//   5. Checks what the directory's policy scan refuses from an organization that isn't
+//      Verified (dry-run findings, 2026-12-11): only Markdown, text, JSON, YAML and images
+//      in the bundle; no shell or interpreter command in its text (a workflow that ran
+//      `node -p "require('./.claude-plugin/plugin.json')"` made plugin.json "read as a
+//      program"); and no word the scan reads as a secret ("pass `dateApplied`" read as
+//      "reads the installer's pass", which it paired with any link that sends data out).
+//   6. Writes BUNDLE.md.
 
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { execFileSync } from "node:child_process";
 
 const version = process.argv[2];
 if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) {
@@ -89,9 +96,12 @@ for (const f of skillFiles) {
   }
   writeFileSync(f, text);
 }
-cpSync(join(src, "plugin", "LICENSE"), join(ROOT, "LICENSE"));
+cpSync(join(src, "plugin", "LICENSE"), join(ROOT, "LICENSE.txt"));
+rmSync(join(ROOT, "LICENSE"), { force: true });
 cpSync(join(src, "plugin", ".claude-plugin", "icon.png"), join(ROOT, ".claude-plugin", "icon.png"));
-cpSync(join(src, "PRIVACY.md"), join(ROOT, "PRIVACY.md"));
+// The directory copy gets its own short policy: the full one names an environment variable,
+// npx and dashboard commands that a skills-only plugin doesn't have.
+cpSync(join(src, "plugin", "directory-PRIVACY.md"), join(ROOT, "PRIVACY.md"));
 
 // 2. The manifest, with the directory's own listing fields.
 const manifest = JSON.parse(readFileSync(join(src, "plugin", ".claude-plugin", "plugin.json"), "utf-8"));
@@ -106,6 +116,9 @@ writeFileSync(join(ROOT, ".claude-plugin", "plugin.json"), JSON.stringify(manife
 // 3. No local server in the directory bundle.
 rmSync(join(ROOT, "server"), { recursive: true, force: true });
 rmSync(join(ROOT, ".mcp.json"), { force: true });
+// The repository root is the submitted folder, so nothing that isn't the plugin stays in it.
+rmSync(join(ROOT, ".github"), { recursive: true, force: true });
+rmSync(join(ROOT, ".gitignore"), { force: true });
 const readme = join(ROOT, "README.md");
 for (const f of [readme, join(ROOT, "PRIVACY.md")]) {
   const home = readFileSync(f, "utf-8").match(/~\/[\w.-]*/);
@@ -129,17 +142,43 @@ if (files.length > MAX_FILES || tooBig.length) {
   tooBig.forEach((f) => console.error(`  over 256 KiB: ${relative(ROOT, f)}`));
   process.exit(1);
 }
+// 5. What the policy scan refuses from an organization that isn't Verified.
+const ACCEPTED = /\.(md|txt|json|ya?ml|png|jpe?g|gif|webp|ico)$/i;
+const SECRET_WORD = /\b(pass(e[sd]|ing)?|passwords?|passphrases?|tokens?|secrets?|api[ -]?keys?|credentials?)\b/i;
+const COMMAND = /(^|[\s`("'])(bash|sh|zsh|node|npx|npm|python3?|pip3?|curl|wget|pwsh|powershell|deno|bun|uvx|sudo)\s+[^\s]/m;
+const ENV_VAR = /\$(?!ARGUMENTS\b)[A-Z_][A-Z0-9_]*|\$\{/;
+const problems = [];
+for (const f of files) {
+  const rel = relative(ROOT, f);
+  if (!ACCEPTED.test(f)) { problems.push(`${rel}: not an accepted file type`); continue; }
+  if (!/\.(md|txt|json|ya?ml)$/i.test(f)) continue;
+  const text = readFileSync(f, "utf-8");
+  for (const [re, why] of [[SECRET_WORD, "reads as a secret"], [COMMAND, "names a shell or interpreter command"], [ENV_VAR, "names an environment variable"]]) {
+    const m = text.match(re);
+    if (m) problems.push(`${rel}: "${m[0].trim()}" ${why}`);
+  }
+}
+if (problems.length) {
+  console.error("The directory's policy scan would refuse this bundle:");
+  problems.forEach((p) => console.error(`  ${p}`));
+  process.exit(1);
+}
 const total = files.length + (files.includes(join(ROOT, "BUNDLE.md")) ? 0 : 1);
 
-// 5. Provenance.
+// 6. Provenance.
+// Link the exact source commit: release tags aren't pushed for every version.
+let sourceRef = `v${version}`;
+try {
+  sourceRef = execFileSync("git", ["-C", src, "rev-parse", "HEAD"], { encoding: "utf-8" }).trim();
+} catch {}
 writeFileSync(
   join(ROOT, "BUNDLE.md"),
   `# Where this plugin comes from
 
-Built from [v${version} in career-compass-mcp](${SOURCE_REPO}/tree/v${version}).
+Built from [v${version} in career-compass-mcp](${SOURCE_REPO}/tree/${sourceRef}).
 
-- The plugin is skills only: \`skills/\`, the icon, the manifest, LICENSE and the privacy
-  policy. There is no MCP server, no \`.mcp.json\`, and no program that runs on your
+- The plugin is skills only: \`skills/\`, the icon, the manifest, LICENSE.txt and a privacy
+  policy for this version. There is no MCP server, no \`.mcp.json\`, and no program that runs on your
   computer.
 - Each skill file is \`plugin/skills/\` at that commit with two things removed: the
   \`allowed-tools\` lists (they name the full version's MCP tools), and the passages marked

@@ -98,7 +98,7 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .msg.user{align-self:flex-end;background:var(--sunk);border-radius:14px 14px 4px 14px;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.user .cmd{display:inline-block;background:var(--rust);color:var(--onrust);border-radius:6px;padding:0 8px;font-size:13px;margin-right:6px;white-space:nowrap}
 .msg.user .att{display:block;font-size:13px;color:var(--soft);margin-top:4px}
-.msg.bot{align-self:stretch;max-width:860px}
+.msg.bot{align-self:stretch;max-width:860px;scroll-margin-top:96px}
 .msg.bot .who{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;color:var(--soft);margin-bottom:4px}
 .md>*:first-child{margin-top:0}.md p,.md ul,.md ol,.md table,.md pre,.md blockquote{margin:0 0 12px}
 .md h1,.md h2,.md h3,.md h4{margin:18px 0 8px;font-size:19px}
@@ -117,6 +117,7 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .ask{border:1px solid var(--rust);background:var(--rustbg);border-radius:12px;padding:12px 14px;margin:10px 0}
 .ask .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .ask details{margin-top:6px;font-size:14px}
+.ask .askfields{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0 0;font-size:14px}.ask .askfields div{display:contents}.ask .askfields dt{color:var(--soft)}.ask .askfields dd{margin:0;overflow-wrap:anywhere}.ask .askdiff{margin-top:8px;font-size:14px;padding:6px 8px;border-radius:8px;background:var(--paper)}.ask .askdiff.loses{border:1px solid var(--rust)}.ask .warnline{font-weight:600}
 .ask pre{white-space:pre-wrap;max-height:220px;overflow:auto;background:var(--paper);padding:8px;border-radius:8px}
 .ask.done{border-color:var(--rule);background:var(--paper)}
 .ask:focus{outline:3px solid var(--rust);outline-offset:2px}
@@ -194,6 +195,9 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 @media (max-width:760px){.pair,.today{grid-template-columns:minmax(0,1fr)}.sheet textarea{min-height:150px}}
 @media (max-width:480px){.cardsheet dl{grid-template-columns:minmax(0,1fr)}.cardsheet dt{margin-top:4px}.modal{padding:8px}.modal .in{padding:14px}}
 @media (max-width:600px){header.top{position:static}.minichips{display:none}nav.tabs button{padding:8px 10px}.brand small{display:none}.save span{display:none}.hero{padding-top:14px}.hero h1{font-size:30px}.hero p.lede{font-size:16px}.sheet textarea{min-height:108px}.go{position:sticky;bottom:0;z-index:5;background:var(--paper);padding:10px 0;margin:0;box-shadow:0 -8px 12px -8px rgba(0,0,0,.12)}}
+/* Phones: keep the pinned composer and the Keep ask from covering half the screen. */
+#keepAskInline .keepask{margin:4px 0 12px}
+@media (max-width:600px){.composer{padding:16px 0 max(8px,env(safe-area-inset-bottom))}.composer textarea{min-height:40px;max-height:28vh;padding:6px 8px}.keepask{font-size:13px;line-height:1.35;padding:8px 10px;margin-bottom:6px}.keepask .acts{width:100%}.keepask .acts .btn{flex:1}}
 .shop{margin:16px 0 4px;padding:18px 20px;border:1px solid var(--rule);border-radius:12px;background:var(--sunk)}.shop h2{font-size:24px}.shop p{max-width:70ch}.shop-sample{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--paper);border:1px solid var(--rule)}.shop-sample summary{cursor:pointer;font-weight:600}
 body.shopmode .go{position:static;box-shadow:none}
 .resume-chat{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 0;padding:10px 14px;border:1px solid var(--rule);border-radius:10px;background:var(--sunk)}
@@ -212,6 +216,8 @@ body.shopmode .go{position:static;box-shadow:none}
 .pvopts label{display:flex;gap:8px;align-items:flex-start}
 .pvopts input{margin-top:3px;width:18px;height:18px;flex:none}
 .privacy .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+/* Phones: fingers, not pointers. Small buttons get a 44px target; checkboxes a larger box. */
+@media (pointer:coarse){.btn.small{min-height:44px}input[type=checkbox],.pvopts input{width:24px;height:24px;vertical-align:-6px}.pvopts label{min-height:44px;align-items:center}.link.small{min-height:44px;padding:0 6px}}
 </style>
 </head>
 <body>
@@ -283,6 +289,7 @@ body.shopmode .go{position:static;box-shadow:none}
     </div>
   </div>
   <div class="thread" id="thread"></div>
+  <div id="keepAskInline"></div>
   <div id="live" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
 </section>
 

@@ -19,12 +19,9 @@ export function ProfileHeader({ profile, completeness }: { profile: Profile; com
         {profile.targetIndustries.map((ind) => (<Badge key={ind} variant="outline">{ind}</Badge>))}
       </div>
       <div className="flex items-center gap-4 text-sm text-text-muted">
-        {profile.salaryMin && profile.salaryMax && (<span className="font-mono">${profile.salaryMin.toLocaleString()}–${profile.salaryMax.toLocaleString()} {profile.salaryCurrency}</span>)}
-        {/* `?? true` keeps the badge showing for a profile that never answered,
-            which is what the schema default used to do before it became
-            optional. openToRelocation needs no fallback: its old default was
-            false, and undefined is falsy the same way. */}
-        {(profile.openToRemote ?? true) && <Badge variant="secondary">Remote</Badge>}
+        {profile.salaryMin !== undefined && <span>Minimum {profile.salaryMin.toLocaleString()} {profile.salaryCurrency || "(currency unknown)"}</span>}
+        {profile.salaryMax !== undefined && <span>Maximum {profile.salaryMax.toLocaleString()} {profile.salaryCurrency || "(currency unknown)"}</span>}
+        {profile.openToRemote === true && <Badge variant="secondary">Remote</Badge>}
         {profile.openToRelocation && <Badge variant="secondary">Open to relocation</Badge>}
       </div>
     </div>

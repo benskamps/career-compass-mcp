@@ -24,7 +24,6 @@ setClaimHolderLabel("dashboard");
 // every profile mutator starts from the same shape rather than re-declaring it.
 const DEFAULT_PROFILE: Profile = {
   name: "", summary: "", targetRoles: [], targetIndustries: [], targetCompanySize: [],
-  salaryCurrency: "USD", openToRemote: true, openToRelocation: false,
 };
 
 export async function checkForData(): Promise<boolean> {
@@ -42,8 +41,8 @@ export async function saveTargets(data: {
 }
 
 export async function saveSalaryPrefs(data: {
-  salaryMin?: number; salaryMax?: number; salaryCurrency: string;
-  openToRemote: boolean; openToRelocation: boolean; noticePeriod?: string;
+  salaryMin?: number; salaryMax?: number; salaryCurrency?: string;
+  openToRemote?: boolean; openToRelocation?: boolean; noticePeriod?: string;
 }): Promise<void> {
   await mutateCareerSection("profile", (current) => ({ ...(current ?? DEFAULT_PROFILE), ...data }));
 }

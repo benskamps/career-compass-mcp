@@ -10,6 +10,11 @@ import { normalizeName } from "./names.js";
  */
 export const INFERRED_TAG = "(Claude's inference — a hypothesis, not a fact about the user)";
 
+export function originLabel(entry: JournalEntry): string {
+  if (entry.origin === "user_said") return "";
+  return entry.origin === "inferred" ? ` ${INFERRED_TAG}` : " (source not recorded; confirm before using as a fact)";
+}
+
 /** Same normalization `findApplication` uses: "Veridian Health, Inc." ≈ "veridian health". */
 export function normCompany(name: string): string {
   return normalizeName(name, "company");
@@ -21,7 +26,7 @@ export function formatJournalLine(e: JournalEntry): string {
   const who = [e.company, e.role].filter(Boolean).join(" — ");
   const tags = e.signals.length ? ` _[${e.signals.join(", ")}]_` : "";
   const mood = e.sentiment ? ` (${e.sentiment})` : "";
-  const inferred = e.origin === "inferred" ? ` ${INFERRED_TAG}` : "";
+  const inferred = originLabel(e);
   return `- ${day} · **${e.type}**${who ? ` · ${who}` : ""} — ${e.summary}${tags}${mood}${inferred}`;
 }
 
@@ -80,7 +85,7 @@ export function formatSignalDigest(
     parts.push(`The first ${companyCount === 1 ? "entry is" : `${companyCount} entries are`} about ${company!.trim()}.`);
   }
   parts.push("", ...lines);
-  if (recurring.length) parts.push("", `**Recurring signals:** ${recurring.join(", ")}`);
+  if (recurring.length) parts.push("", `**Recurring signals:** ${recurring.join(", ")}. Counts include journal hypotheses and entries without a source; verify against user evidence before using one in a draft.`);
 
   return parts.join("\n") + "\n";
 }

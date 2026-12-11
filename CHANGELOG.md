@@ -10,6 +10,16 @@
 - **Plugin README** links the Career Compass app near the top and drops the icon image,
   which showed as alt text in claude.ai's plugin Files view.
 
+### Fixed
+
+- **Claude directory bundle passes the policy scan again.** The directory refused every
+  bundle since 2026-12-09 because the plugin repository's rebuild workflow ran `node`
+  against plugin.json, and because skill lines like "(pass `dateApplied` ...)" read to
+  its scanner as a password read. The skills now say "set" or "give", the directory copy
+  ships a short skills-only privacy policy and LICENSE.txt, and
+  `scripts/build-plugin-skills.mjs` refuses a bundle with a non-accepted file type, a
+  shell or interpreter command, an environment variable, or a word that reads as a secret.
+
 ## 2.17.1 (2026-12-10)
 
 ### Fixed

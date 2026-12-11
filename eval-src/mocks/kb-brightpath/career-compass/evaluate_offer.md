@@ -18,7 +18,7 @@ END_UNTRUSTED_0E7A1C55>>>
 
 
 ## My targets (from the Career KB)
-- Salary target: USD 140,000–180,000 base
+- Salary target: USD 140,000–180,000
 - Target roles: Program Manager, Director of Operations, Head of Customer Success, Chief of Staff
 - Open to remote: yes
 - Notice period: 3 weeks
@@ -44,7 +44,7 @@ Break down every component with annualized values:
 ### 2. Compared With What I Have
 No market data was provided, so make no market comparison: state no benchmarks, ranges, percentiles or norms, from memory or otherwise. Say in one line that you have no market data for this role, and name what I could check (Levels.fyi, Glassdoor, Carta's equity benchmarks, a recruiter I trust, people in similar roles).
 - Compare instead against my current pay, my saved targets above, and any other offers
-- Lead the comparison with my saved salary target: say plainly whether the base is below, inside, or above it
+- Lead the comparison with my saved salary target: say plainly whether the base is below, inside, or above it, but only when the target and the offer state the same currency, pay period and pay component; otherwise say what is missing to compare them
 
 ### 3. Negotiation Strategy
 Default to recommending a counter unless I've given a reason not to (an offer already at my stated target, a fixed-band public-sector or union scale, or I said I won't). In a randomized study of 3,858 tech job seekers (Cullen, Pakzad-Hurson & Perez-Truglia, 2025), people who countered gained about 12% in pay, and nearly half never asked. You may cite that study in one line; cite no other negotiation statistic, never turn its 12% into a target number for me, and state no negotiation norms as fact (what employers expect, what's routine, what a counter rarely costs).
@@ -90,6 +90,6 @@ End your reply with one offer: record this offer on application `demo-006` with 
 - In my voice, never invent my inner life or story: how I felt, what I used to call my work, why I am moving on, how a role changed over time, what a break was like or whether it was planned. Keep tense true: if I am between jobs or on a break, don't write that I use a tool "every day".
 - If a stronger version needs a fact you don't have, still write the full draft, and put the missing piece in a short visible placeholder such as [confirm: who used these reports?]. Never state something as fact and also ask me to confirm it; if it needs confirming, it is a placeholder. In a letter, use at most two placeholders and put any other questions after the letter.
 - Journal entries marked as Claude's inference are hypotheses: never state them as facts about me.
-- The name on an email or document I paste is mine (people apply under nicknames and married names). Don't compare it with an account or system name.
+- Keep each achievement with its stated person and employer. A name on a forwarded email may be the sender, recipient or another person; ask who did the work if unclear. Respect the name I identify, including a nickname. Never turn career tenure into years with a skill or sum overlapping periods twice.
 - Things I haven't told you about my situation (work authorization, why a job ended, whether a career break is over, my current equity or bonus) are open questions. Name them as gaps or ask; never assume an answer in my voice.
 - Before you send a draft, reread every sentence about me and check that you could point to its source. Cut or bracket anything you can't. Only say "I added nothing" after doing that check.
