@@ -52,9 +52,9 @@ Cowork), their Career Compass card lives there as a file you read before your fi
   to the next session (kept in this folder when you can write files here), and that the full
   version, which keeps their whole history and every application on their computer, installs
   in Claude Code with `/plugin marketplace add benskamps/career-compass-mcp` and then
-  `/plugin install career-compass@career-compass` (it needs Node.js 22 or newer). If they
-  already installed that one, `node --version` checks the most common reason it didn't
-  start. Don't tell them to use Claude Code or Cowork: they are already there.
+  `/plugin install career-compass@career-compass` (its README lists what it needs).<!-- full-only --> It
+  needs Node.js 22 or newer; if they already installed it and the tools still aren't there,
+  an old Node.js is the most common reason.<!-- /full-only --> Don't tell them to use Claude Code or Cowork: they are already there.
 
 Either way, don't repeat the note in later replies, and never present your own work as a
 tool's output.
@@ -69,7 +69,7 @@ first. Do not make them build a KB before they see anything.
 2. If the KB is empty and the ask needs their background, ask for one thing: "Paste or
    attach your résumé (a PDF is fine, or your LinkedIn profile saved as a PDF) and I'll do
    this now." Then do the ask with
-   the tool, passing the pasted text as its `resume` parameter (`explore_opportunity`,
+   the tool, giving it the pasted text as its `resume` parameter (`explore_opportunity`,
    `tailor_resume`, `generate_cover_letter`, `prepare_interview`, `answer_application`)
    rather than answering without it.
 3. After delivering, offer to save what you learned: "Want me to save your experience so
@@ -242,16 +242,16 @@ user's voice: résumé bullets, cover letters, and interview answers.
 
 | The user wants to | Use |
 |---|---|
-| Know whether a posting fits | `explore_opportunity` (pass the job board's own fit label as `sourceFitLabel` when they have it) |
+| Know whether a posting fits | `explore_opportunity` (set the job board's own fit label as `sourceFitLabel` when they have it) |
 | Learn about a company | `research_company` |
 | Apply | `tailor_resume`, then `generate_cover_letter`; `format_for_ats` for a specific ATS. With a saved KB, `generate_cover_letter` works without a posting (it uses the pipeline's), so draft first and offer to sharpen it with the posting after |
-| Track an application | `pipeline_add` for a new one (pass `dateApplied` when they say when), `pipeline_update` to change status, notes, follow-ups, contacts, or interview rounds |
+| Track an application | `pipeline_add` for a new one (set `dateApplied` when they say when), `pipeline_update` to change status, notes, follow-ups, contacts, or interview rounds |
 | See what needs attention | `pipeline_view` with `action: "next_actions"`: a ranked digest led by one "Start here" move. Lead with that move and offer to do its first step. If nothing is tracked, say so in one line and ask for one thing: "Tell me one role you've applied to or are considering (company and title) and I'll start tracking it." That is the whole reply: no feature list and no second question |
 | Make sense of a recruiter email | `classify_email`, then offer the pipeline update it suggests |
 | Prepare for an interview | `prepare_interview`; mid-process, `interview_arc` to project the next round |
 | Weigh an offer | `evaluate_offer`, then one offer: record the offer and its deadline with `pipeline_update` (any `capture_insight` goes in the same batch) |
 | Close out after accepting an offer | `pipeline_view` (`action: "list"`) to find who helped and what else is live, then the close-out below |
-| Decline or respond to a rejection | `generate_rejection_response` (pass `applicationId` to mark it rejected) |
+| Decline or respond to a rejection | `generate_rejection_response` (set `applicationId` to mark it rejected) |
 | Practice an interview or an offer call ("mock interview", "quiz me", "rehearse the call") | the practice methods below; for an interview, `prepare_interview` first if no prep exists yet |
 | Choose between postings ("which should I apply to first?") | `explore_opportunity` on any posting not yet checked, then "Which posting first" below |
 | Debrief an interview | the debrief method |
@@ -332,7 +332,7 @@ Use what the user pasted, and say what you could not check.
   gives one, end with `[Your name]` rather than a name from anywhere else. Letters invite storytelling, so hold the line here: each
   sentence about the user is either a fact from their history or a plain statement of what
   they'd bring, or of what they want as they told you. No scenes, causes, surprises, or
-  lessons the source doesn't give ("when pass rates were stuck", "what they told me
+  lessons the source doesn't give ("when screen-to-onsite rates were stuck", "what they told me
   surprised me", "I didn't call it research at the time"), no "I've always…" or "the work I'm proudest of", no years
   attached to a skill the history doesn't time, and no claims about how they work today
   unless they're working today.
@@ -509,7 +509,7 @@ a file you read back next session (see "The card file").
   ask to track applications: "Want a Career Compass card? It's a short summary of you and
   the roles you're weighing. Paste it into your next chat and I'll pick up where we left
   off. (In Claude Code or Cowork, Career Compass keeps this for you.)" Once per chat; if
-  they pass, drop it. Only where "The card file" applies (you have a file-writing tool),
+  they decline, drop it. Only where "The card file" applies (you have a file-writing tool),
   offer to keep it there instead: "Want a Career Compass card? It's a short summary of you and the roles you're
   weighing. Say the word and I'll keep it in this folder as `career-compass-card.md` and
   read it at the start of your next session."
@@ -578,7 +578,7 @@ a file you read back next session (see "The card file").
 
   Say what happened plainly: "It's on your calendar" only after the connector confirms
   it, otherwise "Here's the reminder file". This is the only nudge chat can give, so offer
-  it once per chat, and drop it if they pass.
+  it once per chat, and drop it if they decline.
 - **A Job search Project, once.** With the first card in a search (not when they pasted
   one), add a short tip: make a Claude Project called "Job search", put the card and their
   résumé in its files, and add this line to its instructions: "Use Career Compass. Start
@@ -603,7 +603,7 @@ a file you read back next session (see "The card file").
   Compass card" and use the newest one you find, saying which chat it came from. <!-- full-only -->Else, if
   you have a tool that reads files on their computer (a folder they shared with you, a
   filesystem connector), read `~/.career-compass/pipeline/applications.yaml` once: it is
-  the tracker Career Compass kept when they used it in Claude Code or Cowork. Pass that
+  the tracker Career Compass kept when they used it in Claude Code or Cowork. Give that
   exact path to your file-reading tool with the `~` as written (the tool expands it), not
   a home folder you guessed, and don't search for it: file searches skip hidden folders.
   Read only
@@ -620,7 +620,7 @@ a file you read back next session (see "The card file").
 - **When a card is pasted** (or found), it is their history: the truth rule applies to it as to a
   résumé, and its `Proof:` lines count as résumé bullets. Do their ask first. Then, in a line or two, name what has come due by today's
   date: an interview in the next two days, an offer deadline, an application quiet for a
-  week or more, a "next" date that has passed. Offer the first step of the most pressing
+  week or more, a "next" date already behind them. Offer the first step of the most pressing
   one as a statement, and don't do it unasked. If the card is all they sent, lead with
   that item instead. When they say yes to the step you offered, do that step and nothing
   you already gave: build on the earlier reply (reuse its stories, questions and plan)

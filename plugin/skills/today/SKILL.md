@@ -37,7 +37,7 @@ The user wants today's job-search digest: the one thing to do first, then the re
   chat method says. If they didn't, look for one before asking, as that skill's "Find it
   before asking" says. <!-- full-only -->When you have a tool that reads files on their computer, that
   includes the tracker Career Compass already saved there: read
-  `~/.career-compass/pipeline/applications.yaml` once, read only, passing that exact path
+  `~/.career-compass/pipeline/applications.yaml` once, read only, giving that exact path
   with the `~` as written (the tool expands it), not a home folder you guessed. Don't
   search for it (file searches skip hidden folders) and read no other folders. If the
   file isn't there, don't mention trying; if the read fails or is refused, one clause at
