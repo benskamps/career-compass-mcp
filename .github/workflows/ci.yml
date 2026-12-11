@@ -53,6 +53,15 @@ jobs:
       - name: Run npm-pack leak guard
         run: npm run pack:guard
 
+      # Builds the Claude directory bundle into a scratch copy of the plugin repo, so a
+      # skill edit that the directory's policy scan would refuse (a shell command, an env
+      # var, a word it reads as a secret) fails here instead of after a push there.
+      - name: Directory bundle policy guard
+        run: |
+          git clone --depth 1 https://github.com/benskamps/career-compass-plugin "$RUNNER_TEMP/plugin"
+          cd "$RUNNER_TEMP/plugin"
+          CC_SOURCE_DIR="$GITHUB_WORKSPACE" node "$GITHUB_WORKSPACE/scripts/build-plugin-skills.mjs" "$(node -p "require('$GITHUB_WORKSPACE/package.json').version")"
+
   # Windows is where people run this, and Linux CI never saw what broke there:
   # CRLF checkouts (the privacy build spun forever, front matter went unparsed)
   # and "\" in printed paths. Tests only; the leak guard is OS-independent.
