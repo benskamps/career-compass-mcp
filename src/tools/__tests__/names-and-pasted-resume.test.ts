@@ -42,6 +42,15 @@ describe("company and role names", () => {
     expect(sameCompany("Company", "Corp")).toBe(false);
   });
 
+  it("strips stacked suffixes, and long names stay fast", () => {
+    expect(normalizeName("Acme Co., Inc.", "company")).toBe("acme");
+    expect(normalizeName("Acme Holdings Ltd", "company")).toBe("acme holdings");
+    const t = Date.now();
+    expect(normalizeName("A" + " co".repeat(50000) + " x", "company")).toMatch(/ x$/);
+    expect(normalizeName("A" + " co".repeat(50000), "company")).toBe("a");
+    expect(Date.now() - t).toBeLessThan(500);
+  });
+
   it("roles match on words, not punctuation", () => {
     expect(sameRole("Sr. PM", "sr pm")).toBe(true);
     expect(sameRole("Senior PM", "PM")).toBe(false);
