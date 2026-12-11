@@ -49,22 +49,25 @@ jobs:
       - name: Check the suite is current
         run: npx vitest run --config vitest.config.ts src/__tests__/eval-suite-truth.test.ts
 
+      - name: Stage the plugin next to the suites
+        run: npm run eval:stage
+
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code
 
       # Exit code 1 means a case scored below 1.0, which is expected while the
       # scores are being climbed; the scoreboard is the result, not the exit code.
       - name: Activation (trigger prompts)
-        run: claude plugin eval plugin --eval-dir evals-chat --tag trigger --ablation none $EVAL_FLAGS --max-cost-usd 25 --json trigger.json || true
+        run: claude plugin eval eval-plugin --eval-dir evals-chat --tag trigger --ablation none $EVAL_FLAGS --max-cost-usd 25 --json trigger.json || true
 
       - name: Quality on Claude.ai (no tools)
-        run: claude plugin eval plugin --eval-dir evals-chat --tag quality $EVAL_FLAGS --max-cost-usd 40 --json chat.json || true
+        run: claude plugin eval eval-plugin --eval-dir evals-chat --tag quality $EVAL_FLAGS --max-cost-usd 40 --json chat.json || true
 
       - name: Quality on Claude Code and Cowork (tools)
-        run: claude plugin eval plugin --tag quality $EVAL_FLAGS --max-cost-usd 40 --json tools.json || true
+        run: claude plugin eval eval-plugin --tag quality $EVAL_FLAGS --max-cost-usd 40 --json tools.json || true
 
       - name: Finding roles with live search
-        run: claude plugin eval plugin --eval-dir evals-chat --tag live-search --ablation none --allow-tools WebSearch WebFetch $EVAL_FLAGS --max-cost-usd 10 --json find-web.json || true
+        run: claude plugin eval eval-plugin --eval-dir evals-chat --tag live-search --ablation none --allow-tools WebSearch WebFetch $EVAL_FLAGS --max-cost-usd 10 --json find-web.json || true
 
       - name: Scoreboard
         run: node eval-src/scoreboard.mjs trigger.json chat.json tools.json find-web.json | tee -a "$GITHUB_STEP_SUMMARY"
@@ -78,5 +81,5 @@ jobs:
             chat.json
             find-web.json
             tools.json
-            plugin/evals/results/
-            plugin/evals-chat/results/
+            eval-plugin/evals/results/
+            eval-plugin/evals-chat/results/

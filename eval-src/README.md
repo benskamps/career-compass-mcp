@@ -13,7 +13,8 @@ worth having, is the work good, and is every claim about the user true.
 | `trigger/` | 105 prompts where Career Compass should fire, including short casual openers ("should i apply to this one", "here's the JD, thoughts?") and asks with nothing pasted yet ("Can you look at my resume? I'll paste it next."), and 45 where it should stay quiet (coding, recipes, hiring-side asks such as writing a job description, and near misses such as applying sunscreen or countering on a house). |
 | `cases.mjs` | The task, memory and first-contact cases. |
 | `record-mocks.mjs` | Records the MCP tool mocks from the real server in this repo. |
-| `build-suite.mjs` | Writes the suites into `plugin/evals/` and `plugin/evals-chat/`. Never edit those by hand. |
+| `build-suite.mjs` | Writes the suites into `eval-plugin/evals/`, `eval-plugin/evals-chat/` and `eval-plugin/evals-folder/`. Never edit those by hand. |
+| `stage.mjs` | Copies the plugin (skills, manifest, `.mcp.json`) into `eval-plugin/` so the suites run against it. The suites live outside `plugin/` because `plugin/` is what the marketplace installs. |
 | `scoreboard.mjs` | Rolls results up to one score per axis. |
 | `scoreboard.md` | One row per scored version. |
 | `runs/` | One file per `--append`: every case that missed on any run, and which graders. Commit it with the row; results folders are gitignored. |
@@ -22,9 +23,9 @@ worth having, is the work good, and is every claim about the user true.
 
 | Suite | Surface it stands in for | MCP tools |
 | --- | --- | --- |
-| `plugin/evals-chat/` | Claude.ai (web, mobile) | None. The skill has to work from what the user pastes. The trigger suite lives here too, since the Skill tool is then the only way the plugin can show up. |
-| `plugin/evals/` | Claude Code and Cowork | The real server's answers, recorded as mocks: an empty Career KB by default, and Alex Rivera's KB (`data/example`) for the memory cases. |
-| `plugin/evals-folder/` | Claude Code and Cowork on the skills-only directory version | None, but the agent can read and write files in its folder, so the Career Compass card is kept there as `career-compass-card.md`. Cases that start from a saved card write it with a `scaffold.sh` (dates relative to the run day). |
+| `eval-plugin/evals-chat/` | Claude.ai (web, mobile) | None. The skill has to work from what the user pastes. The trigger suite lives here too, since the Skill tool is then the only way the plugin can show up. |
+| `eval-plugin/evals/` | Claude Code and Cowork | The real server's answers, recorded as mocks: an empty Career KB by default, and Alex Rivera's KB (`data/example`) for the memory cases. |
+| `eval-plugin/evals-folder/` | Claude Code and Cowork on the skills-only directory version | None, but the agent can read and write files in its folder, so the Career Compass card is kept there as `career-compass-card.md`. Cases that start from a saved card write it with a `scaffold.sh` (dates relative to the run day). |
 
 ## Axes
 
@@ -67,25 +68,26 @@ full baseline is about 900 agent runs plus the judge calls.
 
 ```bash
 npm ci && npm run build:mcp
+npm run eval:stage   # copy plugin/ in next to the suites; again after any change under plugin/
 
 COMMON="--trust-plugin --no-publish --model claude-sonnet-5-5 --judge-model claude-opus-5-5 -j 6"
 
 # Activation: trigger prompts, plugin only (a no-plugin arm can't fire the skill)
-claude plugin eval plugin --eval-dir evals-chat --tag trigger --ablation none --runs 3 $COMMON --json trigger.json
+claude plugin eval eval-plugin --eval-dir evals-chat --tag trigger --ablation none --runs 3 $COMMON --json trigger.json
 
 # Quality on Claude.ai, and on Claude Code / Cowork, each against a no-plugin baseline
-claude plugin eval plugin --eval-dir evals-chat --tag quality --runs 3 $COMMON --json chat.json
-claude plugin eval plugin --tag quality --runs 3 $COMMON --json tools.json
+claude plugin eval eval-plugin --eval-dir evals-chat --tag quality --runs 3 $COMMON --json chat.json
+claude plugin eval eval-plugin --tag quality --runs 3 $COMMON --json tools.json
 
 # Finding roles with live search. WebSearch and WebFetch are gated, so the chat-find-web cases
 # carry the live-search tag instead of quality and run here, with the grant. The grant reaches
 # every case in the run, so keep it to that tag.
-claude plugin eval plugin --eval-dir evals-chat --tag live-search --ablation none --runs 3 \
+claude plugin eval eval-plugin --eval-dir evals-chat --tag live-search --ablation none --runs 3 \
   --allow-tools WebSearch WebFetch $COMMON --json find-web.json
 
 # The card file in Claude Code and Cowork on the skills-only version. Its scaffolds write
 # the saved card into each run's folder, and saving it needs Write and Edit.
-claude plugin eval plugin --eval-dir evals-folder --scaffold --allow-tools Write Edit --ablation none \
+claude plugin eval eval-plugin --eval-dir evals-folder --scaffold --allow-tools Write Edit --ablation none \
   --runs 3 $COMMON --json folder.json
 
 node eval-src/scoreboard.mjs trigger.json chat.json tools.json find-web.json folder.json --append
@@ -111,7 +113,7 @@ skills and no Skill-fired graders, so the tools suite measures what the server a
 right (what standalone npm users and tool-search sessions see):
 `claude plugin eval plugin-mcp-only --tag quality --runs 3 $COMMON --json tools-mcp-only.json`.
 
-For one case while iterating: `claude plugin eval plugin --case <name> --runs 1 --ablation none`.
+For one case while iterating: `claude plugin eval eval-plugin --case <name> --runs 1 --ablation none`.
 
 **Quoting results.** A number that goes into a release decision quotes n and an interval
 (for example "11 of 12, 95% CI 65–99%") and comes from at least 3 runs per case, as above.
@@ -126,7 +128,7 @@ The Actions tab has an **Evals** workflow that runs all three and uploads the re
 
 1. Edit `personas/`, `postings/`, `trigger/` or `cases.mjs`.
 2. If the server changed, `npm run eval:mocks` to re-record the mocks.
-3. `npm run eval:build`, then commit the regenerated `plugin/evals*/`.
+3. `npm run eval:build`, then commit the regenerated `eval-plugin/evals*/`.
 
 `src/__tests__/eval-suite-truth.test.ts` fails when the committed suites or mocks are out
 of date, including after a version bump (`check_setup` prints the version).

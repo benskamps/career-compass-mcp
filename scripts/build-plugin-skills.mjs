@@ -101,7 +101,7 @@ rmSync(join(ROOT, "LICENSE"), { force: true });
 cpSync(join(src, "plugin", ".claude-plugin", "icon.png"), join(ROOT, ".claude-plugin", "icon.png"));
 // The directory copy gets its own short policy: the full one names an environment variable,
 // npx and dashboard commands that a skills-only plugin doesn't have.
-cpSync(join(src, "plugin", "directory-PRIVACY.md"), join(ROOT, "PRIVACY.md"));
+cpSync(join(src, "directory", "PRIVACY.md"), join(ROOT, "PRIVACY.md"));
 
 // 2. The manifest, with the directory's own listing fields.
 const manifest = JSON.parse(readFileSync(join(src, "plugin", ".claude-plugin", "plugin.json"), "utf-8"));
