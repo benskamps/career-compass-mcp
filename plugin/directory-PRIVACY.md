@@ -23,6 +23,16 @@ If you ask Claude to keep your Career Compass card as a file in a folder you wor
 Claude Code or Cowork, that file is yours, on your computer, and you can open, edit or
 delete it at any time. Nothing else is written anywhere by Career Compass.
 
+Some skills use what Claude can already reach, only when you ask:
+
+- **Sweep** reads job-search mail and calendar invites through a mail or calendar
+  connector you connected in Claude yourself, and changes nothing without your yes. It
+  never sends email.
+- **Find** searches the web for open roles when Claude has web search turned on.
+- **Feedback** drafts a short report with your personal details taken out, shows you every
+  word, and gives you a link to a GitHub issue form. Nothing is sent unless you open that
+  link and submit the form yourself, under your own GitHub account.
+
 ## Data retention and sharing
 
 None on our side. We do not receive, share, sell, rent, or disclose your data. There are no
