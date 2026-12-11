@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Smaller install from the Career Compass marketplace.** The plugin folder now ships
+  19 files (skills, manifest, README, license) instead of 1,464. The eval suites moved
+  from `plugin/` to `eval-plugin/`; `npm run eval:stage` copies the plugin in before a run.
+- **Plugin README** links the Career Compass app near the top and drops the icon image,
+  which showed as alt text in claude.ai's plugin Files view.
+
 ## 2.17.1 (2026-12-10)
 
 ### Fixed

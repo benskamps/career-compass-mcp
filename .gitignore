@@ -46,10 +46,15 @@ Thumbs.db
 .visual/
 
 # Eval run output (claude plugin eval)
-plugin/evals/results/
-plugin/evals-chat/results/
+eval-plugin/evals/results/
+eval-plugin/evals-chat/results/
+eval-plugin/evals-folder/results/
 plugin-mcp-only/
-plugin/evals-folder/results/
+# The plugin copied in by npm run eval:stage
+eval-plugin/skills/
+eval-plugin/.claude-plugin/
+eval-plugin/.mcp.json
+eval-plugin/LICENSE
 
 # Career Compass artifact page (built by npm run build:artifact)
 artifact/dist/

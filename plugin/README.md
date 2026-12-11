@@ -1,7 +1,5 @@
 # Career Compass
 
-![Career Compass icon](.claude-plugin/icon.png)
-
 **Honest fit checks for any job posting, and drafts built on your real work.**
 
 Paste a job posting and your résumé, and ask **"Do I fit this?"** You get a straight
@@ -14,6 +12,11 @@ application. You'll know whether to apply and what to fix first. No setup, no ac
 **[Add Career Compass to Claude](https://claude.ai/customize/plugins/id/d064245b-6e22-4c7d-a5f3-e70b926fa474%40anthropic-plugin-directory?via=directory)** (opens its page in the Claude directory),
 or in the Claude app or on claude.ai open **Customize → Plugins**, search for
 **Career Compass**, and add it. That's the whole install.
+
+**Rather not install anything?** [Open the Career Compass app](https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM),
+a page in Claude that runs the same fit check, tracker, résumé tailoring and interview prep.
+Choose **Make your own** if asked, for a private copy that starts empty. It works in Claude
+on the web and in the desktop app, not yet in Claude's phone apps.
 
 | Where | What you get |
 |---|---|

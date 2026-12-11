@@ -2,12 +2,12 @@
 // Generates the plugin's eval suites from eval-src/. Do not edit the generated
 // files by hand; edit eval-src/ and run `npm run eval:build`.
 //
-//   plugin/evals/       Claude Code and Cowork: the MCP server is there (answered from
+//   eval-plugin/evals/       Claude Code and Cowork: the MCP server is there (answered from
 //                       recorded mocks), with an empty Career KB unless a case says otherwise
-//   plugin/evals-chat/  Claude.ai: no MCP tools at all, so the skill has to work from
+//   eval-plugin/evals-chat/  Claude.ai: no MCP tools at all, so the skill has to work from
 //                       what the user pastes. Also holds the trigger suite, since the
 //                       Skill tool is then the only way the plugin can show up.
-//   plugin/evals-folder/ Claude Code or Cowork on the skills-only directory version: no
+//   eval-plugin/evals-folder/ Claude Code or Cowork on the skills-only directory version: no
 //                       MCP tools, but the agent reads and writes files in its folder, so
 //                       the Career Compass card is kept there. Needs --scaffold and
 //                       --allow-tools Write Edit (see eval-src/README.md).
@@ -22,7 +22,7 @@ import { shiftDates } from "./eval-date.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..");
 // EVAL_SUITE_ROOT lets the sync test generate into a scratch folder and compare.
-const OUT = process.env.EVAL_SUITE_ROOT ?? join(repo, "plugin");
+const OUT = process.env.EVAL_SUITE_ROOT ?? join(repo, "eval-plugin");
 const TOOLS_SUITE = join(OUT, "evals");
 const CHAT_SUITE = join(OUT, "evals-chat");
 const FOLDER_SUITE = join(OUT, "evals-folder");
