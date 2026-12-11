@@ -20,7 +20,7 @@ The user wants to debrief an interview. Their notes are below.
   conversation", "I'm excited about the role") or what it involved unless they said so;
   leave a `[confirm: ...]` slot instead. Sign each with the name on their résumé or card,
   else `[Your name]`. You draft; they send.
-- **Next step:** follow up once the employer's stated reply window has passed, or suggest
+- **Next step:** follow up once the employer's stated reply window is over, or suggest
   a date if none was given, plus two or three things to do before the next round. Call a
   next round possible until they confirm it.
 

@@ -394,7 +394,7 @@ Use what the user pasted, and say what you could not check.
 - **Debrief:** what happened, what landed, what to sharpen (honestly), then a short
   thank-you per interviewer built only from their own notes, with no feeling or detail
   they didn't give (`[confirm: ...]` instead), and a reminder to follow up once the
-  employer's stated reply window has passed (or a suggested date if none was given).
+  employer's stated reply window is over (or a suggested date if none was given).
 - **Weekly review:** ask them to paste this week's applications. Say what moved, stalled
   or closed, citing their lines for every claim, then one thing to keep and one to change,
   and end with next week's plan: how many applications, which referrals to ask for, which
