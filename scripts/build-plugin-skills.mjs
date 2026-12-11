@@ -33,6 +33,7 @@
 
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { execFileSync } from "node:child_process";
 
 const version = process.argv[2];
 if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) {
@@ -165,11 +166,16 @@ if (problems.length) {
 const total = files.length + (files.includes(join(ROOT, "BUNDLE.md")) ? 0 : 1);
 
 // 6. Provenance.
+// Link the exact source commit: release tags aren't pushed for every version.
+let sourceRef = `v${version}`;
+try {
+  sourceRef = execFileSync("git", ["-C", src, "rev-parse", "HEAD"], { encoding: "utf-8" }).trim();
+} catch {}
 writeFileSync(
   join(ROOT, "BUNDLE.md"),
   `# Where this plugin comes from
 
-Built from [v${version} in career-compass-mcp](${SOURCE_REPO}/tree/v${version}).
+Built from [v${version} in career-compass-mcp](${SOURCE_REPO}/tree/${sourceRef}).
 
 - The plugin is skills only: \`skills/\`, the icon, the manifest, LICENSE.txt and a privacy
   policy for this version. There is no MCP server, no \`.mcp.json\`, and no program that runs on your
