@@ -1,9 +1,14 @@
 # Changelog
 
-## Unreleased
+## 2.17.2 (2026-12-11)
 
 ### Changed
 
+- **Claims stay tied to their sources.** Skills and tools keep unconfirmed career facts,
+  pay and applications out of what they state, and unanswered dashboard preferences stay
+  unknown (from the Codex truth audit, #146).
+- **Shortlist before applying.** The dashboard's Add a role form starts at considering with
+  no date filled in and labels the date by stage.
 - **Smaller install from the Career Compass marketplace.** The plugin folder now ships
   19 files (skills, manifest, README, license) instead of 1,464. The eval suites moved
   from `plugin/` to `eval-plugin/`; `npm run eval:stage` copies the plugin in before a run.

@@ -2,21 +2,21 @@
 
 **Rounds recorded:** 2
 **Journal entries linked to this process:** 2
-**Next round:** panel on 2026-12-11 with David Kim, Head of Clinical Ops, VP Engineering (on the board; not yet happened)
+**Next round:** panel on 2026-12-12 with David Kim, Head of Clinical Ops, VP Engineering (on the board; not yet happened)
 
 **Application context:**
 - Status: interviewing
-- Applied: 2026-11-25
+- Applied: 2026-11-26
 - Posting: https://veridianhealth.com/careers/director-operations
 - Salary range on file: USD 155,000–185,000
 - Known contacts: Rachel Torres (Talent Acquisition Partner), David Kim (Chief Operating Officer)
-- Running notes: [2026-11-25] Tailored resume to emphasize healthcare ops experience. Used 'capacity optimization' framing from their JD. · [2026-11-30] Great phone screen. Rachel mentioned they want someone who can 'speak clinical AND exec.' Strong fit signal. · [2026-12-07] Panel confirmed. David Kim background: ex-McKinsey, 12 years hospital ops.
+- Running notes: [2026-11-26] Tailored resume to emphasize healthcare ops experience. Used 'capacity optimization' framing from their JD. · [2026-12-01] Great phone screen. Rachel mentioned they want someone who can 'speak clinical AND exec.' Strong fit signal. · [2026-12-08] Panel confirmed. David Kim background: ex-McKinsey, 12 years hospital ops.
 
 ## The Arc So Far
-- **Signal — fit_signal** (2026-11-23) — Strong ops-scale and process match for the role; the thin spot is clinical/healthcare domain depth. _[ops-scale, healthcare-domain]_ (neutral) (source not recorded; confirm before using as a fact)
-- **Round — phone screen** (2026-11-30) · interviewers: Rachel Torres · outcome: Passed — advancing to panel
-- **Signal — interview_insight** (2026-11-30) — Capacity-optimization story landed well; stumbled on a regulatory/compliance question. _[stakeholder-management, healthcare-domain]_ (neutral) (source not recorded; confirm before using as a fact)
-- **Round — panel** (2026-12-11) · interviewers: David Kim, Head of Clinical Ops, VP Engineering · outcome: not recorded · notes: 90-minute panel. Prep STAR stories around cross-functional change management.
+- **Signal — fit_signal** (2026-11-24) — Strong ops-scale and process match for the role; the thin spot is clinical/healthcare domain depth. _[ops-scale, healthcare-domain]_ (neutral) (source not recorded; confirm before using as a fact)
+- **Round — phone screen** (2026-12-01) · interviewers: Rachel Torres · outcome: Passed — advancing to panel
+- **Signal — interview_insight** (2026-12-01) — Capacity-optimization story landed well; stumbled on a regulatory/compliance question. _[stakeholder-management, healthcare-domain]_ (neutral) (source not recorded; confirm before using as a fact)
+- **Round — panel** (2026-12-12) · interviewers: David Kim, Head of Clinical Ops, VP Engineering · outcome: not recorded · notes: 90-minute panel. Prep STAR stories around cross-functional change management.
 
 ## Stories Already Told in This Process
 _None recorded. Saved stories carry a usedWith list; nothing in it matches this process yet._
@@ -42,11 +42,11 @@ None saved yet. If the draft needs one of these topics and it isn't here (why I'
 Patterns captured from real interactions. Weave in recurring **strengths**; be mindful of noted **gaps/patterns**. Treat as context — don't fabricate claims from these.
 The first 2 entries are about Veridian Health.
 
-- 2026-11-30 · **interview_insight** · Veridian Health — Director of Operations — Capacity-optimization story landed well; stumbled on a regulatory/compliance question. _[stakeholder-management, healthcare-domain]_ (neutral) (source not recorded; confirm before using as a fact)
-- 2026-11-23 · **fit_signal** · Veridian Health — Director of Operations — Strong ops-scale and process match for the role; the thin spot is clinical/healthcare domain depth. _[ops-scale, healthcare-domain]_ (neutral) (source not recorded; confirm before using as a fact)
-- 2026-12-02 · **rejection_pattern** · Cascade Health Partners — Director of Operations — Reached the final round but lost to a candidate with direct healthcare-operations experience. _[healthcare-domain]_ (hard) (source not recorded; confirm before using as a fact)
-- 2026-11-26 · **win** · Northwind Logistics — Senior Operations Manager — Renegotiated a core vendor contract, cutting spend 18% without cutting scope. _[negotiation]_ (positive) (source not recorded; confirm before using as a fact)
-- 2026-11-05 · **skill_evidence** · Northwind Logistics — Senior Operations Manager — Cited in a performance review for cross-functional stakeholder alignment across 4 departments. _[stakeholder-management, data-storytelling]_ (positive) (source not recorded; confirm before using as a fact)
+- 2026-12-01 · **interview_insight** · Veridian Health — Director of Operations — Capacity-optimization story landed well; stumbled on a regulatory/compliance question. _[stakeholder-management, healthcare-domain]_ (neutral) (source not recorded; confirm before using as a fact)
+- 2026-11-24 · **fit_signal** · Veridian Health — Director of Operations — Strong ops-scale and process match for the role; the thin spot is clinical/healthcare domain depth. _[ops-scale, healthcare-domain]_ (neutral) (source not recorded; confirm before using as a fact)
+- 2026-12-03 · **rejection_pattern** · Cascade Health Partners — Director of Operations — Reached the final round but lost to a candidate with direct healthcare-operations experience. _[healthcare-domain]_ (hard) (source not recorded; confirm before using as a fact)
+- 2026-11-27 · **win** · Northwind Logistics — Senior Operations Manager — Renegotiated a core vendor contract, cutting spend 18% without cutting scope. _[negotiation]_ (positive) (source not recorded; confirm before using as a fact)
+- 2026-11-06 · **skill_evidence** · Northwind Logistics — Senior Operations Manager — Cited in a performance review for cross-functional stakeholder alignment across 4 departments. _[stakeholder-management, data-storytelling]_ (positive) (source not recorded; confirm before using as a fact)
 
 **Recurring signals:** healthcare-domain ×3, stakeholder-management ×2. Counts include journal hypotheses and entries without a source; verify against user evidence before using one in a draft.
 

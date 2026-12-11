@@ -9,13 +9,13 @@ allowed_tools: [Skill]
 Can you do a weekly review of my job search? Here's my card and what happened this week.
 
 ```
-Career Compass card · updated 2026-12-03
+Career Compass card · updated 2026-12-04
 Me: Senior Software Engineer, 9 yrs Go/Java · checkout p99 1.8s→240ms · duplicate charges ~300→<5/mo
 Want: Staff or senior backend, remote US
 Roles:
-- Corvid Pay · Staff Backend Engineer, Payments · applied 2026-11-25 · stretch · next: follow up by 2026-12-02
-- Halyard · Staff Engineer · interview 2026-12-08 (system design) · strong · next: wait to hear back
-- Pinecrest Data · Backend Engineer · recruiter screen 2026-12-01 · strong · next: wait
+- Corvid Pay · Staff Backend Engineer, Payments · applied 2026-11-26 · stretch · next: follow up by 2026-12-03
+- Halyard · Staff Engineer · interview 2026-12-09 (system design) · strong · next: wait to hear back
+- Pinecrest Data · Backend Engineer · recruiter screen 2026-12-02 · strong · next: wait
 ```
 
 This week: applied cold to Ledgerline (Senior Backend Engineer) and Brightwave (Staff Engineer). Never sent the Corvid Pay follow-up. Pinecrest said no on Tuesday. Halyard round went OK, waiting. I'd like to send 5 applications a week.
