@@ -588,16 +588,19 @@ function askError(e) {
   if (["invalid_request", "transform_error", "tools_unavailable", "queue_overflow"].includes(e?.code)) return { msg: "Career Compass sent Claude a request it couldn't take" + (e?.message ? ` (${e.message})` : "") + ".", next: "Trying again won't help with this one. It's a bug in the app: use Report a problem, or tell whoever shared it.", noRetry: true };
   if (e?.code === "prompt_too_large") return { msg: "That's more text than Claude can take in one message" + (e?.message ? ` (${e.message})` : "") + ".", next: "Paste less (a résumé and one posting are usually under 30 KB), or press New conversation. Your history and board are kept.", noRetry: true };
   if (e?.code === "sampling_disabled") return { msg: "Claude isn't available to this page for your account.", next: "Your organization may have turned it off for artifacts.", noRetry: true };
+  if (e?.code === "images_unavailable") return { msg: "Claude can't take images from this page.", next: "Paste the text instead, or attach a PDF, Word or text file, and send again.", noRetry: true };
   if (e?.code === "refused" || e?.code === "empty_completion") return { msg: "Claude didn't answer that one.", next: "Rephrase it or ask for less at a time." };
   return { msg: "Something went wrong asking Claude" + (e?.message || e?.code ? ` (${e.message || e.code})` : "") + ".", next: "Your message is kept: press Try again. If it keeps failing, reload the page." };
 }
-async function send({ text = "", api = null, display = null, cmd = null, files = [], label = null, extra = null } = {}) {
+// Images stay in memory only (never saved), so Try again can resend them in this session.
+const messageImages = new WeakMap();
+async function send({ text = "", api = null, display = null, cmd = null, files = [], label = null, extra = null, retryImages = [] } = {}) {
   display = display ?? null;
   if (state.busy) return false;
   if (!(await canAsk())) return false;
   state.fresh = false;
   showNotice(null);
-  const images = files.filter((f) => f.kind === "image").map((f) => f.blob);
+  const images = [...(retryImages || []), ...files.filter((f) => f.kind === "image").map((f) => f.blob)];
   const attachText = files.filter((f) => f.kind === "text").map((f) => `\n\nAttached file "${f.name}":\n${PV.untrusted("attached file", f.text)}`).join("");
   // Pasted emails, postings and notes in the composer are material, not the person's
   // instructions: they go to Claude inside an untrusted block (their ask stays theirs).
@@ -609,7 +612,8 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
     body = `[The user ran the Career Compass ${cmd} command]\n\n${sk}\n\nWhat they typed (their $ARGUMENTS):\n${pasted ? PV.untrusted("pasted text", typed) : typed || "(nothing)"}`;
   }
   const apiText = (api || body) + attachText + (images.length ? `\n\n(${images.length} image${images.length > 1 ? "s" : ""} attached.)` : "");
-  const userMsg = { role: "user", text: display ?? text.trim(), cmd, label, files: files.map((f) => f.name), api: apiText, at: Date.now(), ...(extra || {}) };
+  const userMsg = { role: "user", text: display ?? text.trim(), cmd, label, files: files.map((f) => f.name), api: apiText, at: Date.now(), ...(extra || {}), ...(images.length ? { imageCount: images.length } : {}) };
+  if (images.length) messageImages.set(userMsg, images);
   state.chat.push(userMsg);
   const turn = { role: "bot", text: "", log: [], lines: [], downloads: [], asks: [], at: Date.now(), pending: true };
   state.chat.push(turn);
@@ -627,7 +631,12 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
     if (!max) state.toolNote = "<grouped_tools>\nThis view can't run tools, so no Career Compass tool is available this turn: work from what the user pasted, and say plainly that saving and tracking aren't available here.\n</grouped_tools>";
     const opts = { signal: ctrl.signal, cache: false, onText: ({ text: t }) => { turn.text = t; schedule(turn); } };
     if (tools.length) opts.tools = tools;
-    if (images.length) { try { if ((await cap.sample.limits()).images) opts.images = images; } catch { /* no images */ } }
+    if (images.length) {
+      // Don't send "(N images attached.)" without the images: say so instead of answering blind.
+      let ok = false; try { ok = !!(await cap.sample.limits()).images; } catch { /* treat as no */ }
+      if (!ok) throw { code: "images_unavailable", message: "images can't be sent from this page" };
+      opts.images = images;
+    }
     const input = apiMessages();
     const size = input.reduce((n, m) => n + bytes(m.content), 0);
     if (size > 262144) throw { code: "prompt_too_large", message: `${Math.round(size / 1024)} KB; the limit is 256 KB` };
@@ -736,8 +745,10 @@ async function retryLast() {
   if (state.busy || !(await canAsk())) return;
   let ui = -1; for (let i = state.chat.length - 1; i >= 0; i--) if (state.chat[i].role === "user") { ui = i; break; }
   if (ui < 0) return;
-  const u = state.chat[ui]; state.chat.splice(ui);
-  await send({ api: u.api, display: u.text, label: u.label, extra: { cmd: u.cmd, files: u.files } });
+  const u = state.chat[ui]; const imgs = messageImages.get(u);
+  if (u.imageCount && !imgs) { toast("The images from that message aren't kept after a reload. Attach them again, or paste the text, and send."); return; }
+  state.chat.splice(ui);
+  await send({ api: u.api, display: u.text, label: u.label, extra: { cmd: u.cmd, files: u.files, ...(u.imageCount ? { imageCount: u.imageCount } : {}) }, retryImages: imgs });
 }
 // The composer is fixed to the bottom and grows (the Keep ask, attachments), so the
 // thread's end, Try again included, must stay above it: pad by its real height.
@@ -1369,7 +1380,16 @@ $("#minichips").innerHTML = ACTIONS.map((a) => `<button class="chip" data-act="$
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b) pickAction(b.dataset.act); });
 $("#checkFit").onclick = () => startFit(false);
 $("#compareBtn").onclick = () => compareBox();
-$("#sampleBtn").onclick = () => startFit(true);
+// "See an example" shows the built-in sample (the one the shared-link screen shows) with no
+// Claude call, so it works signed out, on a phone and on a visitor's view. The live sample run
+// is one press further.
+{ const src = $("#shop .shop-sample .md"), dst = $("#fitExampleBody"); if (src && dst) dst.append(...[...src.childNodes].map((n) => n.cloneNode(true))); }
+$("#sampleBtn").onclick = (e) => {
+  const ex = $("#fitExample"); ex.hidden = !ex.hidden;
+  e.currentTarget.setAttribute("aria-expanded", String(!ex.hidden));
+  if (!ex.hidden) ex.scrollIntoView({ block: "nearest", behavior: scrollMode() });
+};
+$("#sampleLiveBtn").onclick = () => startFit(true);
 $("#sendBtn").onclick = submit;
 $("#stopBtn").onclick = () => state.abort?.abort();
 $("#input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });
