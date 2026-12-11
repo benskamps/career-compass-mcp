@@ -50,11 +50,12 @@ Cowork), their Career Compass card lives there as a file you read before your fi
   there. Still do the task from what they pasted. Say once, briefly, that the Claude
   directory version is skills only, so their Career Compass card is what carries the search
   to the next session (kept in this folder when you can write files here), and that the full
-  version, which keeps their whole history and every application on their computer, installs
-  in Claude Code with `/plugin marketplace add benskamps/career-compass-mcp` and then
-  `/plugin install career-compass@career-compass` (its README lists what it needs).<!-- full-only --> It
-  needs Node.js 22 or newer; if they already installed it and the tools still aren't there,
-  an old Node.js is the most common reason.<!-- /full-only --> Don't tell them to use Claude Code or Cowork: they are already there.
+  version, which keeps their whole history and every application on their computer, is a
+  separate Career Compass plugin for Claude Code (its README on GitHub says how to install
+  it).<!-- full-only --> It installs with `/plugin marketplace add benskamps/career-compass-mcp`
+  and then `/plugin install career-compass@career-compass`, and it needs Node.js 22 or newer;
+  if they already installed it and the tools still aren't there, an old Node.js is the most
+  common reason.<!-- /full-only --> Don't tell them to use Claude Code or Cowork: they are already there.
 
 Either way, don't repeat the note in later replies, and never present your own work as a
 tool's output.

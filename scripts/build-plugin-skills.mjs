@@ -119,6 +119,8 @@ rmSync(join(ROOT, ".mcp.json"), { force: true });
 // The repository root is the submitted folder, so nothing that isn't the plugin stays in it.
 rmSync(join(ROOT, ".github"), { recursive: true, force: true });
 rmSync(join(ROOT, ".gitignore"), { force: true });
+// BUNDLE.md is rewritten below; the old one must not trip the guard.
+rmSync(join(ROOT, "BUNDLE.md"), { force: true });
 const readme = join(ROOT, "README.md");
 for (const f of [readme, join(ROOT, "PRIVACY.md")]) {
   const home = readFileSync(f, "utf-8").match(/~\/[\w.-]*/);
@@ -147,13 +149,16 @@ const ACCEPTED = /\.(md|txt|json|ya?ml|png|jpe?g|gif|webp|ico)$/i;
 const SECRET_WORD = /\b(pass(e[sd]|ing)?|passwords?|passphrases?|tokens?|secrets?|api[ -]?keys?|credentials?)\b/i;
 const COMMAND = /(^|[\s`("'])(bash|sh|zsh|node|npx|npm|python3?|pip3?|curl|wget|pwsh|powershell|deno|bun|uvx|sudo)\s+[^\s]/m;
 const ENV_VAR = /\$(?!ARGUMENTS\b)[A-Z_][A-Z0-9_]*|\$\{/;
+// "Plugin text adds a server the plugin does not declare": an install step for another
+// plugin or server. Name the full plugin; leave out its marketplace and install commands.
+const ADDS_SERVER = /\/plugin\s+(marketplace\s+add|install)\b|\bclaude\s+mcp\s+add\b|"mcpServers"|career-compass-mcp@\d/i;
 const problems = [];
 for (const f of files) {
   const rel = relative(ROOT, f);
   if (!ACCEPTED.test(f)) { problems.push(`${rel}: not an accepted file type`); continue; }
   if (!/\.(md|txt|json|ya?ml)$/i.test(f)) continue;
   const text = readFileSync(f, "utf-8");
-  for (const [re, why] of [[SECRET_WORD, "reads as a secret"], [COMMAND, "names a shell or interpreter command"], [ENV_VAR, "names an environment variable"]]) {
+  for (const [re, why] of [[SECRET_WORD, "reads as a secret"], [COMMAND, "names a shell or interpreter command"], [ENV_VAR, "names an environment variable"], [ADDS_SERVER, "tells the user to add a server this plugin does not declare"]]) {
     const m = text.match(re);
     if (m) problems.push(`${rel}: "${m[0].trim()}" ${why}`);
   }
@@ -187,13 +192,9 @@ Built from [v${version} in career-compass-mcp](${SOURCE_REPO}/tree/${sourceRef})
   fields in \`plugin/directory.json\` laid over it and the repository set to this one.
 - ${total} files in the plugin in total.
 
-The full plugin, which adds a local server that remembers your career history and tracks
-your applications, installs in Claude Code from career-compass-mcp's own marketplace:
-
-\`\`\`
-/plugin marketplace add benskamps/career-compass-mcp
-/plugin install career-compass@career-compass
-\`\`\`
+The full Career Compass plugin, which adds a local server that remembers your career
+history and tracks your applications, is a separate plugin for Claude Code. The
+career-compass-mcp README says how to install it.
 
 The build script is
 [scripts/build-plugin-skills.mjs](${SOURCE_REPO}/blob/main/scripts/build-plugin-skills.mjs)
