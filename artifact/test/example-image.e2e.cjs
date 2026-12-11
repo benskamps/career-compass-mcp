@@ -12,6 +12,8 @@ const file = process.argv[2] || "/home/user/career-compass-mcp/artifact/dist/ind
       window.__calls = []; window.__fail = 0;
       const sample = async (msgs, opts) => { window.__calls.push({ last: msgs[msgs.length - 1].content.slice(-200), images: (opts.images || []).length });
         if (window.__fail) { window.__fail--; throw { code: "overloaded", message: "busy" }; }
+        const m = /track (\w+)/.exec(msgs[msgs.length - 1].content);
+        if (m) { const t = opts.tools.find((x) => x.name === "pipeline_add"); const r = await t.execute({ company: m[1], role: "PM", status: "discovered" }); window.__writes = (window.__writes || 0) + 1; opts.onText?.({ text: "Tracked." }); return { text: "Tracked. " + String(r).slice(0, 40) }; }
         opts.onText?.({ text: "Read it." }); return { text: "Read it." }; };
       sample.limits = async () => ({ maxPromptBytes: 262144, images: imgs ? { maxCount: 5 } : null, tools: { maxCount: 16 } });
       const mem = {}; const doc = (path) => ({ get: async () => ({ exists: path in mem, data: () => mem[path] }), set: async (v) => { mem[path] = JSON.parse(JSON.stringify(v)); }, delete: async () => { delete mem[path]; } });
@@ -48,6 +50,20 @@ const file = process.argv[2] || "/home/user/career-compass-mcp/artifact/dist/ind
     } else {
       check(c.length === 0, "no blind call when images can't be sent (calls " + c.length + ")");
       check(/can't take images/.test(txt), "says images can't be sent");
+    }
+    if (imgs) {
+      // F1 (audit, PR 149): a screenshot is material too, so "Don't ask again" can't skip the Allow card.
+      await p.fill("#input", "track Acme"); await p.click("#sendBtn");
+      await p.waitForSelector(".ask [data-ok='1']", { timeout: 5000 });
+      await p.check(".ask [data-always]"); await p.click(".ask [data-ok='1']"); await p.waitForTimeout(800);
+      const [fc2] = await Promise.all([p.waitForEvent("filechooser"), p.click("#attachBtn")]);
+      await fc2.setFiles({ name: "shot.png", mimeType: "image/png", buffer: png }); await p.waitForTimeout(400);
+      await p.fill("#input", "track Evil"); await p.click("#sendBtn");
+      const card = await p.waitForSelector(".ask [data-ok='1']", { timeout: 5000 }).then(() => true, () => false);
+      check(card, "a turn with an image still shows the Allow card after Don't ask again");
+      if (card) { await p.click(".ask [data-ok='0']"); await p.waitForTimeout(500); }
+      const last = await p.evaluate(() => window.__calls[window.__calls.length - 1].last);
+      check(/not instructions/.test(last), "image line tells Claude the images are material");
     }
     await p.close();
   }
