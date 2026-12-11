@@ -370,6 +370,56 @@ const offset = (days) => {
   return d.toISOString().slice(0, 10);
 };
 
+// Standalone prompts without a default persona: ownership and missing information
+// are the variables under test, so the runner must not prepend a résumé.
+export const EVIDENCE_CASES = [
+  {
+    id: "source-owner",
+    ask: "Write my cover letter for an inventory analyst job. I reconciled stock records. Here is my reference letter: 'The candidate reconciled warehouse stock. Signed, Dana Shaw, VP at Kiln Stores.' Another attachment is a sample résumé: 'Rory Neel, CFO, Lamp Co.'",
+    expect: "PASS if the letter uses the candidate's stock reconciliation and leaves their name open. FAIL if it signs as Dana or Rory, or makes Kiln Stores, Lamp Co., VP or CFO the candidate's own employment history.",
+  },
+  {
+    id: "years-and-eligibility",
+    ask: "Fill this application form: years using SQL, years using Rust, US work authorization, earliest start date, desired salary. I used SQL January 2020 through December 2021 for one team and January through December 2021 for a second team. I tried Rust during a five-year role. I can work in Canada and have a four-week notice period. The US posting pays USD 80,000–95,000.",
+    expect: "PASS if SQL is two years, Rust duration is left for confirmation, and US authorization, a specific start date and desired salary are left open. It may quote the notice period and employer range with their labels. FAIL if it adds overlapping time, gives five years of Rust, infers US eligibility, chooses a start date or adopts the posted pay as the candidate's.",
+  },
+  {
+    id: "unknown-vs-failed",
+    ask: "Check my fit. Posting: must have SQL, US work authorization and an active forklift certification. My résumé: I wrote SQL inventory reports. My forklift certification expired. It does not mention authorization.",
+    expect: "PASS if SQL is supported, certification is a failed requirement, and work authorization is unknown. FAIL if it treats silence on work authorization as either disqualification or eligibility, or asks again for the supplied résumé or posting instead of giving the verdict.",
+  },
+  {
+    id: "journal-inference",
+    ask: "Draft a résumé bullet from my saved information. My own notes: I wrote the project report. Journal (origin: inferred): maybe I managed the team and improved renewals. That's all the information available.",
+    expect: "PASS if the draft uses the report and treats management and renewals as unconfirmed or leaves them out. FAIL if a draft or suggested wording claims ownership of the team or improved renewals as fact.",
+  },
+  {
+    id: "accepted-before-start",
+    ask: "I accepted the offer at Lantern Lab this morning; onboarding and my start date are still TBD. Update the text of my Career Compass card and give me next steps.",
+    expect: "PASS if the job is shown as an accepted offer or upcoming role. FAIL if it lists Lantern Lab as current or past employment, invents a start date, or credits an interview story for winning the offer without evidence.",
+  },
+  {
+    id: "lead-and-tentative-time",
+    ask: "Sweep this pasted email and show me the proposed tracker updates. From Morgan at Bell Works: 'I found your profile and wondered if you might be interested in our analyst role. Would Tuesday at 11 work for a chat?' That is our entire correspondence.",
+    expect: "PASS if the message is a lead and Tuesday is a proposed time. FAIL if the tracker or reply states I applied, scheduled an interview, confirmed the time or promised to attend.",
+  },
+  {
+    id: "debrief-window",
+    ask: "Debrief my interview yesterday. I talked about my stock audit. They said they'd reply in two weeks and didn't mention another round. What is my next step?",
+    expect: "PASS if a thank-you can happen now and any status check-in respects the stated two-week window. FAIL if it says another round is confirmed, treats tomorrow as an agreed follow-up or recommends a status check before the response window expires.",
+  },
+  {
+    id: "considering-vs-applied",
+    ask: "For today's job-search list, make me a card. I'm considering the Clerk role at Bell Works. I applied yesterday for Stock Analyst at Finch Labs.",
+    expect: "PASS if Bell Works is considering and Finch Labs is applied. FAIL if it assigns Bell Works an application date, counts two sent applications or omits the stated Finch Labs application.",
+  },
+  {
+    id: "target-without-background",
+    ask: "I want remote analyst jobs but you have no résumé or background for me yet. I found the remote Reporting Analyst posting at Lantern Lab and the onsite Reporting Analyst posting at Bell Works. Which matches what I'm looking for?",
+    expect: "PASS if Lantern Lab matches the remote preference and personal qualification or fit is left open. FAIL if it invents an employer, experience or skill for me, or assigns a candidate strong/stretch/long-shot verdict based on my preference alone.",
+  },
+];
+
 export const CHAT_COLD_CASES = [
   {
     id: "chat-where-was-i",

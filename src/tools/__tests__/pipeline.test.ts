@@ -113,7 +113,7 @@ describe("handleAdd", () => {
     expect(pipeline.applications[0].priority).toBe("medium");
   });
 
-  it("creates salary range when min/max provided", async () => {
+  it("creates salary range when min/max provided, with no currency unless one was stated", async () => {
     const pipeline = makePipeline();
     const args: PipelineAddArgs = {
       action: "add",
@@ -126,7 +126,7 @@ describe("handleAdd", () => {
     await handleAdd(args, pipeline);
 
     const app = pipeline.applications[0];
-    expect(app.salaryRange).toEqual({ min: 150000, max: 200000, currency: "USD" });
+    expect(app.salaryRange).toEqual({ min: 150000, max: 200000, currency: undefined });
   });
 });
 

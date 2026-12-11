@@ -28,6 +28,8 @@ The user wants open roles to apply to. Anything they said about what they want i
    - Posted date if the page shows one, else "date not shown"
    - Strong, stretch, or long shot, with the one line of their history that earns it and,
      for a stretch, the gap
+   With only a target and no candidate history, describe the match to their search preferences
+   and defer the personal fit verdict.
    List only postings you actually found, each with its own link to that posting. A role
    you saw only on a list page or in a snippet, with no link of its own, doesn't make the
    list, and don't name it, its pay or its company anywhere else in the reply; just name
