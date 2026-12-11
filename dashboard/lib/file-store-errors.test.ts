@@ -4,6 +4,7 @@ import {
   loadPipeline,
   CorruptDataError,
 } from "@shared/storage/file-store";
+import { saveProfile, saveSalaryPrefs } from "@/app/onboarding/actions";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -22,6 +23,22 @@ describe("file-store error handling", () => {
     process.env.CAREER_DATA_PATH = origEnv;
     fs.rmSync(tmpDir, { recursive: true, force: true });
     vi.restoreAllMocks();
+  });
+
+  it("keeps unanswered preferences unknown when creating or editing a profile", async () => {
+    await saveProfile({ name: "Test Candidate" });
+    await saveSalaryPrefs({ salaryMin: 80_000 });
+    let profile = (await loadCareerData())?.profile;
+    expect(profile?.salaryMin).toBe(80_000);
+    expect(profile?.salaryCurrency).toBeUndefined();
+    expect(profile?.openToRemote).toBeUndefined();
+    expect(profile?.openToRelocation).toBeUndefined();
+
+    await saveSalaryPrefs({ salaryCurrency: "EUR", openToRemote: false });
+    await saveSalaryPrefs({ noticePeriod: "Two weeks" });
+    profile = (await loadCareerData())?.profile;
+    expect(profile).toMatchObject({ salaryMin: 80_000, salaryCurrency: "EUR", openToRemote: false });
+    expect(profile?.openToRelocation).toBeUndefined();
   });
 
   // ── loadCareerData ─────────────────────────────────────────────────────────

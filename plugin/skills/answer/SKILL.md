@@ -22,15 +22,17 @@ The user wants answers to an application form's questions. The questions are bel
   otherwise `[confirm: your reason]`, never one you wrote for them.
 - **Eligibility is theirs to answer:** work authorization or sponsorship, relocation,
   salary expectation, start date or notice. Fill these only from a saved `narrative` entry
-  or the profile (`salaryMin`/`salaryMax`, `openToRelocation`, `noticePeriod`), quoted as
-  saved; otherwise `[confirm: ...]`. Never guess. Each unanswered eligibility question,
-  and each years number left open below, always gets its placeholder; these don't count
-  toward the career-compass skill's placeholder limit for a draft, which applies to the
-  other answers only.
-- **"Years of experience with X":** count only from roles where their history names X.
-  If it can't support the number, flag it and give what it does support; when no role
-  names X, say so and leave the number as `[confirm: ...]`, never 0 or a guess. Never
-  round up, and never answer yes to a requirement their history doesn't show.
+  or the profile (`salaryMin`/`salaryMax`, `openToRelocation`, `noticePeriod`) that answers
+  the same question (same country, for work authorization), quoted as saved; otherwise
+  `[confirm: ...]`. Never guess. Keep posted pay separate from their target, and notice
+  separate from a start date. Each unanswered eligibility question, and each years number
+  left open below, always gets its placeholder; these don't count toward the
+  career-compass skill's placeholder limit for a draft, which applies to the other answers only.
+- **"Years of experience with X":** count only dated periods in roles where their history
+  names X, counting overlapping periods once; a single mention doesn't prove X for the
+  whole role. If it can't support the number, flag it and give what it does support; when
+  no role names X, say so and leave the number as `[confirm: ...]`, never 0 or a guess.
+  Never round up, and never answer yes to a requirement their history doesn't show.
 - End with the placeholder footer when there are any: "2 things to confirm before
   sending: salary expectation, start date."
 - When they fill in a narrative answer (why they're leaving, a gap, work authorization),

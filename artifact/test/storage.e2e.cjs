@@ -72,5 +72,25 @@ const apps = (p) => p.evaluate(() => (window.__mem["data/users/u1/cc-data"]?.v?.
   await N.evaluate(() => { document.querySelector("#aCo").value = "NewCo"; document.querySelector("#aRole").value = "PM"; [...document.querySelectorAll("button")].find((x) => /^Add to board$/i.test(x.textContent.trim()))?.click(); });
   await N.waitForTimeout(2000);
   ok((await N.evaluate(() => window.__mem["data/users/u1/cc-data"]?.rev)) === 1, "new user: first save writes rev 1: " + (await N.evaluate(() => window.__mem["data/users/u1/cc-data"]?.rev)));
+  // 6. a card saved under an earlier version (no Keep it, source "made") survives the next save
+  const CARDSEED = { "data/users/u1/cc-data": { ...SEED["data/users/u1/cc-data"], v: { ...SEED["data/users/u1/cc-data"].v, card: { text: "Career Compass card · updated 2026-12-01\nMe: PM", source: "made", at: "2026-12-01T00:00:00Z" } } } };
+  const c4 = await b.newContext();
+  const K = await open(false, 300, CARDSEED, c4);
+  await K.click('nav.tabs [data-v="board"]');
+  await K.evaluate(() => { [...document.querySelectorAll("button")].find((y) => /Add a role/.test(y.textContent)).click(); });
+  await K.waitForTimeout(200);
+  await K.evaluate(() => { document.querySelector("#aCo").value = "CardCo"; document.querySelector("#aRole").value = "PM"; [...document.querySelectorAll("button")].find((x) => /^Add to board$/i.test(x.textContent.trim()))?.click(); });
+  await K.waitForTimeout(2000);
+  const kc = await K.evaluate(() => window.__mem["data/users/u1/cc-data"]?.v?.card);
+  ok(kc && /Me: PM/.test(kc.text) && (await apps(K)).includes("CardCo"), "existing saved card kept after the next save: " + JSON.stringify(kc && kc.text));
+  // 7. a legacy plain-string card migrates as a card, not dropped
+  const LEG = { "data/users/u1/cc-pipeline": { v: { lastUpdated: "2026-11-01T00:00:00Z", applications: [] } }, "data/users/u1/cc-card": { v: "Career Compass card · updated 2026-11-01\nMe: Legacy PM" } };
+  const c5 = await b.newContext();
+  const L = await open(false, 300, LEG, c5);
+  await L.waitForTimeout(2500);
+  const lc = await L.evaluate(() => window.__mem["data/users/u1/cc-data"]?.v?.card);
+  ok(lc && /Legacy PM/.test(lc.text), "legacy string card migrated and kept: " + JSON.stringify(lc));
+  await L.click('nav.tabs [data-v="history"]'); await L.waitForTimeout(300);
+  ok(/Legacy PM/.test(await L.innerText("#cardView")), "legacy card shows under Your card");
   console.log("ERRORS", errs, "\n" + fail + " failed"); srv.close(); await b.close();
 })();

@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { loadCareerData, loadPipeline } from "../storage/file-store.js";
 import { guardedRead } from "./read-guard.js";
-import { formatSignalDigest, INFERRED_TAG } from "./signal-digest.js";
+import { formatSignalDigest, originLabel } from "./signal-digest.js";
 import { embedUntrusted } from "../untrusted.js";
 import { noCareerDataMessage } from "../empty-state.js";
 import { COMPANY_FACTS_RULE, MARKET_DATA_RULE, RESPONSE_SHAPE, TRUTH_RULE } from "./truth-rule.js";
@@ -10,7 +10,7 @@ import {
   formatCredentials, formatProjects, formatRoles, formatTestimonials, narrativeBlock, storyBankBlock,
   storiesAlreadyHeard, RECORD_STORY_USE, type StoryAudience,
 } from "./career-context.js";
-import { sameCompany, sameRole } from "./names.js";
+import { findApplication, sameCompany, sameRole } from "./names.js";
 import { clockNow } from "../clock.js";
 import { KB_OVER_PASTED, PASTED_RESUME_CLOSE, workFromPastedResume } from "./opportunity.js";
 import type { Application, CareerData, InterviewRound, JournalEntry, Pipeline } from "../schemas/career-schema.js";
@@ -401,6 +401,9 @@ ${TRUTH_RULE}`,
       if (!pipeRead.ok && applicationId) return pipeRead.response;
       const pipeline = pipeRead.ok ? pipeRead.value : undefined;
       const app = pipeline ? findApplication(pipeline, applicationId, company, role) : undefined;
+      if (applicationId && !app) {
+        return { isError: true, content: [{ type: "text", text: "The application ID and supplied company or role do not identify one matching record. Check the pipeline and try again." }] };
+      }
       if (app) { company = company ?? app.company; role = role ?? app.role; }
       const recorded = pipeline ? otherRecordedOffers(pipeline, app?.id) : [];
       // The user's own targets: an offer is weighed against what they said they
@@ -460,7 +463,7 @@ Compare this offer to the market data above for ${role ?? "this role"}${location
   : `### 2. Compared With What I Have
 No market data was provided, so make no market comparison: state no benchmarks, ranges, percentiles or norms, from memory or otherwise. Say in one line that you have no market data for this role, and name what I could check (Levels.fyi, Glassdoor, Carta's equity benchmarks, a recruiter I trust, people in similar roles).
 - Compare instead against my current pay, my saved targets above, and any other offers`}
-${targets ? "- Lead the comparison with my saved salary target: say plainly whether the base is below, inside, or above it" : ""}
+${targets ? "- Lead the comparison with my saved salary target: say plainly whether the base is below, inside, or above it, but only when the target and the offer state the same currency, pay period and pay component; otherwise say what is missing to compare them" : ""}
 
 ### 3. Negotiation Strategy
 Default to recommending a counter unless I've given a reason not to (an offer already at my stated target, a fixed-band public-sector or union scale, or I said I won't). In a randomized study of 3,858 tech job seekers (Cullen, Pakzad-Hurson & Perez-Truglia, 2025), people who countered gained about 12% in pay, and nearly half never asked. You may cite that study in one line; cite no other negotiation statistic, never turn its 12% into a target number for me, and state no negotiation norms as fact (what employers expect, what's routine, what a counter rarely costs).
@@ -525,7 +528,7 @@ function matchingJournal(
     if (byId.length > 0) return byId;
   }
   if (!company) return [];
-  return journal.filter(e => sameCompany(e.company, company) && (!role || sameRole(e.role, role)));
+  return journal.filter(e => (!applicationId || !e.applicationId) && sameCompany(e.company, company) && (!role || sameRole(e.role, role)));
 }
 
 /** The saved-KB half of prepare_interview: highlights, roles, story bank, all as saved. */
@@ -578,26 +581,7 @@ function dateKey(date: string | undefined): string {
  * the compliance question did not. Neither alone tells you what the next
  * interviewer will reach for.
  */
-/**
- * The pipeline entry this prep is about. The id is exact; without one, match the
- * company name (and role, when several share a company), newest first. Users say
- * "my Veridian final", not "demo-001", so a company-only lookup that found nothing
- * told the model "0 rounds recorded" for a process with two rounds on file.
- */
-export function findApplication(
-  pipeline: Pipeline,
-  applicationId: string | undefined,
-  company: string | undefined,
-  role: string | undefined,
-): Application | undefined {
-  if (applicationId) return pipeline.applications.find(a => a.id === applicationId);
-  if (!company) return undefined;
-  const byCompany = pipeline.applications
-    .filter(a => sameCompany(a.company, company))
-    .sort((a, b) => (b.dateUpdated ?? "").localeCompare(a.dateUpdated ?? ""));
-  if (byCompany.length <= 1 || !role) return byCompany[0];
-  return byCompany.find(a => sameRole(a.role, role)) ?? byCompany[0];
-}
+export { findApplication } from "./names.js";
 
 /** Statuses where a recorded offer is still live: on the table or being negotiated. */
 const LIVE_OFFER_STATUSES = new Set(["offer", "negotiating"]);
@@ -611,7 +595,7 @@ export function otherRecordedOffers(pipeline: Pipeline, excludeId: string | unde
 
 /** Recorded offers as a markdown table. Missing figures stay blank, never zero. */
 export function offersTable(apps: Application[]): string {
-  const fmt = (n: number | undefined, cur: string) => (n === undefined ? "" : `${cur} ${n.toLocaleString("en-US")}`);
+  const fmt = (n: number | undefined, cur: string | undefined) => (n === undefined ? "" : `${cur ?? "(currency not stated)"} ${n.toLocaleString("en-US")}`);
   // Free-text fields came from the user via pipeline_update; keep a pipe from breaking the table.
   const cell = (s: string | undefined) => (s ?? "").replace(/\|/g, "/").replace(/\s+/g, " ").trim();
   const rows = apps.map(a => {
@@ -632,7 +616,7 @@ function salaryLine(app: Application): string {
   const fmt = (n: number) => n.toLocaleString("en-US");
   const band = r.min !== undefined && r.max !== undefined ? `${fmt(r.min)}–${fmt(r.max)}`
     : r.min !== undefined ? `from ${fmt(r.min)}` : `up to ${fmt(r.max!)}`;
-  return `\n- Salary range on file: ${r.currency} ${band}`;
+  return `\n- Salary range on file: ${r.currency ?? "(currency not stated)"} ${band}`;
 }
 
 function buildTimeline(rounds: InterviewRound[], journal: JournalEntry[]): string {
@@ -653,7 +637,7 @@ function buildTimeline(rounds: InterviewRound[], journal: JournalEntry[]): strin
     const tags = e.signals.length ? ` _[${e.signals.join(", ")}]_` : "";
     const mood = e.sentiment ? ` (${e.sentiment})` : "";
     const detail = e.detail ? ` — ${e.detail}` : "";
-    const inferred = e.origin === "inferred" ? ` ${INFERRED_TAG}` : "";
+    const inferred = originLabel(e);
     items.push({
       key: dateKey(day),
       line: `- **Signal — ${e.type}** (${day || "date not recorded"}) — ${e.summary}${detail}${tags}${mood}${inferred}`,
@@ -716,7 +700,7 @@ export function offerTargets(career: CareerData): string {
   if (p.salaryMin !== undefined || p.salaryMax !== undefined) {
     const band = p.salaryMin !== undefined && p.salaryMax !== undefined ? `${fmt(p.salaryMin)}–${fmt(p.salaryMax)}`
       : p.salaryMin !== undefined ? `at least ${fmt(p.salaryMin)}` : `up to ${fmt(p.salaryMax!)}`;
-    lines.push(`- Salary target: ${p.salaryCurrency} ${band} base`);
+    lines.push(`- Salary target: ${p.salaryCurrency ?? "(currency not stated)"} ${band}`);
   }
   if (p.targetRoles.length) lines.push(`- Target roles: ${p.targetRoles.join(", ")}`);
   if (p.openToRemote !== undefined) lines.push(`- Open to remote: ${p.openToRemote ? "yes" : "no"}`);

@@ -7,6 +7,7 @@ import { diffSection, losesData, describeDiff, type SectionDiff } from "./sectio
 import { Profile, Experience, Skill, Education, Project, Testimonial, NarrativeEntry, Story, Person } from "../schemas/career-schema.js";
 import type { JournalEntry } from "../schemas/career-schema.js";
 import { embedUntrusted } from "../untrusted.js";
+import { sameCompany, sameRole } from "./names.js";
 import { TRUTH_RULE } from "./truth-rule.js";
 import { isWriteClaimUnavailable } from "../storage/write-claim.js";
 import { isReadOnlyStore } from "../storage/read-only-error.js";
@@ -44,7 +45,7 @@ const CAREER_SECTION_SCHEMA = {
 const SECTION_SHAPES: Record<keyof typeof CAREER_SECTION_SCHEMA, string> = {
   profile:
     "one object: { name, summary, email?, phone?, location?, linkedIn?, portfolio?, " +
-    "targetRoles?: [string], targetIndustries?: [string], salaryMin?: number, salaryMax?: number }",
+    "targetRoles?: [string], targetIndustries?: [string], salaryMin?: number, salaryMax?: number, salaryCurrency?: string }",
   experience:
     "array of { role, company, startDate: 'YYYY-MM', endDate: 'YYYY-MM' | 'present', " +
     "summary?, industry?, location?, tags?: [string], " +
@@ -180,9 +181,7 @@ and wording exactly, and never fill a field the document doesn't support. A metr
 document doesn't give is \`"[confirm: metric?]"\`, not an estimate. Leave proficiency out
 unless the document rates the skill. A recommendation's quote must be verbatim. Describe
 what the user did in the document's own terms: "made a real difference" is not "improved
-workflows", and "bringing stakeholders along" is not "buy-in across groups". The person
-the document names is the user (people go by nicknames); don't compare it with an account
-or system name.
+workflows", and "bringing stakeholders along" is not "buy-in across groups". Attribute achievements to the person the document identifies as doing the work. A sender, recipient, manager or teammate can also be named; if the subject is unclear, ask which person is the user. Respect the name the user identifies, including a nickname.
 
 Produce output in two formats:
 
@@ -269,7 +268,7 @@ you don't already have it. The previous version is kept as a timestamped \`.bak\
         rejectionContent: z.string().describe("The rejection email or message content"),
         responseGoal: z.enum(["keep_door_open", "request_feedback", "decline_gracefully", "express_continued_interest"]).default("keep_door_open").describe("What you want the reply to achieve: stay on good terms for future roles, ask why you were passed over, decline politely, or signal you would still take another opening there."),
         contactName: z.string().optional().describe("Person who sent the rejection"),
-        hadGoodRapport: z.boolean().default(false).describe("Did you have positive interactions during the process?"),
+        hadGoodRapport: z.boolean().optional().describe("Did you have positive interactions during the process?"),
       },
     },
     async ({ applicationId, company, role, rejectionContent, responseGoal, contactName, hadGoodRapport }) => {
@@ -278,6 +277,7 @@ you don't already have it. The previous version is kept as a timestamped \`.bak\
       // automatically updated to 'rejected'" while nothing was written — the
       // tool claiming a state change it never made.
       let statusUpdated = false;
+      let mismatchedApplication = false;
       if (applicationId) {
         // Same critical section as pipeline_update: this is a read-modify-write
         // on the shared pipeline file, so it must not straddle the lock.
@@ -291,6 +291,10 @@ you don't already have it. The previous version is kept as a timestamped \`.bak\
             const app = pipeline.applications.find(a => a.id === applicationId);
             // No match: return without mutating; mutatePipeline skips the write.
             if (!app) return;
+            if ((company && !sameCompany(company, app.company)) || (role && !sameRole(role, app.role))) {
+              mismatchedApplication = true;
+              return;
+            }
             company = company ?? app.company;
             role = role ?? app.role;
             // Auto-update status to rejected
@@ -308,6 +312,9 @@ you don't already have it. The previous version is kept as a timestamped \`.bak\
         }
       }
 
+      if (mismatchedApplication) {
+        return { isError: true, content: [{ type: "text", text: "This ID belongs to a different company or role. Check the pipeline entry. Nothing was changed." }] };
+      }
       return {
         content: [{
           type: "text",
@@ -318,7 +325,7 @@ you don't already have it. The previous version is kept as a timestamped \`.bak\
 **Role:** ${role ?? "Unknown"}
 ${contactName ? `**From:** ${contactName}` : ""}
 **Goal:** ${responseGoal}
-**Prior rapport:** ${hadGoodRapport ? "Yes — positive relationship built" : "Limited"}
+**Prior rapport:** ${hadGoodRapport === undefined ? "Not stated" : hadGoodRapport ? "Yes" : "No positive rapport reported"}
 
 **Rejection message:**
 ${embedUntrusted("rejection message", rejectionContent)}

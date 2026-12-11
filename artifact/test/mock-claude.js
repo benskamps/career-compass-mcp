@@ -1,6 +1,6 @@
 // Mocked claude.ai runtime for the artifact page.
 (() => {
-  const docs = new Map(); window.__docs = docs; window.__inputs = []; window.__script = [];
+  const docs = new Map(); window.__docs = docs; for (const [k, v] of Object.entries(window.__seedDocs || {})) docs.set(k, v); window.__inputs = []; window.__script = [];
   const col = (path) => ({
     doc: (k) => ({
       get: async () => ({ exists: docs.has(path + "/" + k), data: () => docs.get(path + "/" + k) }),
@@ -13,6 +13,7 @@
   const sample = async (input, opts) => {
     window.__inputs.push(input); (window.__toolSets ||= []).push((opts.tools || []).map((t) => t.name)); window.__toolNames0 ||= window.__toolSets[0];
     const step = window.__script.shift() || { text: "ok" };
+    if (window.__delay) { const d = window.__delay; window.__delay = 0; await new Promise((r) => setTimeout(r, d)); }
     for (const c of step.calls || []) {
       const t = (opts.tools || []).find((x) => x.name === c.name);
       if (!t) { window.__missing = c.name; continue; }

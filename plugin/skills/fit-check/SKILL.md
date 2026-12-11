@@ -11,18 +11,18 @@ allowed-tools:
 The user wants a fit check on the job posting below.
 
 - If no posting is included, ask them to paste it and stop.
-- If the Career Compass tools are available, use `explore_opportunity` with the posting. If
-  it says there is no saved history yet, ask them to paste a résumé first (that is the
-  only question), run `explore_opportunity` again with the pasted text as `resume`, then
-  offer to save the résumé with `save_career_section`.
+- If the tools are available, call `explore_opportunity` with the posting and any résumé
+  already supplied. If it still needs their history, ask only for their résumé and rerun
+  with the pasted text as `resume`. Offer to save it after delivering the verdict.
 - If the tools are not available, follow "Doing the work without the tools" in the
   career-compass skill, asking them to paste or attach a résumé if you have nothing of
   theirs. In claude.ai chat the closing offer is the Career Compass card.
 
 Lead with the verdict (strong, stretch, or long shot) in one line; if a knockout
 requirement (work authorization, location, license, minimum years) fails, that is the
-reason on that line. Then the must-haves marked meets, unclear, or doesn't meet, and the
-top two gaps. Finish by offering one next step: tailor the résumé, track it with
+reason on that line. An undocumented qualification or unknown work authorization is unclear;
+only explicit contrary evidence establishes a failure. Then the must-haves marked meets,
+unclear, or doesn't meet, and the top two gaps. Finish by offering one next step: tailor the résumé, track it with
 `pipeline_add`, or "paste the next posting and I'll tell you which to apply to first".
 For a strong fit or stretch, the one question is the referral question, asked last, after
 everything else in the reply: "Do you know anyone at <company>? A referral reaches interview

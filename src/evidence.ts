@@ -190,7 +190,9 @@ export function harvestEvidence(opts: HarvestOptions): HarvestReport {
   };
 
   const commitsTotal = countCommits([]);
-  const commitsByYou = email ? countCommits([`--author=${email}`]) : 0;
+  // Git treats --author as a regex by default; match the complete literal email field.
+  const mine = ["--fixed-strings", `--author=<${email}>`];
+  const commitsByYou = email ? countCommits(mine) : 0;
 
   // Two plain git calls instead of one with exotic separators.
   //
@@ -203,16 +205,16 @@ export function harvestEvidence(opts: HarvestOptions): HarvestReport {
   // Merges are excluded from both: a merge commit touches every file in the
   // branch and would credit the user with authoring work they only integrated.
   const base = ["--no-merges", `--since=${since}`, `--max-count=${MAX_COMMITS}`];
-  const mine = email ? [`--author=${email}`] : [];
+  const authorLog = (args: string[]) => email ? git(path, ["log", ...base, ...mine, ...args]).stdout : "";
 
-  const dates = git(path, ["log", ...base, ...mine, "--date=short", "--pretty=format:%ad"])
-    .stdout.split("\n")
+  const dates = authorLog(["--date=short", "--pretty=format:%ad"])
+    .split("\n")
     .map((d) => d.trim())
     .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
 
   const fileTouches = new Map<string, number>();
-  for (const line of git(path, ["log", ...base, ...mine, "--name-only", "--pretty=format:"])
-    .stdout.split("\n")) {
+  for (const line of authorLog(["--name-only", "--pretty=format:"])
+    .split("\n")) {
     const file = line.trim();
     if (!file || isNoise(file)) continue;
     fileTouches.set(file, (fileTouches.get(file) ?? 0) + 1);
@@ -280,7 +282,7 @@ export function harvestEvidence(opts: HarvestOptions): HarvestReport {
   if (commitsTotal > 0 && commitsByYou > 0) {
     const share = Math.round((commitsByYou / commitsTotal) * 100);
     measurements.push({
-      claim: `${commitsByYou} of ${commitsTotal} non-merge commits in this window are yours (${share}%).`,
+      claim: `${commitsByYou} of ${commitsTotal} non-merge commits in this window match <${email}> (${share}%).`,
       evidence: `git rev-list --count --no-merges, with and without --author. Share of commits, which is a measure of participation and NOT of contribution size.`,
     });
   }
@@ -316,7 +318,7 @@ export function harvestEvidence(opts: HarvestOptions): HarvestReport {
       "No author identity was resolved, so the per-author counts are zero and only repository totals are meaningful. Pass authorEmail to fix this.",
     );
   } else {
-    notes.push(`Attributed to <${email}> (${source}). Commits by any other identity are excluded.`);
+    notes.push(`Attributed to <${email}> (${source}). Confirm this author identity is yours before claiming its work.`);
   }
   if (commitsByYou >= MAX_COMMITS) {
     notes.push(`Truncated at ${MAX_COMMITS} commits; file-level figures cover only that slice.`);
