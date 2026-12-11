@@ -58,7 +58,10 @@ jobs:
       # var, a word it reads as a secret) fails here instead of after a push there.
       - name: Directory bundle policy guard
         run: |
-          git clone --depth 1 https://github.com/benskamps/career-compass-plugin "$RUNNER_TEMP/plugin"
+          # Until plugin PR #43 merges, its branch holds the README this guard expects; after
+          # the merge that branch is gone and main has it.
+          git clone --depth 1 --branch claude/project-thread-i8vx3m https://github.com/benskamps/career-compass-plugin "$RUNNER_TEMP/plugin" \
+            || git clone --depth 1 https://github.com/benskamps/career-compass-plugin "$RUNNER_TEMP/plugin"
           cd "$RUNNER_TEMP/plugin"
           CC_SOURCE_DIR="$GITHUB_WORKSPACE" node "$GITHUB_WORKSPACE/scripts/build-plugin-skills.mjs" "$(node -p "require('$GITHUB_WORKSPACE/package.json').version")"
 
