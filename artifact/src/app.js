@@ -1029,15 +1029,32 @@ function openApp(id) {
 }
 function addRoleForm() {
   const f = $("#addForm"); f.hidden = !f.hidden; if (f.hidden) return;
-  f.innerHTML = `<h3>Add a role</h3><div class="g"><div><label class="f" for="aCo">Company</label><input type="text" id="aCo"></div><div><label class="f" for="aRole">Role</label><input type="text" id="aRole"></div><div><label class="f" for="aStatus">Stage</label><select id="aStatus"><option value="discovered">considering</option><option value="applied" selected>applied</option><option>screening</option><option>interviewing</option><option>offer</option></select></div><div><label class="f" for="aDate">Date applied or found</label><input type="date" id="aDate" value="${localISO()}"></div></div><label class="f" for="aUrl">Posting link (optional)</label><input type="text" id="aUrl" placeholder="https://"><label class="f" for="aText">Posting text (optional, helps interview prep later)</label><textarea id="aText" rows="3"></textarea><div class="acts"><button class="btn small" id="aGo">Add to board</button><button class="btn ghost small" id="aCancel">Cancel</button></div>`;
+  f.innerHTML = `<h3>Add a role</h3><div class="g"><div><label class="f" for="aCo">Company</label><input type="text" id="aCo"></div><div><label class="f" for="aRole">Role</label><input type="text" id="aRole"></div><div><label class="f" for="aStatus">Stage</label><select id="aStatus"><option value="discovered">considering</option><option value="applied">applied</option><option>screening</option><option>interviewing</option><option>offer</option></select></div><div><label class="f" for="aDate">Date found (optional)</label><input type="date" id="aDate"></div></div><label class="f" for="aUrl">Posting link (optional)</label><input type="text" id="aUrl" placeholder="https://"><label class="f" for="aText">Posting text (optional, helps interview prep later)</label><textarea id="aText" rows="3"></textarea><div class="acts"><button class="btn small" id="aGo">Add to board</button><button class="btn ghost small" id="aCancel">Cancel</button></div>`;
+  $("#aStatus").onchange = () => {
+    const discovered = $("#aStatus").value === "discovered";
+    $('label[for="aDate"]').textContent = discovered ? "Date found (optional)" : "Date applied (optional)";
+    $("#aDate").value = "";
+  };
   $("#aCancel").onclick = () => (f.hidden = true);
   $("#aGo").onclick = async () => {
     const company = $("#aCo").value.trim(), role = $("#aRole").value.trim();
     if (!company || !role) { toast("Add the company and the role."); return; }
     const args = { company, role, status: $("#aStatus").value, dateApplied: $("#aDate").value || undefined };
     const u = $("#aUrl").value.trim(); if (u) args.postingUrl = u; const t = $("#aText").value.trim(); if (t) args.postingText = t;
-    const r = await srv.call("pipeline_add", args);
-    toast((r.content?.[0]?.text || "Added.").split("\n")[0].replace(/\*\*/g, "")); persist(); f.hidden = true; renderAllData();
+    const button = $("#aGo");
+    button.disabled = true;
+    try {
+      const r = await srv.call("pipeline_add", args);
+      toast((r.content?.[0]?.text || "Career Compass returned no details.").split("\n")[0].replace(/\*\*/g, ""));
+      if (r.isError) return;
+      persist();
+      f.hidden = true;
+      renderAllData();
+    } catch (error) {
+      toast("Couldn't add the role: " + error.message);
+    } finally {
+      button.disabled = false;
+    }
   };
 }
 async function renderToday() {
