@@ -14,7 +14,7 @@ The user wants answers to an application form's questions. The questions are bel
   and stop.
 - **Source.** With the Career Compass tools, call `answer_application` with the questions
   (and the company and role); it returns the Career KB, what's on file for eligibility,
-  and the saved narrative. If the KB is empty, ask for a résumé and pass it as `resume`. Without the tools
+  and the saved narrative. If the KB is empty, ask for a résumé and give it to the tool as `resume`. Without the tools
   (claude.ai chat), answer from the résumé they paste.
 - **Each answer** in their voice, from facts in their history only, within its character
   limit. Show the count after it, like "(412/500)". "Why this company", "why this role" or
