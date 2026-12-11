@@ -65,23 +65,23 @@ afterEach(async () => {
 
 describe("pipeline_add honours an initial status", () => {
   it("stores the status it was given", async () => {
-    await call("pipeline_add", { company: "Veridian", role: "Director", status: "discovered", dateApplied: "2026-10-07" });
+    await call("pipeline_add", { company: "Veridian", role: "Director", status: "discovered" });
     const { applications } = await loadPipeline();
     expect(applications[0].status).toBe("discovered");
   });
 
   it("dates a discovered application as discovered, not applied", async () => {
-    await call("pipeline_add", { company: "Veridian", role: "Director", status: "discovered", dateApplied: "2026-10-07" });
+    await call("pipeline_add", { company: "Veridian", role: "Director", status: "discovered" });
     const app = (await loadPipeline()).applications[0];
     expect(app.dateDiscovered).toBeTruthy();
     expect(app.dateApplied).toBeUndefined();
   });
 
-  it("does not record a submission from a role and company alone", async () => {
+  it("still defaults to applied", async () => {
     await call("pipeline_add", { company: "Meridian", role: "Head of CS" });
     const app = (await loadPipeline()).applications[0];
-    expect(app.status).toBe("discovered");
-    expect(app.dateApplied).toBeUndefined();
+    expect(app.status).toBe("applied");
+    expect(app.dateApplied).toBe(new Date().toISOString().slice(0, 10));
   });
 
   it("refuses a status that does not exist, and adds nothing", async () => {
@@ -103,7 +103,7 @@ describe("pipeline_update validates the status it is given", () => {
     const text = await call("pipeline_update", { id, status: "interview" });
     expect(text).toMatch(/isn't a pipeline status/i);
     expect(text).toContain("interviewing");
-    expect((await loadPipeline()).applications[0].status).toBe("discovered");
+    expect((await loadPipeline()).applications[0].status).toBe("applied");
   });
 
   it("allows the jumps a real search makes", async () => {

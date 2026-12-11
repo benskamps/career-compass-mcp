@@ -678,7 +678,7 @@ describe("evidence boundaries across tool responses", () => {
     expect(row.text).toContain('"min": 0');
     expect(row.text).toContain('"currency": "EUR"');
     const { text } = await call("classify_email", { emailContent: "Bright has an update" });
-    expect(text).toContain(`Bright — Intern (id: ${id})`);
-    expect(text).toContain("only for an unambiguous match");
+    expect(text).toContain(`\`${id}\` · Bright / Intern`);
+    expect(text).toContain("If two could fit, say which and why, and ask");
   });
 });
