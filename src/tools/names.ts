@@ -11,7 +11,8 @@ import type { Pipeline } from "../schemas/career-schema.js";
  * the company already heard offered again.
  */
 
-const COMPANY_SUFFIXES = /(?:\s+(?:inc|incorporated|llc|ltd|limited|corp|corporation|co|company|gmbh|plc|pbc))+$/;
+// A set, popped word by word: the old repeated-group regex was quadratic on long names.
+const COMPANY_SUFFIXES = new Set(["inc", "incorporated", "llc", "ltd", "limited", "corp", "corporation", "co", "company", "gmbh", "plc", "pbc"]);
 
 /** "Acme, Inc." and "acme" are one company; "Sr. PM" and "sr pm" are one role. */
 export function normalizeName(s: string, kind: "company" | "role" = "role"): string {
@@ -21,7 +22,10 @@ export function normalizeName(s: string, kind: "company" | "role" = "role"): str
   if (kind !== "company") return plain;
   // A name that is nothing but a suffix ("Company") keeps its words rather than
   // normalizing to "" and matching every other such name.
-  return plain.replace(COMPANY_SUFFIXES, "") || plain;
+  // The first word is never dropped, so "Company" stays "company".
+  const words = plain.split(" ");
+  while (words.length > 1 && COMPANY_SUFFIXES.has(words[words.length - 1])) words.pop();
+  return words.join(" ");
 }
 
 /** Same company by normalizeName. Blank never matches. */

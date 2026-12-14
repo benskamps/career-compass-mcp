@@ -197,6 +197,7 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 @media (max-width:600px){header.top{position:static}.minichips{display:none}nav.tabs button{padding:8px 10px}.brand small{display:none}.save span{display:none}.hero{padding-top:14px}.hero h1{font-size:30px}.hero p.lede{font-size:16px}.sheet textarea{min-height:108px}.go{position:sticky;bottom:0;z-index:5;background:var(--paper);padding:10px 0;margin:0;box-shadow:0 -8px 12px -8px rgba(0,0,0,.12)}}
 /* Phones: keep the pinned composer and the Keep ask from covering half the screen. */
 #keepAskInline .keepask{margin:4px 0 12px}
+.fitex{margin:14px 0 0}.fitex .row{margin-top:10px}
 @media (max-width:600px){.composer{padding:16px 0 max(8px,env(safe-area-inset-bottom))}.composer textarea{min-height:40px;max-height:28vh;padding:6px 8px}.keepask{font-size:13px;line-height:1.35;padding:8px 10px;margin-bottom:6px}.keepask .acts{width:100%}.keepask .acts .btn{flex:1}}
 .shop{margin:16px 0 4px;padding:18px 20px;border:1px solid var(--rule);border-radius:12px;background:var(--sunk)}.shop h2{font-size:24px}.shop p{max-width:70ch}.shop-sample{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--paper);border:1px solid var(--rule)}.shop-sample summary{cursor:pointer;font-weight:600}
 body.shopmode .go{position:static;box-shadow:none}
@@ -279,9 +280,15 @@ body.shopmode .go{position:static;box-shadow:none}
     <div class="go">
       <button class="btn rust" id="checkFit">Check my fit</button>
       <button class="btn ghost" id="compareBtn">Compare 2 to 5 postings</button>
-      <button class="link" id="sampleBtn">Show me a sample first</button>
+      <button class="link" id="sampleBtn" aria-expanded="false" aria-controls="fitExample">See an example</button>
       <span class="muted small" id="startHint"></span>
     </div>
+    <section id="fitExample" class="sheet fitex" aria-labelledby="fitExampleTitle" hidden>
+      <h3 id="fitExampleTitle">Example fit check</h3>
+      <p class="muted small">Fictional candidate and posting: Alex Rivera and Northwind Care aren't real. This example is built in, so it shows without asking Claude.</p>
+      <div class="md" id="fitExampleBody"></div>
+      <div class="row"><button class="btn ghost small" id="sampleLiveBtn">Run a live check on this sample résumé</button></div>
+    </section>
     <p class="muted small privline">Your résumé and the posting go only to Claude, to answer you. Nothing is saved unless you say so, and you can delete everything under Your history.</p>
     <div class="more">
       <h2>Or start with something else</h2>
