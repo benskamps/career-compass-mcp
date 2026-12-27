@@ -21,6 +21,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      registry_only:
+        description: Skip npm and only list the version already on npm in the MCP Registry
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,6 +34,7 @@ permissions:
 jobs:
   publish:
     name: Publish to npm
+    if: ${{ !inputs.registry_only }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -80,18 +86,41 @@ jobs:
       - name: Publish
         run: npm publish
 
-      # Official MCP Registry (registry.modelcontextprotocol.io), which other
-      # directories (MCPRush, Glama, …) index from. Runs after npm publish
-      # because the registry verifies ownership by reading `mcpName` from the
-      # published package. Auth is the same OIDC token as above: the
-      # io.github.benskamps/ namespace accepts this repo's workflows.
-      #
-      # continue-on-error: the npm release is the product; a registry hiccup
-      # must never make a good release look failed. Re-run this job to retry.
-      - name: Publish to the MCP Registry
-        continue-on-error: true
+  # Official MCP Registry (registry.modelcontextprotocol.io), which other
+  # directories (MCPRush, Glama, …) index from. Runs after npm publish because
+  # the registry verifies ownership by reading `mcpName` from the published
+  # package. Auth is the same OIDC token as above: the io.github.benskamps/
+  # namespace accepts this repo's workflows.
+  #
+  # Its own job, so a registry failure shows red without marking the npm publish
+  # failed, and "Re-run failed jobs" retries it alone. It used to be a
+  # continue-on-error step, and 2.15.2 through 2.17.2 all failed in it unseen:
+  # npm answers 404 for a new version for a short while after `npm publish`
+  # returns, and the registry refuses a version npm doesn't show yet.
+  registry:
+    name: List in the MCP Registry
+    needs: publish
+    if: ${{ !cancelled() && (needs.publish.result == 'success' || inputs.registry_only) }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Wait until npm serves this version
         run: |
-          pkg="$(node -p "require('./package.json').version")"
+          pkg="$(jq -r .version package.json)"
+          url="https://registry.npmjs.org/career-compass-mcp/$pkg"
+          for i in $(seq 1 40); do
+            if curl -fsS -o /dev/null "$url"; then echo "npm serves $pkg"; exit 0; fi
+            echo "npm does not serve $pkg yet (try $i of 40)"
+            sleep 15
+          done
+          echo "::error::npm still does not serve $pkg after 10 minutes."
+          exit 1
+
+      - name: Publish to the MCP Registry
+        run: |
+          pkg="$(jq -r .version package.json)"
           jq --arg v "$pkg" '.version = $v | .packages[0].version = $v' server.json > server.tmp && mv server.tmp server.json
           curl -sSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
           ./mcp-publisher login github-oidc

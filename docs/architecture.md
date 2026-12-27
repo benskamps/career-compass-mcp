@@ -26,7 +26,7 @@ flowchart TB
 
     subgraph server["career-compass-mcp — Node, stdio, on your machine"]
         direction LR
-        T["<b>18 tools</b><br/>explore · tailor<br/>prep · evaluate"]
+        T["<b>19 tools</b><br/>explore · tailor<br/>prep · evaluate"]
         P["<b>6 prompts</b><br/>slash-command<br/>shortcuts"]
         R["<b>9 resources</b><br/>career:// URIs<br/>subscribable"]
     end
