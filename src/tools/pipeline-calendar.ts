@@ -32,13 +32,17 @@ export function escapeText(s: string): string {
   return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
 
+// TextEncoder, not Buffer: this also runs in the browser app, where a page-wide
+// Buffer stand-in made the .docx library think it was in Node.
+const utf8 = new TextEncoder();
+
 /** RFC 5545 §3.1: lines longer than 75 octets fold with CRLF + one space, never inside a character. */
 export function foldLine(line: string): string {
   const out: string[] = [];
   let current = "";
   let octets = 0;
   for (const ch of line) {
-    const size = Buffer.byteLength(ch, "utf-8");
+    const size = utf8.encode(ch).length;
     // Continuation lines start with a space, which counts toward their 75.
     const limit = out.length === 0 ? 75 : 74;
     if (octets + size > limit) {

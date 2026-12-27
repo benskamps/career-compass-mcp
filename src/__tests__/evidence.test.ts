@@ -79,6 +79,18 @@ describe("evidence harvester — attribution", () => {
     expect(explicit.identity).toEqual({ email: "right@example.com", source: "supplied" });
   });
 
+  it("passes a whole, literal author email to every per-author Git lookup", () => {
+    const git = fakeGit({ email: "a+b@example.org", myCommits: 1, totalCommits: 3 });
+    const calls: string[][] = [];
+    harvestEvidence({ projectPath: fresh(), since: "2026-01-01", git: (cwd, args) => {
+      calls.push([...args]);
+      return git(cwd, args);
+    } });
+    const lookups = calls.filter(a => a.some(arg => arg.startsWith("--author=")));
+    expect(lookups).toHaveLength(3);
+    for (const args of lookups) expect(args).toEqual(expect.arrayContaining(["--fixed-strings", "--author=<a+b@example.org>"]));
+  });
+
   it("reports your SHARE of commits, never the repo total as yours", () => {
     // The résumé-lie case: 12 of 300 commits must never read as "300 commits".
     const r = run({ email: "ada@example.com", myCommits: 12, totalCommits: 300, dates: ["2026-02-01"] });
@@ -88,8 +100,10 @@ describe("evidence harvester — attribution", () => {
   });
 
   it("says plainly when no identity resolved, instead of reporting zeros as fact", () => {
-    const r = run({ email: "", myCommits: 0, totalCommits: 50 });
+    const r = run({ email: "", myCommits: 0, totalCommits: 50, dates: ["2026-03-04"], files: ["someone-elses.ts"] });
     expect(r.identity.email).toBeNull();
+    expect(r.measurements).toEqual([]);
+    expect(r.span).toBeNull();
     expect(r.notes.join(" ")).toMatch(/No author identity was resolved/);
   });
 });

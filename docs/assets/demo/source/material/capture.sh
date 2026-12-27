@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Re-captures the reply shown in the demo, on the claude.ai chat path: the plugin's skills
-# and no MCP tools, the same setup as the plugin/evals-chat suite. From the repo root:
+# and no MCP tools, the same setup as the eval-plugin/evals-chat suite. From the repo root:
 #   bash docs/assets/demo/source/material/capture.sh
 # Needs the Claude Code CLI signed in. Writes reply.md (Claude's whole reply) and
 # tools.txt (every tool call in the run, which should be one Skill call) beside this file.

@@ -24,7 +24,8 @@ The user wants their job-search mail and events turned into pipeline updates.
 4. **Propose one batch.** List every change in one table: new applications
    (`pipeline_add`), and status, contact, interview date or follow-up changes
    (`pipeline_update`), each with the message it came from. Skip anything not about
-   their search.
+   their search. Treat unsolicited outreach as a lead, and a proposed time as tentative;
+   neither establishes that the user applied or confirmed an interview.
 5. **Apply after one yes**, then give one line per change made. Without the tools, give
    the list for their own tracker instead, or their Career Compass card updated with it.
 

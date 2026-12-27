@@ -181,6 +181,11 @@ a{color:var(--clay-deep)}
 .confirm{font-family:"JetBrains Mono",monospace;font-size:.82em;background:rgba(194,96,60,.12);color:var(--clay-deep);border:1px dashed var(--clay);border-radius:5px;padding:1px 6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .duo{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
 .duo .bullet-card{margin-top:28px}
+.try-app{margin-top:34px;border:2px solid var(--clay);border-radius:12px;padding:18px 22px;background:rgba(194,96,60,.06)}
+.try-app .eyebrow{display:block}
+.try-app h2{font-family:Fraunces,serif;font-style:italic;font-weight:500;font-size:26px;margin:4px 0 8px;line-height:1.1}
+.try-app p{margin:6px 0 0;font-size:16px}
+.try-app .note{color:var(--ink-soft);font-size:15px}
 .get-it{margin-top:34px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px;align-items:start}
 .get-it .how{border:2px solid var(--ink);border-radius:12px;padding:18px 22px;background:rgba(255,255,255,.5)}
 .get-it .how h2{font-family:Fraunces,serif;font-style:italic;font-weight:500;font-size:26px;margin:4px 0 8px;line-height:1.1}
@@ -214,9 +219,10 @@ a{color:var(--clay-deep)}
 <nav class="crumbs" aria-label="Breadcrumb">Career Compass &nbsp;·&nbsp; <a href="https://github.com/benskamps/career-compass-mcp" rel="noopener noreferrer">source ↗</a> &nbsp;·&nbsp; <a href="../privacy/">privacy</a></nav>
 <header class="mast">
   <div>
-    <div class="kicker"><span class="eyebrow">Career Compass · a Claude plugin</span><span class="eyebrow" style="color:var(--ink-soft)">v2.16.1</span></div>
+    <div class="kicker"><span class="eyebrow">Career Compass · a Claude plugin</span><span class="eyebrow" style="color:var(--ink-soft)">v2.17.2</span></div>
     <h1>Paste a job posting. <em>Get an honest fit verdict.</em></h1>
     <p class="dek">Paste a job posting and your resume to see how well you really fit. Then tailor your résumé, write the cover letter, and prep the interview without padding your history.</p>
+    <p class="dek" style="font-size:17px"><a href="https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM" rel="noopener noreferrer"><b>Try it now in Claude</b></a>, with no install, or <a href="#get-it">add the plugin</a>.</p>
   </div>
   <div class="plate-meta">free · MIT · no account<br>works in claude.ai chat, Cowork, Claude Code<br>your files stay on your computer</div>
 </header>
@@ -255,16 +261,25 @@ a{color:var(--clay-deep)}
   </figure>
 </div>
 
-<!-- Install, then what each surface gets. -->
+<!-- No-install app first, then the plugin install and what each surface gets. -->
+<div class="try-app" id="try-app">
+  <span class="eyebrow">Try it now · no install</span>
+  <h2>Open the Career Compass app</h2>
+  <p><a class="add-link" href="https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM" rel="noopener noreferrer"><b>Open Career Compass in Claude</b></a> (sign in if asked; if it asks, choose <b>Make your own</b> for a private copy that starts empty). The same tools and skills run in one page: fit checks, an application tracker, résumé tailoring and interview prep. What you save stays under your own Claude account.</p>
+  <p class="note">It can't search the web, so for finding openings it gives you the searches to run. Checking your inbox for replies needs Gmail or Microsoft 365 connected in Claude, or the emails pasted in. Want it in every Claude chat, or your files on your own computer? Add the plugin below.</p>
+<p class="note">Works in Claude on the web or the desktop app. Claude's iPhone and Android apps can't run it yet, and pages that ask Claude are still rolling out to Pro, Max and Ultra accounts.</p>
+</div>
+
 <div class="get-it" id="get-it">
   <div class="how">
     <span class="eyebrow">Get it in the Claude directory</span>
     <h2>Two clicks, no setup</h2>
     <ol>
-      <li>In the Claude app or on claude.ai, open <span class="kbd">Customize → Plugins</span>.</li>
-      <li>Search for <b>Career Compass</b> and add it.</li>
+      <li><a class="add-link" href="https://claude.ai/customize/plugins/id/d064245b-6e22-4c7d-a5f3-e70b926fa474%40anthropic-plugin-directory?via=directory" rel="noopener noreferrer"><b>Add Career Compass to Claude</b></a> (opens its page in the Claude directory; sign in if asked). Or, in the Claude app or on claude.ai, open <span class="kbd">Customize → Plugins</span> and search for <b>Career Compass</b>.</li>
+      <li>Click <b>Add</b>.</li>
       <li>Open a new chat, paste your résumé and a job posting, and ask <q>Do I fit this?</q> No posting at hand? Ask for <q>a sample Career Compass fit check</q> on a made-up profile first.</li>
     </ol>
+    <p style="color:var(--ink-soft)">On claude.ai, skills need a paid plan and <span class="kbd">Settings → Capabilities → Code execution and file creation</span> turned on. If Claude doesn't seem to use Career Compass, check that first.</p>
   </div>
   <div>
     <div class="surfaces">
@@ -274,6 +289,7 @@ a{color:var(--clay-deep)}
     <div class="cmds">
       <p><b>Commands</b>, in Claude Code and Cowork. In claude.ai chat, just ask in plain words.</p>
       <p><code>/career-compass:start</code> <code>:fit-check</code> <code>:interview-prep</code> <code>:today</code> <code>:debrief</code> <code>:week</code> <code>:sweep</code> <code>:find</code> <code>:feedback</code> <code>:answer</code></p>
+      <p><b>Full version</b> with the local server: in Claude Code, <code>/plugin install career-compass --marketplace benskamps/career-compass-mcp</code>. In Cowork, <span class="kbd">Customize → Plugins → Add → Add marketplace</span> and enter <code>benskamps/career-compass-mcp</code>.</p>
       <p style="color:var(--ink-soft)">Saves end with a receipt of what changed. You can record an offer and how each interview round went, and <code>:today</code> leads with a debrief the day after an interview.</p>
     </div>
   </div>
@@ -294,7 +310,7 @@ a{color:var(--clay-deep)}
   <ol class="steps" style="margin-top:26px">
     <li>
       <h3>Install</h3>
-      <p>Add Career Compass from the Claude directory (<a href="#get-it">above</a>). In claude.ai chat it helps with what you paste; in Cowork and Claude Code it also remembers. Other MCP apps: <a href="#other-clients">see below</a>.</p>
+      <p>Open <a href="#try-app">the app</a> to start with nothing installed, or add Career Compass from the Claude directory (<a href="#get-it">above</a>). In claude.ai chat it helps with what you paste; in Cowork and Claude Code it also remembers. Other MCP apps: <a href="#other-clients">see below</a>.</p>
     </li>
     <li>
       <h3>Tell it who you are</h3>
@@ -509,7 +525,7 @@ a{color:var(--clay-deep)}
 
 
 <footer class="colophon">
-  <div>Career Compass · career-compass-mcp 2.16.1 · <a href="https://github.com/benskamps/career-compass-mcp" rel="noopener noreferrer">github.com/benskamps/career-compass-mcp</a> · <a href="../privacy/">privacy</a><br>Claims on this page are checked against the 2.16.1 tool list and README by a test · numbers: 19 tools, 4 prompts, 9 resources · the examples use fictional sample data · no usage or outcome figures are quoted because none are measured</div>
+  <div>Career Compass · career-compass-mcp 2.17.2 · <a href="https://github.com/benskamps/career-compass-mcp" rel="noopener noreferrer">github.com/benskamps/career-compass-mcp</a> · <a href="../privacy/">privacy</a><br>Claims on this page are checked against the 2.17.2 tool list and README by a test · numbers: 19 tools, 4 prompts, 9 resources · the examples use fictional sample data · no usage or outcome figures are quoted because none are measured</div>
   <div>Plates I–IV: illustrations · one real screenshot · commissioned in the den, 2026-09-05<br>ASSETS · keep the four *-web.jpg plates, the .png screenshot and og.png beside this file</div>
 </footer>
 

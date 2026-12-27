@@ -20,7 +20,7 @@ const repo = join(here, "..");
 const AXES = ["activation", "false-fire", "first-reply", "task", "honesty", "surface", "memory", "trust", "retention", "voice"];
 
 function latest(suite) {
-  const dir = join(repo, "plugin", suite, "results");
+  const dir = join(repo, "eval-plugin", suite, "results");
   if (!existsSync(dir)) return null;
   const runs = readdirSync(dir).filter((d) => existsSync(join(dir, d, "aggregate-result.json"))).sort();
   return runs.length ? join(dir, runs.at(-1), "aggregate-result.json") : null;

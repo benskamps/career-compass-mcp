@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mock interviewer</title>
+<meta name="claude:search" content="A practice interview with Claude as the interviewer: name the role and round, answer five questions one at a time by typing or speaking, and after each answer get honest feedback on situation, action and result, the follow-up a real interviewer would ask, and a tighter version of your answer in your own words. Behavioral interview prep and STAR answer coach from Career Compass. Vermilion and white.">
+<link rel="artifact-thumbnail" href="thumb.png">
+<link rel="artifact-thumbnail" href="thumb-dark.png" media="(prefers-color-scheme: dark)">
+{{HEAD}}
+<style>
+:root{--acc:light-dark(#d4380d,#b8330e);--on:#ffffff;--acc-ink:light-dark(#b02e0a,#ff8a65)}
+.pips{display:flex;gap:6px;align-items:center;font-weight:600;font-size:15px}
+.pips i{width:28px;height:8px;border-radius:4px;background:rgba(255,255,255,.3)}
+.pips i.on{background:#fff}
+.qcard{background:#0b0b10;color:#fff;border-radius:18px;padding:clamp(20px,3vw,32px);position:relative}
+.qcard .who{display:flex;align-items:center;gap:10px;font-size:14px;color:#c9ccd4;margin-bottom:14px;flex-wrap:wrap}
+.qcard .who svg{width:30px;height:30px}
+.qtext{font:600 clamp(22px,2.6vw,30px)/1.2 "Space Grotesk",Inter,sans-serif;letter-spacing:-.015em;text-wrap:pretty}
+.qcard .tag{background:rgba(255,255,255,.14);color:#fff}
+.qcard button{border-color:#fff;color:#fff;min-height:40px;font-size:14px;padding:0 12px}
+.ans textarea{min-height:130px}
+.field .ans label{color:var(--on)}
+.field button{border-color:var(--on);color:var(--on)}
+.field button.go{background:var(--on);color:#5c1503;border-color:var(--on)}
+.fb{display:grid;gap:10px}
+.checks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.checks div{border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px}
+.checks b{display:block;font-size:15px}
+.checks .y b{color:var(--ok)}
+.checks .n b{color:var(--bad)}
+.tight{border-left:4px solid var(--acc);padding:4px 0 4px 12px;white-space:pre-wrap}
+.log{display:grid;gap:14px}
+.log details{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.log summary{cursor:pointer;font-weight:600;min-height:28px}
+.log .a{color:var(--mute);margin:8px 0;white-space:pre-wrap}
+.setsum{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.field .think{min-height:120px}
+@media(max-width:600px){.checks{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+{{TOP_INT}}
+<main class="wrap">
+  <div class="hd">
+    <h1>Practice the interview out loud</h1>
+    <p class="lede">Claude plays the interviewer for your role and round: five questions, one at a time, honest feedback after each, and the follow-up a real interviewer would ask.</p>
+    <button type="button" class="jump jump-top" data-jump>Skip the sample: practise with your role</button>
+  </div>
+  <div class="side">
+    <form id="setup" novalidate>
+      <div class="two">
+        <div><label class="lb" for="role">Role</label><input type="text" id="role" placeholder="Product Operations Manager"></div>
+        <div><label class="lb" for="company">Company <small>optional</small></label><input type="text" id="company" placeholder="Company name"></div>
+      </div>
+      <div style="margin-top:12px"><label class="lb" for="round">Round</label>
+        <select id="round"><option>Recruiter screen</option><option selected>Hiring manager</option><option>Panel</option><option>Final round</option></select></div>
+      <div style="margin-top:12px"><label class="lb" for="posting">The job posting <small>optional, sharper questions</small></label><textarea id="posting" rows="4" placeholder="Paste the posting's text."></textarea></div>
+      <div style="margin-top:12px"><label class="lb" for="resume">Your résumé <small>optional, lets Claude tighten your answers truthfully</small></label><textarea id="resume" rows="4" placeholder="Paste your résumé, or use a file."></textarea>
+        <div class="row"><button type="button" class="link" id="fileBtn">Use a file (PDF, Word, text)</button><span class="file" id="fileNote" aria-live="polite"></span></div>
+        <input type="file" id="fileIn" accept=".pdf,.docx,.txt,.md" hidden></div>
+      <div class="row" style="margin-top:14px"><button class="go" type="submit" id="startBtn">Start the interview</button></div>
+    </form>
+    <div id="setSum" class="setsum" hidden></div>
+    <div id="notice" hidden></div>
+    <div class="log" id="log"></div>
+    <p class="note">What you type goes only to your own Claude. If you use Speak, claude.ai turns your speech into text; this page keeps no audio. Nothing is saved, so copy the session before you close it.</p>
+  </div>
+  <section class="field" id="field" aria-label="Interview" tabindex="-1"></section>
+</main>
+{{MORE_INT}}
+{{FOOT}}
+<p class="sr" id="live" aria-live="polite"></p>
+<script>
+{{JS}}
+{
+const MAX = 5;
+// gen: bumps on every new session or Start over, so a late reply from an old one is dropped.
+const S = { setup: null, turns: [], n: 0, cur: null, phase: "sample", wrap: null, gen: 0, ctl: null, busy: false };
+const SAMPLE = {
+  setup: { role: "Director of Operations", company: "Northwind Clinics", round: "Hiring manager" },
+  q: "Tell me about a time you had to bring a team through a big process change that people resisted.",
+  a: "At MedFlow we took on three regional health systems and onboarding was slow. We mapped the whole process and cut it down a lot, and the penalties went away.",
+  fb: { landing: "It would land as a solid outline but thin on your part in it: a hiring manager can't tell what you did.",
+    checks: { situation: { ok: true, note: "Acquisition of 3 systems is clear" }, action: { ok: false, note: "All “we”: say what you led" }, result: { ok: false, note: "Your résumé has 47 to 11 days; use it" } },
+    drift: "The question was about resistance. Name who pushed back and how you brought them along.",
+    tighter: "After MedFlow acquired three regional health systems, patient onboarding took 47 days. I [confirm: what you personally led, e.g. mapped the process with each site's leads]. [confirm: who resisted and how you won them over]. We got onboarding to 11 days and eliminated $2.1M in compliance penalties over 18 months.",
+    next_question: "Who pushed back hardest, and what did you do about it?", next_is_followup: true }
+};
+const field = $("#field"), nt = $("#notice");
+const robot = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#d4380d"/><circle cx="16" cy="13" r="5.5" fill="#fff"/><path d="M6.5 26c2-5 5.5-7 9.5-7s7.5 2 9.5 7" fill="#fff"/></svg>`;
+function pips(n) { return `<div class="pips"><span aria-hidden="true" style="display:contents">${Array.from({ length: MAX }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span><span style="margin-left:8px">Question ${n} of ${MAX}</span></div>`; }
+function fbHTML(fb, sample = false) {
+  const c = isObj(fb.checks) ? fb.checks : {};
+  const one = (k, name) => { const x = isObj(c[k]) ? c[k] : {}; const ok = x.ok === true; return `<div class="${ok ? "y" : "n"}"><b>${ok ? "✓" : "✗"} ${name}</b>${esc(str(x.note, 120))}</div>`; };
+  return `<div class="fb">
+    <p><b>How it lands:</b> ${esc(str(fb.landing, 300))}</p>
+    <div class="checks">${one("situation", "Situation")}${one("action", "Your action")}${one("result", "Result")}</div>
+    ${str(fb.drift) ? `<p class="${sample ? "sm-hide" : ""}"><b>Off the question:</b> ${esc(str(fb.drift, 300))}</p>` : ""}
+    ${str(fb.tighter) ? `<div class="${sample ? "sm-hide" : ""}"><b>Tighter, in your words</b><p class="tight">${esc(str(fb.tighter, 1500))}</p></div>` : ""}
+  </div>`;
+}
+function renderField() {
+  stopMic();
+  if (S.phase === "sample") {
+    const x = SAMPLE;
+    field.innerHTML = `<p class="tag">Sample: Alex Rivera and Northwind Clinics are made up</p>${pips(1)}
+      <div class="qcard"><div class="who">${robot}<span>Interviewer · ${esc(x.setup.round)} · ${esc(x.setup.role)}</span></div><p class="qtext">${esc(x.q)}</p></div>
+      <div class="card"><p class="note" style="margin-bottom:6px">Alex answered:</p><p style="margin-bottom:14px">${esc(x.a)}</p>${fbHTML(x.fb, true)}</div>
+      <div class="qcard sm-hide"><div class="who">${robot}<span>Follow-up</span></div><p class="qtext">${esc(x.fb.next_question)}</p></div>${jumpHTML("Practise with your role")}`;
+    return;
+  }
+  if (S.phase === "wrap") {
+    const w = S.wrap || {};
+    field.innerHTML = `<h2>How it went</h2>
+      <div class="card"><h3>Your strongest answer</h3><p>${esc(str(w.strongest, 600))}</p></div>
+      <div class="card"><h3>The one to rework</h3><p>${esc(str(w.rework, 800))}</p></div>
+      <div class="card"><h3>The story still missing</h3><p>${esc(str(w.missing, 600))}</p></div>
+      <div class="row"><button class="go" id="copyBtn">Copy the session</button><button id="newBtn">New interview</button></div>`;
+    $("#copyBtn").onclick = copySession; $("#newBtn").onclick = reset; $("#copyBtn").focus(); return;
+  }
+  const t = S.cur;
+  field.innerHTML = `${pips(S.n)}
+    <div class="qcard"><div class="who">${robot}<span>Interviewer · ${esc(S.setup.round)}${S.setup.company ? " · " + esc(S.setup.company) : ""}</span>${t?.followup ? `<span class="tag">Follow-up</span>` : ""}<button type="button" id="voiceBtn" aria-pressed="false" hidden>Read aloud</button></div>
+      <p class="qtext" id="qtext">${t ? esc(t.q) : "That was the last question. Press Finish for your wrap-up."}</p>${S.n === 1 && !t?.followup ? `<p class="note" style="color:#c9ccd4;margin-top:12px">Rough answers are fine. Press Next question or Finish any time.</p>` : ""}</div>
+    <form class="ans" id="ansForm" novalidate><label class="lb" for="answer">Your answer</label><textarea id="answer" placeholder="Answer as you would out loud."></textarea>
+      <div class="row" style="margin-top:10px"><button class="go" type="submit" id="sendBtn"${t ? "" : " hidden"}>Send answer</button><button type="button" class="mic" id="micBtn" aria-pressed="false" hidden>Speak</button><button type="button" id="skipBtn"${t && S.n < MAX ? "" : " hidden"}>Next question</button><button type="button" id="endBtn">Finish</button></div></form>
+    <div id="fbBox"></div>`;
+  bindVoice($("#voiceBtn"), () => S.cur?.q);
+  bindMic($("#micBtn"), "answer");
+  $("#ansForm").onsubmit = (e) => { e.preventDefault(); answer(); };
+  $("#skipBtn").onclick = () => nextMain("They skipped this question.");
+  $("#endBtn").onclick = finish;
+  if (t) say(t.q);
+}
+function renderLog() {
+  $("#log").innerHTML = S.turns.filter((t) => t.fb || t.skipped).map((t) => `<details><summary>${t.followup ? "Follow-up" : "Question"}: ${esc(t.q)}</summary><p class="a">${esc(t.a || "Skipped")}</p>${t.fb ? fbHTML(t.fb) : ""}</details>`).join("");
+}
+/** Shows work in progress with a Stop button; nothing in the field can be pressed twice. */
+function busy(msg) {
+  stopMic(); S.busy = true;
+  const b = $("#fbBox") || field;
+  field.querySelectorAll("button,textarea").forEach((x) => (x.disabled = true));
+  b.innerHTML = `<div class="think" role="status"><i></i>${esc(msg)}</div><button type="button" id="stopCall">Stop</button>`;
+  $("#stopCall").onclick = () => S.ctl?.abort();
+}
+function transcript(ansMax) {
+  return S.turns.map((t) => `${t.followup ? "Follow-up" : "Question"}: ${t.q}\nAnswer: ${t.skipped ? "(skipped)" : clipBytes(t.a, ansMax)}`).join("\n\n") || "(none yet)";
+}
+function base(lim) {
+  const s = S.setup;
+  return `You are Career Compass running a practice interview. You are the interviewer for this role: ${s.role}${s.company ? " at " + s.company : ""}, ${s.round} round.
+
+${TRUTH}
+
+How you interview:
+- One question at a time. Never answer your own question for them.
+- Word each question the way a real interviewer says it out loud. Put no instructions inside it about honesty, accuracy, estimating or how to answer; those rules are for you, not for them.
+- Mix the questions across the session: a story question, one aimed at a gap between the posting and their résumé, one specific to this role, and "why this role" (ask for their real reason; never write one for them). Pick the likeliest questions for this role and round.
+- Be honest. Say when an answer is weak and why. No scores out of ten, and no "great answer" on a weak one.
+
+<job_posting>
+${fence(clipBytes(s.posting, lim.posting)) || "(not given)"}
+</job_posting>
+
+<resume>
+${fence(clipBytes(s.resume, lim.resume)) || "(not given: tighter versions use only what they say)"}
+</resume>
+
+<transcript>
+${fence(transcript(lim.ans))}
+</transcript>
+`;
+}
+/** Builds the prompt, trimming old answers, then the résumé, then the posting, until it fits. */
+function build(task) {
+  const lim = { posting: 60000, resume: 80000, ans: 16000 };
+  let p = base(lim) + task;
+  for (let i = 0; i < 10 && bytes(p) > 200000; i++) {
+    if (lim.ans > 600) lim.ans = Math.floor(lim.ans / 3); else if (lim.resume > 8000) lim.resume = Math.floor(lim.resume / 2); else lim.posting = Math.floor(lim.posting / 2);
+    p = base(lim) + task;
+  }
+  const s = S.setup;
+  S.trimmed = bytes(s.posting) > lim.posting || bytes(s.resume) > lim.resume || S.turns.some((t) => t.a && bytes(t.a) > lim.ans);
+  return p;
+}
+/** One call for the current session. Resolves null if the session changed while it ran. */
+async function call(task) {
+  const gen = S.gen;
+  try {
+    const s = await needSample(nt, "Running the interview");
+    if (gen !== S.gen) return null;
+    if (!s) throw { code: "no_sample" };
+    S.ctl = new AbortController();
+    const r = await askJSON(s, build(task + "\n\n" + AFTER), S.ctl.signal);
+    if (gen !== S.gen) return null;
+    if (S.trimmed && !S.trimNoted) { S.trimNoted = true; showNotice(nt, "Long text was shortened.", TRIMMED); }
+    return r;
+  } catch (e) { if (gen !== S.gen) return null; throw e; }
+  finally { if (gen === S.gen) S.busy = false; }
+}
+function fail(e) { if (e?.code === "cancelled" || e?.code === "no_sample") return; const [a, b] = errCopy(e); showNotice(nt, a, b, true); }
+async function nextMain(why) {
+  if (S.busy) return;
+  const skipped = S.cur && why ? S.cur : null;
+  if (skipped) { skipped.skipped = true; S.turns.push(skipped); }
+  if (S.n >= MAX) { renderLog(); return finish(); }
+  busy("Choosing the next question…");
+  try {
+    const r = await call(`Task: ${why ? why + " " : ""}Ask main question ${S.n + 1} of ${MAX}. JSON: {"question":"","kind":"story|gap|role|why"}`);
+    if (r === null) return;
+    if (!isObj(r) || !str(r.question)) throw { code: "invalid_json" };
+    renderLog(); S.n++; S.cur = { q: str(r.question, 600), followup: false }; renderField(); announce("Question " + S.n + ": " + S.cur.q); showNext(".qcard", "#answer");
+  } catch (e) {
+    if (!S.n) { reset(); fail(e); return; } // the first question never came: back to the setup, inputs kept
+    // Keep the real question on screen: the skip didn't happen.
+    if (skipped) { S.turns.pop(); delete skipped.skipped; }
+    fail(e); renderField();
+  }
+}
+async function answer() {
+  if (S.busy || !S.cur) return;
+  const a = $("#answer").value.trim();
+  if (a.length < 3) { $("#answer").focus(); return; }
+  const cur = S.cur; cur.a = clipBytes(a, 16000); showNotice(nt, null);
+  const canFollow = !cur.followup;
+  busy("Listening back to your answer…");
+  try {
+    const r = await call(`${cur.followup ? "Follow-up" : "Question"} just asked: ${cur.q}
+<answer>
+${fence(cur.a)}
+</answer>
+
+Task: give feedback on that answer, then the next thing the interviewer says.
+- landing: one plain sentence on how it would land with an interviewer scoring against this role.
+- checks: situation (the situation is clear), action (the action is theirs, "I" not only "we"), result (there is a result, with a number when their résumé has one). ok true or false, note a few words.
+- drift: if it drifted from the question, say how in one sentence; else "".
+- tighter: when tightening would help, a tighter version built only from what they said and their résumé, with [confirm: ...] where a piece is missing; "we" becomes "I" only where they said the work was theirs. Else "".
+- ${canFollow ? `next_question: the follow-up a real interviewer would ask next, in the interviewer's voice, and next_is_followup true. If no follow-up is needed${S.n >= MAX ? `, set next_question to ""` : `, ask main question ${S.n + 1} of ${MAX} instead with next_is_followup false`}.` : S.n >= MAX ? `next_question: "" (the interview is over).` : `next_question: main question ${S.n + 1} of ${MAX}, next_is_followup false.`}
+JSON: {"landing":"","checks":{"situation":{"ok":true,"note":""},"action":{"ok":true,"note":""},"result":{"ok":true,"note":""}},"drift":"","tighter":"","next_question":"","next_is_followup":false}`);
+    if (r === null) return;
+    if (!isObj(r) || !isObj(r.checks)) throw { code: "invalid_json" };
+    cur.fb = r; S.turns.push(cur); renderLog();
+    const nq = str(r.next_question, 600), fu = r.next_is_followup === true && canFollow;
+    if (!nq || (!fu && S.n >= MAX)) { S.cur = null; return finish(); }
+    if (!fu) S.n++;
+    S.cur = { q: nq, followup: fu }; renderField();
+    $("#fbBox").innerHTML = `<div class="card"><h3 style="margin-bottom:8px">On your last answer</h3>${fbHTML(r)}</div>`;
+    announce("Feedback ready. Next: " + nq); showNext(".qcard", "#answer");
+  } catch (e) { fail(e); renderField(); $("#answer").value = a; $("#answer").focus(); }
+}
+async function finish() {
+  if (S.busy) return;
+  stopMic(); stopVoice();
+  const prev = S.cur, pushed = !!(prev && !S.turns.includes(prev) && prev.a);
+  if (pushed) S.turns.push(prev);
+  S.cur = null;
+  if (!S.turns.some((t) => t.fb)) { reset(); return; }
+  busy("Looking back over the whole interview…");
+  try {
+    const r = await call(`Task: the interview is over. Write the wrap-up: strongest = their strongest answer and why it works; rework = the one answer to rework and exactly how; missing = the story they still need for this role, drawn only from their résumé or named as a gap. JSON: {"strongest":"","rework":"","missing":""}`);
+    if (r === null) return;
+    if (!isObj(r) || !str(r.strongest) || !str(r.rework)) throw { code: "invalid_json" };
+    S.wrap = r; S.phase = "wrap"; renderField(); announce("Wrap-up ready.");
+  } catch (e) { if (pushed) S.turns.pop(); fail(e); S.phase = "live"; S.cur = prev; renderField(); }
+}
+async function copySession(e) {
+  const w = S.wrap || {};
+  const t = [`Practice interview: ${S.setup.role}${S.setup.company ? " at " + S.setup.company : ""}, ${S.setup.round}`, ...S.turns.map((x) => `${x.followup ? "Follow-up" : "Q"}: ${x.q}\nMy answer: ${x.a || "(skipped)"}${str(x.fb?.tighter) ? `\nTighter: ${str(x.fb.tighter, 1500)}` : ""}`), `Strongest: ${str(w.strongest, 600)}\nRework: ${str(w.rework, 800)}\nMissing story: ${str(w.missing, 600)}`].join("\n\n");
+  try { await navigator.clipboard.writeText(t); e.target.textContent = "Copied"; } catch { e.target.textContent = "Couldn't copy here"; }
+}
+function reset() {
+  S.gen++; S.ctl?.abort(); stopMic(); stopVoice();
+  Object.assign(S, { turns: [], n: 0, cur: null, phase: "sample", wrap: null, busy: false, trimNoted: false });
+  $("#setup").hidden = false; $("#startBtn").disabled = false; $("#setSum").hidden = true; renderLog(); renderField();
+}
+$("#setup").onsubmit = async (ev) => {
+  ev.preventDefault();
+  if ($("#startBtn").disabled) return;
+  const role = $("#role").value.trim();
+  if (!role) { showNotice(nt, "Name the role first.", "For example: Product Operations Manager."); $("#role").focus(); return; }
+  showNotice(nt, null);
+  $("#startBtn").disabled = true;
+  const gen = S.gen;
+  if (!(await needSample(nt, "Running the interview")) || gen !== S.gen) { $("#startBtn").disabled = false; return; }
+  S.setup = { role: role.slice(0, 120), company: $("#company").value.trim().slice(0, 120), round: $("#round").value, posting: $("#posting").value.trim(), resume: $("#resume").value.trim() };
+  S.phase = "live";
+  $("#setup").hidden = true; const sum = $("#setSum"); sum.hidden = false;
+  sum.innerHTML = `<span><b>${esc(S.setup.role)}</b>${S.setup.company ? " · " + esc(S.setup.company) : ""} · ${esc(S.setup.round)}</span><button type="button" class="link" id="chg">Start over</button>`;
+  $("#chg").onclick = reset;
+  if (matchMedia("(max-width:860px)").matches) field.scrollIntoView({ behavior: "smooth", block: "start" });
+  field.innerHTML = `<div id="fbBox"></div>`;
+  nextMain("");
+};
+fileButton($("#fileBtn"), $("#fileIn"), $("#resume"), $("#fileNote"));
+initMic(); initVoice();
+renderField();
+bootCaps(nt);
+}
+</script>
+</body>
+</html>

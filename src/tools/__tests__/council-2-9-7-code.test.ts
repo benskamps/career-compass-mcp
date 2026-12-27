@@ -315,7 +315,8 @@ describe("C7 · a pasted résumé works before anything is saved", () => {
     await saveCareerSection("profile", { ...PROFILE, salaryMin: 150000 });
     const { text } = await call("explore_opportunity", { posting: "x", resume: RESUME });
     expect(text).toContain("Cut first-response time");
-    expect(text).toContain("USD 150,000 floor");
+    expect(text).toContain("(currency not stated) 150,000 floor");
+    expect(text).not.toContain("no saved Career KB yet");
   });
 });
 
@@ -333,12 +334,20 @@ describe("C9 · inferred journal entries are hypotheses", () => {
     const line = (s: string) => digest.split("\n").find((l) => l.includes(s))!;
     expect(line("undersell")).toContain(INFERRED_TAG);
     expect(line("intake rebuild")).not.toContain(INFERRED_TAG);
-    expect(line("Legacy")).not.toContain(INFERRED_TAG);
+    expect(line("Legacy")).toContain("source not recorded");
     expect(INFERRED_TAG).toBe("(Claude's inference — a hypothesis, not a fact about the user)");
   });
 
   it("the truth rule says inferred entries are never facts", () => {
     expect(TRUTH_RULE).toMatch(/marked as Claude's inference are hypotheses: never state them as facts/);
+  });
+
+  it("keeps a different application id out of the same company's timeline", async () => {
+    await saveCareerSection("profile", PROFILE);
+    await pipeline([app({ id: "a1", company: "Acme", role: "PM" })]);
+    await call("capture_insight", { applicationId: "another-id", type: "note", company: "Acme", role: "PM", summary: "A different hiring process" });
+    const { text } = await call("interview_arc", { applicationId: "a1" });
+    expect(text).toContain("**Journal entries linked to this process:** 0");
   });
 
   it("interview_arc's timeline tags inferred entries too", async () => {
@@ -451,6 +460,11 @@ describe("C12 · story bank and who heard what", () => {
     expect(text).toContain("you told Priya that one already");
   });
 
+  it("does not confuse part of another interviewer's name with a recorded listener", async () => {
+    const { text } = await call("prepare_interview", { company: "Globex", interviewType: "final", interviewerInfo: "Supriya Shah" });
+    expect(text).not.toContain("you told Priya that one already");
+  });
+
   it("a different company hears nothing flagged", async () => {
     const { text } = await call("prepare_interview", { company: "Globex", interviewType: "final" });
     expect(text).not.toContain("that one already");
@@ -460,8 +474,33 @@ describe("C12 · story bank and who heard what", () => {
     const { text } = await call("interview_arc", { applicationId: "v1" });
     expect(text).toContain("## Stories Already Told in This Process");
     expect(text).toContain('- **panel, 2026-06-17:** "Intake turnaround" to Priya');
-    expect(text).toMatch(/you told Priya that one already/);
+    // The instruction's example uses a placeholder, not a sample name the model could reuse.
+    expect(text).toContain('("you told [interviewer name] that one already")');
     expect(text).toMatch(/section `stories` and the full list/);
+  });
+});
+
+describe("interview_arc reads the next round from the board", () => {
+  beforeEach(async () => {
+    await saveCareerSection("profile", PROFILE);
+    await saveCareerSection("experience", [role(1, 1)]);
+    await pipeline([app({
+      id: "n1", company: "Northwind", status: "interviewing", dateApplied: "2026-01-05",
+      interviewRounds: [
+        { type: "phone_screen", date: "2026-01-20", interviewers: ["Recruiter"] },
+        { type: "behavioral", date: "2999-01-15", interviewers: ["Peer"] },
+      ],
+    })]);
+  });
+
+  it("an upcoming round on the board is the next round", async () => {
+    const { text } = await call("interview_arc", { applicationId: "n1" });
+    expect(text).toContain("**Next round:** behavioral on 2999-01-15 with Peer (on the board; not yet happened)");
+  });
+
+  it("a round the caller names still wins", async () => {
+    const { text } = await call("interview_arc", { applicationId: "n1", nextRoundType: "final" });
+    expect(text).toContain("**Next round:** final\n");
   });
 });
 
@@ -573,7 +612,7 @@ describe("2.9.9 · the tools carry the close-out, offer and first-application be
   it("evaluate_offer weighs the offer against the saved salary target", async () => {
     await saveCareerSection("profile", { ...PROFILE, salaryMin: 140000, salaryMax: 180000, targetRoles: ["Director of Operations"] });
     const { text } = await call("evaluate_offer", { company: "Hooli", offerDetails: "Base 165k" });
-    expect(text).toContain("- Salary target: USD 140,000–180,000 base");
+    expect(text).toContain("- Salary target: (currency not stated) 140,000–180,000");
     expect(text).toMatch(/Lead the comparison with my saved salary target/);
   });
 
@@ -592,5 +631,54 @@ describe("2.9.9 · the tools carry the close-out, offer and first-application be
     expect(second.text).not.toContain("first tracked application");
     const bad = await call("pipeline_add", { company: "X", role: "Y", dateApplied: "yesterday" });
     expect(bad.isError).toBe(true);
+  });
+});
+
+describe("evidence boundaries across tool responses", () => {
+  it("shows recorded skill duration and authorization while leaving an unevidenced requirement open", async () => {
+    await saveCareerSection("profile", PROFILE);
+    await saveCareerSection("experience", [role(1)]);
+    await saveCareerSection("skills", [{ name: "SQL", category: "Technical", yearsUsed: 0.5 }]);
+    await saveCareerSection("narrative", [{ topic: "work_authorization", text: "I can work in Canada." }]);
+    const { text } = await call("explore_opportunity", { posting: "Requires three years of SQL and US work authorization." });
+    expect(text).toContain("SQL (0.5 yrs)");
+    expect(text).toContain("I can work in Canada.");
+    expect(text).toContain("Missing evidence alone is **Unclear**");
+    expect(text).toContain("Compare only like currencies");
+  });
+
+  it.each([["salaryMin", "at least"], ["salaryMax", "up to"]])("preserves the direction of %s and existing eligibility beside a pasted résumé", async (field, direction) => {
+    await saveCareerSection("profile", { ...PROFILE, [field]: 50000, salaryCurrency: "CAD" });
+    await saveCareerSection("narrative", [{ topic: "work_authorization", text: "I can work in Canada." }]);
+    const { text } = await call("answer_application", { resume: "Service technician. Used SQL for one project.", questions: "What are your pay expectations and years with SQL?" });
+    expect(text).toContain(`${direction} CAD 50,000`);
+    expect(text).toContain("I can work in Canada.");
+    expect(text).toContain("A role mentioning X does not establish full-tenure use");
+    expect(text).toContain("Count overlapping intervals once");
+  });
+
+  it("attributes a forwarded document only to the identified subject", async () => {
+    const { text } = await call("ingest_document", { documentType: "email", content: "From Kim: Lee led the delivery. Please thank Lee." });
+    expect(text).toContain("if the subject is unclear, ask which person is the user");
+    expect(TRUTH_RULE).toContain("Keep each achievement with its stated person and employer");
+  });
+
+  it("leaves unstated rapport unknown and refuses to reject a different company's record", async () => {
+    const draft = { rejectionContent: "We filled this role.", company: "Other Co" };
+    expect((await call("generate_rejection_response", draft)).text).toContain("**Prior rapport:** Not stated");
+    await pipeline([app({ id: "a1", company: "Acme", role: "PM", status: "screening" })]);
+    expect((await call("generate_rejection_response", { ...draft, applicationId: "a1" })).isError).toBe(true);
+    expect((await call("pipeline_view", { action: "get", id: "a1" })).text).toContain('"status": "screening"');
+  });
+
+  it("preserves zero pay and a stated non-dollar currency, and exposes real ids for email matching", async () => {
+    const saved = await call("pipeline_add", { company: "Bright", role: "Intern", salaryMin: 0, salaryCurrency: "EUR" });
+    const id = saved.text.match(/ID: \`([^\`]+)\`/)![1];
+    const row = await call("pipeline_view", { action: "get", id });
+    expect(row.text).toContain('"min": 0');
+    expect(row.text).toContain('"currency": "EUR"');
+    const { text } = await call("classify_email", { emailContent: "Bright has an update" });
+    expect(text).toContain(`\`${id}\` · Bright / Intern`);
+    expect(text).toContain("If two could fit, say which and why, and ask");
   });
 });

@@ -32,6 +32,7 @@ describe("company and role names", () => {
 
   it("keeps different companies different", () => {
     expect(sameCompany("Acme", "Acme Health")).toBe(false);
+    expect(sameCompany("The Company Store", "The Store")).toBe(false);
     expect(sameCompany("", "")).toBe(false);
     expect(sameCompany(undefined, "Acme")).toBe(false);
   });
@@ -39,6 +40,15 @@ describe("company and role names", () => {
   it("a name that is only a suffix does not normalize to nothing", () => {
     expect(normalizeName("Company", "company")).toBe("company");
     expect(sameCompany("Company", "Corp")).toBe(false);
+  });
+
+  it("strips stacked suffixes, and long names stay fast", () => {
+    expect(normalizeName("Acme Co., Inc.", "company")).toBe("acme");
+    expect(normalizeName("Acme Holdings Ltd", "company")).toBe("acme holdings");
+    const t = Date.now();
+    expect(normalizeName("A" + " co".repeat(50000) + " x", "company")).toMatch(/ x$/);
+    expect(normalizeName("A" + " co".repeat(50000), "company")).toBe("a");
+    expect(Date.now() - t).toBeLessThan(500);
   });
 
   it("roles match on words, not punctuation", () => {
@@ -52,6 +62,11 @@ describe("company and role names", () => {
     } as unknown as Pipeline;
     expect(findApplication(pipeline, undefined, "Acme", undefined)?.id).toBe("a1");
     expect(findApplication(pipeline, undefined, "ACME corp", "senior pm")?.id).toBe("a1");
+    expect(findApplication(pipeline, undefined, "Acme", "Engineer")).toBeUndefined();
+    expect(findApplication(pipeline, "a1", "Different employer")).toBeUndefined();
+    pipeline.applications.push({ ...pipeline.applications[0], id: "a2", role: "Engineer" });
+    expect(findApplication(pipeline, undefined, "Acme")).toBeUndefined();
+    expect(findApplication(pipeline, undefined, "Acme", "Engineer")?.id).toBe("a2");
   });
 });
 

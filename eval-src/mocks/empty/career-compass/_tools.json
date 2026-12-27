@@ -677,6 +677,10 @@
             "minimum": 1,
             "maximum": 10
           },
+          "salaryCurrency": {
+            "description": "Currency explicitly stated for the salary range. Leave out if unspecified.",
+            "type": "string"
+          },
           "salaryMin": {
             "description": "Bottom of the posted or expected salary range, in whole currency units",
             "type": "number"
@@ -686,7 +690,7 @@
             "type": "number"
           },
           "dateApplied": {
-            "description": "Date the user applied (or found the role, for status discovered), YYYY-MM-DD. Work it out from what they said (\"yesterday\", \"last Tuesday\"); defaults to today",
+            "description": "Date the user applied (or found the role, for status discovered), YYYY-MM-DD. Work it out from what they said (\"yesterday\", \"last Tuesday\"). Defaults to today for applied and discovered; for a later status it is left unset unless given, never guessed",
             "type": "string"
           },
           "allowDuplicate": {
@@ -713,7 +717,7 @@
     {
       "name": "pipeline_update",
       "title": "Update Application in Pipeline",
-      "description": "Update one application already in the pipeline: change its status, add a note, set a follow-up date, record a contact, log an interview round and its outcome, record an offer and its answer deadline, or note which résumé version was sent. Writes: overwrites the fields you supply and leaves the rest untouched. Use after the user confirms the change.",
+      "description": "Update one application already in the pipeline: change its status, add a note, set a follow-up date, record one or more contacts, fill in the date applied, log an interview round and its outcome, record an offer and its answer deadline, or note which résumé version was sent. Writes: overwrites the fields you supply and leaves the rest untouched. Use after the user confirms the change.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -743,7 +747,7 @@
             "type": "string"
           },
           "contactName": {
-            "description": "Name of a person met in this process, appended to the application's contacts",
+            "description": "Name of one person met in this process, appended to the application's contacts. For several people, use contacts",
             "type": "string"
           },
           "contactTitle": {
@@ -752,6 +756,34 @@
           },
           "contactEmail": {
             "description": "That person's email",
+            "type": "string"
+          },
+          "contacts": {
+            "description": "Several people met in this process (a recruiter and a hiring manager, a whole panel), each appended to the application's contacts. A name already on file is updated, not duplicated",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The person's name, as given"
+                },
+                "title": {
+                  "description": "Their title, if given",
+                  "type": "string"
+                },
+                "email": {
+                  "description": "Their email, if given",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "dateApplied": {
+            "description": "Date the user applied, YYYY-MM-DD, to fill in a date left unknown or correct one. Only a date the user gave",
             "type": "string"
           },
           "interviewType": {
@@ -795,7 +827,7 @@
             "type": "string"
           },
           "offerCurrency": {
-            "description": "Currency of the offer amounts; defaults to USD",
+            "description": "Currency stated in the offer; leave out if unspecified",
             "type": "string"
           },
           "offerStartDate": {
@@ -1125,7 +1157,6 @@
             "type": "string"
           },
           "hadGoodRapport": {
-            "default": false,
             "description": "Did you have positive interactions during the process?",
             "type": "boolean"
           }
@@ -1263,7 +1294,7 @@
             "description": "Which part of the Career KB to write. 'profile' is a single object; every other section is a list."
           },
           "data": {
-            "description": "The complete contents for this section — an object for 'profile', an array for every other section. Send it as structured JSON, not as a stringified blob. Required unless `restoreFrom` is given. Shapes (? marks optional):\n\nprofile: one object: { name, summary, email?, phone?, location?, linkedIn?, portfolio?, targetRoles?: [string], targetIndustries?: [string], salaryMin?: number, salaryMax?: number }\nexperience: array of { role, company, startDate: 'YYYY-MM', endDate: 'YYYY-MM' | 'present', summary?, industry?, location?, tags?: [string], achievements: [{ metric, context, impact, keywords?: [string] }] } — achievements are OBJECTS, not strings: metric is the quantified outcome ('cut onboarding from 6 weeks to 9 days'), context is the situation, impact is why it mattered\nskills: array of { name, category ('Technical' | 'Leadership' | 'Domain' | …), proficiency?: 1-5, yearsUsed?: number, lastUsed?: 'YYYY' | 'current' }\neducation: array of { degree, institution, date: 'YYYY' | 'YYYY-MM', honors?, relevantCoursework?: [string], certifications?: [string] }\nprojects: array of { name, role, description, technologies?: [string], metrics?: [string], outcomes?: [string], url? }\ntestimonials: array of { source (name and title), relationship ('Direct Manager' | 'Peer' | …), quote, date?, context? }\nnarrative: array of { topic: 'why_looking' | 'why_left' | 'gap' | 'switch' | 'work_authorization' | 'notice_period' | 'optimizing_for' | 'other', text (the user's own words), updated?: 'YYYY-MM-DD' }\nstories: array of { title, situation?, task?, action?, result?, text?, sourceCompany?, sourceRole?, themes?: [string], usedWith?: [{ applicationId?, company?, round?, interviewer?, date? }] }\npeople: array of { name, howWeKnow?, company?, role?, lastContact?: 'YYYY-MM-DD', offered?, applicationIds?: [string], reconnectEveryDays?: number, notes? }",
+            "description": "The complete contents for this section — an object for 'profile', an array for every other section. Send it as structured JSON, not as a stringified blob. Required unless `restoreFrom` is given. Shapes (? marks optional):\n\nprofile: one object: { name, summary, email?, phone?, location?, linkedIn?, portfolio?, targetRoles?: [string], targetIndustries?: [string], salaryMin?: number, salaryMax?: number, salaryCurrency?: string }\nexperience: array of { role, company, startDate: 'YYYY-MM', endDate: 'YYYY-MM' | 'present', summary?, industry?, location?, tags?: [string], achievements: [{ metric, context, impact, keywords?: [string] }] } — achievements are OBJECTS, not strings: metric is the quantified outcome ('cut onboarding from 6 weeks to 9 days'), context is the situation, impact is why it mattered\nskills: array of { name, category ('Technical' | 'Leadership' | 'Domain' | …), proficiency?: 1-5, yearsUsed?: number, lastUsed?: 'YYYY' | 'current' }\neducation: array of { degree, institution, date: 'YYYY' | 'YYYY-MM', honors?, relevantCoursework?: [string], certifications?: [string] }\nprojects: array of { name, role, description, technologies?: [string], metrics?: [string], outcomes?: [string], url? }\ntestimonials: array of { source (name and title), relationship ('Direct Manager' | 'Peer' | …), quote, date?, context? }\nnarrative: array of { topic: 'why_looking' | 'why_left' | 'gap' | 'switch' | 'work_authorization' | 'notice_period' | 'optimizing_for' | 'other', text (the user's own words), updated?: 'YYYY-MM-DD' }\nstories: array of { title, situation?, task?, action?, result?, text?, sourceCompany?, sourceRole?, themes?: [string], usedWith?: [{ applicationId?, company?, round?, interviewer?, date? }] }\npeople: array of { name, howWeKnow?, company?, role?, lastContact?: 'YYYY-MM-DD', offered?, applicationIds?: [string], reconnectEveryDays?: number, notes? }",
             "anyOf": [
               {
                 "type": "object",

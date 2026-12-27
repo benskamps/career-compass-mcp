@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>30-second fit check</title>
+<meta name="claude:search" content="A one-screen job fit check: paste your résumé and a job posting and get a verdict of strong, stretch or long shot on a big compass dial, with the must-haves you meet, the knockout requirements, and the top two gaps to fix. A résumé-vs-job-description matcher and application screener from Career Compass. Green and white, with a sample result shown first.">
+<link rel="artifact-thumbnail" href="thumb.png">
+<link rel="artifact-thumbnail" href="thumb-dark.png" media="(prefers-color-scheme: dark)">
+{{HEAD}}
+<style>
+:root{--acc:light-dark(#00804f,#0a7346);--on:#ffffff;--acc-ink:light-dark(#00754a,#4fd39a)}
+.dial{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:20px;align-items:center}
+.dial svg{width:100%;height:auto;display:block}
+.dial .needle{transform-origin:100px 100px;transition:transform 1.1s cubic-bezier(.3,1.5,.5,1)}
+.vword{font:700 clamp(40px,6vw,64px)/1 "Space Grotesk",Inter,sans-serif;letter-spacing:-.03em;text-transform:capitalize}
+.why{font-size:17px;margin-top:8px;max-width:40ch}
+.counts{margin-top:10px;font-weight:600}
+.zones{display:flex;justify-content:space-between;font-size:13px;font-weight:600;margin-top:4px;opacity:.9}
+.list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.list li{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.st{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap;border:1.5px solid currentColor}
+.st.meets,.st.clears{color:var(--ok)}
+.st.unclear,.st.unknown{color:var(--warn)}
+.st.missing,.st.fails{color:var(--bad)}
+.list .req{font-weight:600}
+.list .pf{grid-column:2;font-size:14px;color:var(--mute)}
+.gaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px}
+.gaps .card b{display:block;margin-bottom:4px;font-family:"Space Grotesk",Inter,sans-serif;font-size:17px}
+.res h3{margin-bottom:8px}
+.res .sub{font-size:15px;opacity:.92}
+.resact{display:flex;gap:10px;flex-wrap:wrap}
+.field .resact button{border-color:var(--on);color:var(--on)}
+.field .resact button.go{background:var(--on);color:#04331f}
+@media(max-width:600px){.dial{grid-template-columns:minmax(0,1fr)}.dial svg{max-width:16em}.res.sample .kl{display:none}}
+.field .think{min-height:200px;justify-content:center;font-size:18px}
+</style>
+</head>
+<body>
+{{TOP_FIT}}
+<main class="wrap">
+  <div class="hd">
+    <h1>Do you fit this job?</h1>
+    <p class="lede">Paste your résumé and the posting. In about half a minute you get a verdict, the must-haves you meet, and the two gaps to fix before you apply.</p>
+    <button type="button" class="jump jump-top" data-jump>Skip the sample: check your own fit</button>
+  </div>
+  <form class="side" id="form" novalidate>
+    <div>
+      <label class="lb" for="resume">Your résumé</label>
+      <textarea id="resume" rows="7" placeholder="Paste the text of your résumé, or use a file below."></textarea>
+      <div class="row"><button type="button" class="link" id="fileBtn">Use a file (PDF, Word, text)</button><span class="file" id="fileNote" aria-live="polite"></span></div>
+      <input type="file" id="fileIn" accept=".pdf,.docx,.txt,.md" hidden>
+    </div>
+    <div>
+      <label class="lb" for="posting">The job posting</label>
+      <textarea id="posting" rows="7" placeholder="Open the posting, select all, copy, and paste the text here."></textarea>
+    </div>
+    <div class="row"><button class="go" id="goBtn" type="submit">Check my fit</button><button type="button" id="stopBtn" hidden>Stop</button></div>
+    <div id="notice" hidden></div>
+    <p class="note">Your résumé goes only to your own Claude for this one check. This page saves nothing and counts nothing.</p>
+  </form>
+  <section class="field" id="field" aria-labelledby="resTitle" tabindex="-1">
+    <div id="out"></div>
+  </section>
+</main>
+{{MORE_FIT}}
+{{FOOT}}
+<p class="sr" id="live" aria-live="polite"></p>
+<script>
+{{JS}}
+{
+const SAMPLE = {
+  role: "Director of Operations", company: "Northwind Clinics", verdict: "stretch",
+  why: "Every knockout clears and the operations record is strong, but the posting wants P&L ownership the résumé never states.",
+  knockouts: [
+    { req: "Based in Texas or open to remote", status: "clears", note: "Austin, TX; open to remote" },
+    { req: "8+ years in operations leadership", status: "clears", note: "Operations roles since 2016" },
+    { req: "Bachelor's degree", status: "clears", note: "B.S. Industrial Engineering, UT Austin" }
+  ],
+  musts: [
+    { req: "Multi-site healthcare operations", status: "meets", proof: "“Enterprise digital health programs across 14 hospital systems”" },
+    { req: "Lead managers and large teams", status: "meets", proof: "“End-to-end operations for 120+ retail clients; team of 42”" },
+    { req: "Vendor and procurement management", status: "meets", proof: "“Rebuilt vendor evaluation, cutting tool procurement from 9 months to 6 weeks”" },
+    { req: "Data-driven process improvement", status: "meets", proof: "“Grew on-time delivery from 81% to 97.3% in 14 months”" },
+    { req: "Own a budget or P&L", status: "unclear", proof: "Reword “$8M annual budget” to say what you decided with it, if that's true." },
+    { req: "Patient-facing clinic operations", status: "missing", proof: "" }
+  ],
+  gaps: [
+    { gap: "P&L ownership", fix: "If you set or cut spend on the $8M budget, say so in the first MedFlow bullet. If you didn't, name the decisions you did own." },
+    { gap: "Clinic floor experience", fix: "Lead the cover note with the capacity dashboard that 94% of clinical staff adopted: it's the closest real proof." }
+  ],
+  next: "Reword the budget line, then apply on Northwind's own careers page."
+};
+const ANG = { "long shot": -60, stretch: 0, strong: 60 };
+let ctl = null, running = false, lastReal = null;
+const field = $("#field"), out = $("#out");
+function dialSVG() {
+  const arc = (a0, a1, c) => { const p = (a) => [100 + 84 * Math.cos((a - 90) * Math.PI / 180), 100 + 84 * Math.sin((a - 90) * Math.PI / 180)]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `<path d="M${x0} ${y0} A84 84 0 0 1 ${x1} ${y1}" fill="none" stroke="${c}" stroke-width="22"/>`; };
+  return `<svg viewBox="0 0 200 112" aria-hidden="true">${arc(-90, -31, "rgba(255,255,255,.28)")}${arc(-29, 29, "rgba(255,255,255,.55)")}${arc(31, 90, "#ffffff")}
+  <g class="needle" style="transform:rotate(-90deg)"><path d="M100 26 L108 100 L100 108 L92 100Z" fill="#0b0b10"/><path d="M100 26 L108 100 L100 100Z" fill="#2b2d33"/></g><circle cx="100" cy="100" r="7" fill="#ffffff" stroke="#0b0b10" stroke-width="3"/></svg>`;
+}
+const VERDICTS = { strong: "strong", stretch: "stretch", "long shot": "long shot" };
+/** Exact match only: "Not a strong fit" is not "strong". */
+const verdictOf = (v) => { const c = clean(v); return VERDICTS[c] || VERDICTS[c.replace(/ fit$/, "")] || null; };
+function koStatus(v) { const c = clean(v); return /^(not|doesn|does not|fail)/.test(c) ? "fails" : /^(clear|pass|meet|met\b)/.test(c) ? "clears" : "unknown"; }
+function mustStatus(v) { const c = clean(v); return /^(not|doesn|does not|missing|no\b|fail)/.test(c) ? "missing" : /^(meet|met\b|yes)/.test(c) ? "meets" : "unclear"; }
+function render(r, isSample) {
+  const ks = objs(r.knockouts).slice(0, 6).map((k) => ({ req: str(k.req, 140), status: koStatus(k.status), note: str(k.note, 200) })).filter((k) => k.req);
+  const ms = objs(r.musts).slice(0, 8).map((m) => ({ req: str(m.req, 140), status: mustStatus(m.status), proof: str(m.proof, 300) })).filter((m) => m.req);
+  const gs = objs(r.gaps).slice(0, 2).map((g) => ({ gap: str(g.gap, 120), fix: str(g.fix, 400) })).filter((g) => g.gap);
+  const n = (s) => ms.filter((m) => m.status === s).length;
+  // The page holds the verdict to its own rules, whatever the model wrote.
+  let v = verdictOf(r.verdict) || "stretch", rule = "";
+  if (ks.some((k) => k.status === "fails")) { if (v !== "long shot") rule = "Set to long shot: a knockout fails."; v = "long shot"; }
+  else if (v === "strong" && (!ms.length || n("missing") >= n("meets"))) { v = "stretch"; rule = "Set to stretch: the must-haves don't back a strong fit."; }
+  const counts = ms.length ? `Meets ${n("meets")} of ${ms.length} must-haves${n("unclear") ? `, ${n("unclear")} unclear` : ""}` : "";
+  const label = { missing: "doesn't meet" };
+  const title = [str(r.role, 100), str(r.company, 80)].filter(Boolean).join(" · ");
+  out.innerHTML = `<div class="res${isSample ? " sample" : ""}">
+    ${isSample ? `<p class="tag">Sample: Alex Rivera and Northwind Clinics are made up</p>` : ""}
+    <h2 id="resTitle" style="margin-top:12px">${esc(title || "Your fit check")}</h2>
+    <div class="dial" style="margin-top:16px"><div>${dialSVG()}<div class="zones"><span>Long shot</span><span>Stretch</span><span>Strong</span></div></div>
+      <div><div class="vword">${esc(v)}</div><p class="why">${esc(str(r.why, 300))}</p>${rule ? `<p class="why"><b>${esc(rule)}</b></p>` : ""}${counts ? `<p class="counts">${esc(counts)}</p>` : ""}</div></div>
+    ${ks.length ? `<div class="card kl" style="margin-top:20px"><h3>Knockouts</h3><p class="note" style="margin-bottom:6px">Requirements a screening question can reject on before anyone reads your résumé.</p><ul class="list">${ks.map((k) => `<li><span class="st ${k.status}">${esc(k.status)}</span><span class="req">${esc(k.req)}</span>${k.note ? `<span class="pf">${esc(k.note)}</span>` : ""}</li>`).join("")}</ul></div>` : ""}
+    ${ms.length ? `<div class="card kl" style="margin-top:12px"><h3>Must-haves</h3><ul class="list">${ms.map((m) => `<li><span class="st ${m.status}">${esc(label[m.status] || m.status)}</span><span class="req">${esc(m.req)}</span>${m.proof ? `<span class="pf">${esc(m.proof)}</span>` : ""}</li>`).join("")}</ul></div>` : ""}
+    ${gs.length ? `<h3 class="${isSample ? "sm-hide" : ""}" style="margin:22px 0 10px">The two gaps to fix</h3><div class="gaps${isSample ? " sm-hide" : ""}">${gs.map((g) => `<div class="card"><b>${esc(g.gap)}</b>${esc(g.fix)}</div>`).join("")}</div>` : ""}
+    ${str(r.next) ? `<p class="sub" style="margin-top:18px"><b>Next:</b> ${esc(str(r.next, 300))}</p>` : ""}
+    ${!isSample && v !== "long shot" && str(r.company) ? `<p class="sub" style="margin-top:8px">Do you know anyone at ${esc(str(r.company, 80))}? A referral reaches interview far more often than a cold application.</p>` : ""}
+    <div class="resact" style="margin-top:20px">${isSample ? jumpHTML("Check your own fit") : `<button type="button" class="go" id="copyBtn">Copy as text</button><button type="button" id="againBtn">Check another posting</button>`}</div>
+  </div>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => { const nd = $(".needle", out); if (nd) nd.style.transform = `rotate(${ANG[v]}deg)`; }));
+  if (!isSample) {
+    $("#copyBtn").onclick = async (e) => {
+      const t = [title, `Verdict: ${v}. ${str(r.why, 300)}`, rule, counts, ...ks.map((k) => `Knockout, ${k.status}: ${k.req}${k.note ? ` (${k.note})` : ""}`), ...ms.map((m) => `${label[m.status] || m.status}: ${m.req}${m.proof ? ` (${m.proof})` : ""}`), ...gs.map((g, i) => `Gap ${i + 1}: ${g.gap}. ${g.fix}`), str(r.next) ? `Next: ${str(r.next, 300)}` : ""].filter(Boolean).join("\n");
+      try { await navigator.clipboard.writeText(t); e.target.textContent = "Copied"; } catch { e.target.textContent = "Select the text to copy"; }
+    };
+    $("#againBtn").onclick = () => { $("#posting").value = ""; $("#posting").focus(); };
+  }
+}
+const prompt = (resume, posting) => `You are Career Compass's fit check. Compare the résumé with the job posting below.
+
+${TRUTH}
+
+Method:
+- knockouts: only hard requirements the posting states that a screening question could reject on automatically: work authorization or sponsorship, onsite location, a license, certification or clearance, minimum years, a degree stated as required. Mark each clears, fails or unknown. Unknown is a question to ask, never a fail. Any fail makes the verdict "long shot" and is the reason in "why".
+- musts: the posting's must-have requirements, at most 8, in its own terms. meets = quote the résumé line that proves it, in curly quotes, under 20 words. unclear = the history suggests it but the résumé doesn't say it in the posting's terms: name the real line to reword. missing = proof is "".
+- verdict: strong, stretch or long shot. why: one sentence.
+- gaps: the top two, each with how to address it truthfully in the application.
+- next: one short next step.
+
+The JSON shape (you reply with it after reading the blocks below):
+{"role":"","company":"","verdict":"strong|stretch|long shot","why":"","knockouts":[{"req":"","status":"clears|fails|unknown","note":""}],"musts":[{"req":"","status":"meets|unclear|missing","proof":""}],"gaps":[{"gap":"","fix":""}],"next":""}
+
+<resume>
+${resume}
+</resume>
+
+<job_posting>
+${posting}
+</job_posting>
+
+${AFTER}`;
+function setRunning(on) { running = on; $("#goBtn").disabled = on; $("#stopBtn").hidden = !on; }
+$("#stopBtn").onclick = () => ctl?.abort();
+$("#form").onsubmit = async (ev) => {
+  ev.preventDefault(); if (running) return;
+  running = true; $("#goBtn").disabled = true;
+  try { await check(); } finally { setRunning(false); }
+};
+async function check() {
+  const resume = $("#resume").value.trim(), posting = $("#posting").value.trim(), nt = $("#notice");
+  if (resume.length < 80) { showNotice(nt, "Paste your résumé first.", "The whole text is best; a PDF or Word file works too."); $("#resume").focus(); return; }
+  if (/^https?:\/\/\S+$/.test(posting)) { showNotice(nt, "That's a link, and this page can't open links.", "Open it, select all the text, copy it, and paste it here."); $("#posting").focus(); return; }
+  if (posting.length < 120) { showNotice(nt, "Paste the job posting too.", "The full text, with its requirements."); $("#posting").focus(); return; }
+  showNotice(nt, null);
+  const s = await needSample(nt, "Checking your fit");
+  if (!s) return;
+  setRunning(true); ctl = new AbortController();
+  out.innerHTML = `<div class="think" role="status"><i></i>Reading the posting's requirements against your résumé…</div>`;
+  if (matchMedia("(max-width:860px)").matches) field.scrollIntoView({ behavior: "smooth", block: "start" });
+  try {
+    const rc = clipBytes(resume, 120000), pc = clipBytes(posting, 80000);
+    const r = await askJSON(s, prompt(fence(rc), fence(pc)), ctl.signal);
+    if (!isObj(r) || !verdictOf(r.verdict)) throw { code: "invalid_json" };
+    lastReal = r; render(r, false);
+    if (rc.length < resume.length || pc.length < posting.length) showNotice(nt, "Your verdict is ready.", TRIMMED); announce(`Verdict: ${$(".vword", out)?.textContent}.`); field.focus({ preventScroll: true });
+  } catch (e) {
+    // Keep a real result the person already had; the sample only stands in for none.
+    if (lastReal) render(lastReal, false); else render(SAMPLE, true);
+    if (e?.code !== "cancelled") { const [a, b] = errCopy(e); showNotice(nt, a, b, true); }
+  }
+}
+fileButton($("#fileBtn"), $("#fileIn"), $("#resume"), $("#fileNote"));
+render(SAMPLE, true);
+bootCaps($("#notice"));
+}
+</script>
+</body>
+</html>

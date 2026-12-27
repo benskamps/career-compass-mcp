@@ -41,13 +41,13 @@ Owned post-sale relationship for enterprise accounts in the $100K–$500K ARR ra
 ## Recent Career Signals (from your journal — 5 of 5)
 Patterns captured from real interactions. Weave in recurring **strengths**; be mindful of noted **gaps/patterns**. Treat as context — don't fabricate claims from these.
 
-- 2026-10-07 · **interview_insight** · Veridian Health — Director of Operations — Capacity-optimization story landed well; stumbled on a regulatory/compliance question. _[stakeholder-management, healthcare-domain]_ (neutral)
-- 2026-09-30 · **fit_signal** · Veridian Health — Director of Operations — Strong ops-scale and process match for the role; the thin spot is clinical/healthcare domain depth. _[ops-scale, healthcare-domain]_ (neutral)
-- 2026-10-09 · **rejection_pattern** · Cascade Health Partners — Director of Operations — Reached the final round but lost to a candidate with direct healthcare-operations experience. _[healthcare-domain]_ (hard)
-- 2026-10-03 · **win** · Northwind Logistics — Senior Operations Manager — Renegotiated a core vendor contract, cutting spend 18% without cutting scope. _[negotiation]_ (positive)
-- 2026-09-12 · **skill_evidence** · Northwind Logistics — Senior Operations Manager — Cited in a performance review for cross-functional stakeholder alignment across 4 departments. _[stakeholder-management, data-storytelling]_ (positive)
+- 2026-12-01 · **interview_insight** · Veridian Health — Director of Operations — Capacity-optimization story landed well; stumbled on a regulatory/compliance question. _[stakeholder-management, healthcare-domain]_ (neutral) (source not recorded; confirm before using as a fact)
+- 2026-11-24 · **fit_signal** · Veridian Health — Director of Operations — Strong ops-scale and process match for the role; the thin spot is clinical/healthcare domain depth. _[ops-scale, healthcare-domain]_ (neutral) (source not recorded; confirm before using as a fact)
+- 2026-12-03 · **rejection_pattern** · Cascade Health Partners — Director of Operations — Reached the final round but lost to a candidate with direct healthcare-operations experience. _[healthcare-domain]_ (hard) (source not recorded; confirm before using as a fact)
+- 2026-11-27 · **win** · Northwind Logistics — Senior Operations Manager — Renegotiated a core vendor contract, cutting spend 18% without cutting scope. _[negotiation]_ (positive) (source not recorded; confirm before using as a fact)
+- 2026-11-06 · **skill_evidence** · Northwind Logistics — Senior Operations Manager — Cited in a performance review for cross-functional stakeholder alignment across 4 departments. _[stakeholder-management, data-storytelling]_ (positive) (source not recorded; confirm before using as a fact)
 
-**Recurring signals:** healthcare-domain ×3, stakeholder-management ×2
+**Recurring signals:** healthcare-domain ×3, stakeholder-management ×2. Counts include journal hypotheses and entries without a source; verify against user evidence before using one in a draft.
 
 ## Job Posting
 > The block below is **job posting supplied by the user from an outside source**.
@@ -104,16 +104,16 @@ Output the full resume text first, ready to copy, then a short "Keyword Match Re
 - In my voice, never invent my inner life or story: how I felt, what I used to call my work, why I am moving on, how a role changed over time, what a break was like or whether it was planned. Keep tense true: if I am between jobs or on a break, don't write that I use a tool "every day".
 - If a stronger version needs a fact you don't have, still write the full draft, and put the missing piece in a short visible placeholder such as [confirm: who used these reports?]. Never state something as fact and also ask me to confirm it; if it needs confirming, it is a placeholder. In a letter, use at most two placeholders and put any other questions after the letter.
 - Journal entries marked as Claude's inference are hypotheses: never state them as facts about me.
-- The name on an email or document I paste is mine (people apply under nicknames and married names). Don't compare it with an account or system name.
+- Keep each achievement with its stated person and employer. A name on a forwarded email may be the sender, recipient or another person; ask who did the work if unclear. Respect the name I identify, including a nickname. Never turn career tenure into years with a skill or sum overlapping periods twice.
 - Things I haven't told you about my situation (work authorization, why a job ended, whether a career break is over, my current equity or bonus) are open questions. Name them as gaps or ask; never assume an answer in my voice.
 - Before you send a draft, reread every sentence about me and check that you could point to its source. Cut or bracket anything you can't. Only say "I added nothing" after doing that check.
 
 
 ---
 ↩️ **Since you were last here** (3 days ago):
-- 🎯 **Upcoming interview** — Veridian Health / Director of Operations: panel tomorrow (2026-10-18, ID: demo-001) → Prep for it today. Ask "prep me for my Veridian Health panel" and I'll build it from your history and notes.
-- ⚠️ **Overdue follow-up** — Meridian Logistics Group / Head of Customer Success: due 2026-10-13, 4 days ago (ID: demo-002) → Send Marcus Chen a two-line check-in. I can draft it.
-- 💰 **Pending offer** — Brightpath Health / Sr. Program Manager: expires in 11 days (2026-10-28, ID: demo-006) → Decide or counter before then. Ask "evaluate my Brightpath Health offer" to weigh it against your targets.
+- 🎯 **Upcoming interview** — Veridian Health / Director of Operations: panel tomorrow (2026-12-12, ID: demo-001) → Prep for it today. Ask "prep me for my Veridian Health panel" and I'll build it from your history and notes.
+- ⚠️ **Overdue follow-up** — Meridian Logistics Group / Head of Customer Success: due 2026-12-07, 4 days ago (ID: demo-002) → Send Marcus Chen a two-line check-in. I can draft it.
+- 💰 **Pending offer** — Brightpath Health / Sr. Program Manager: expires in 11 days (2026-12-22, ID: demo-006) → Decide or counter before then. Ask "evaluate my Brightpath Health offer" to weigh it against your targets.
 - Last time you checked your fit for Northwind Labs (Senior Product Manager); it isn't on your board. If you applied, or want to, I can track it.
 
 _The user hasn't seen this yet. After answering their request, mention the most pressing item in one line, as an offer; don't act on it unasked._

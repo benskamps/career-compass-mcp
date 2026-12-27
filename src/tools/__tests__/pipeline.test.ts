@@ -113,7 +113,7 @@ describe("handleAdd", () => {
     expect(pipeline.applications[0].priority).toBe("medium");
   });
 
-  it("creates salary range when min/max provided", async () => {
+  it("creates salary range when min/max provided, with no currency unless one was stated", async () => {
     const pipeline = makePipeline();
     const args: PipelineAddArgs = {
       action: "add",
@@ -126,7 +126,7 @@ describe("handleAdd", () => {
     await handleAdd(args, pipeline);
 
     const app = pipeline.applications[0];
-    expect(app.salaryRange).toEqual({ min: 150000, max: 200000, currency: "USD" });
+    expect(app.salaryRange).toEqual({ min: 150000, max: 200000, currency: undefined });
   });
 });
 
@@ -457,9 +457,12 @@ describe("handleNextActions", () => {
   it("flags stale applied apps (7+ days)", () => {
     const staleDate = new Date();
     staleDate.setDate(staleDate.getDate() - 10);
+    // Silence runs from dateApplied (the last contact), not dateUpdated.
+    const p = (n: number) => String(n).padStart(2, "0");
     const app = makeApp({
       id: "stale-001",
       status: "applied",
+      dateApplied: `${staleDate.getFullYear()}-${p(staleDate.getMonth() + 1)}-${p(staleDate.getDate())}`,
       dateUpdated: staleDate.toISOString(),
       company: "StaleCo",
     });

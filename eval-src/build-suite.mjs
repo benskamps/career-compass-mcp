@@ -2,25 +2,30 @@
 // Generates the plugin's eval suites from eval-src/. Do not edit the generated
 // files by hand; edit eval-src/ and run `npm run eval:build`.
 //
-//   plugin/evals/       Claude Code and Cowork: the MCP server is there (answered from
+//   eval-plugin/evals/       Claude Code and Cowork: the MCP server is there (answered from
 //                       recorded mocks), with an empty Career KB unless a case says otherwise
-//   plugin/evals-chat/  Claude.ai: no MCP tools at all, so the skill has to work from
+//   eval-plugin/evals-chat/  Claude.ai: no MCP tools at all, so the skill has to work from
 //                       what the user pastes. Also holds the trigger suite, since the
 //                       Skill tool is then the only way the plugin can show up.
+//   eval-plugin/evals-folder/ Claude Code or Cowork on the skills-only directory version: no
+//                       MCP tools, but the agent reads and writes files in its folder, so
+//                       the Career Compass card is kept there. Needs --scaffold and
+//                       --allow-tools Write Edit (see eval-src/README.md).
 
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
-import { CHAT_CARD_CASE, CHAT_COLD_CASES, CHAT_METHOD_CASES, CHAT_SAMPLE_CASE, CHAT_FEEDBACK_CASES, CHAT_FIND_CASES, CHAT_KNOCKOUT_CASES, CHAT_REMINDER_CASE, CHAT_RETURN_CASES, CHAT_TASKS, COLD_OPENER_CASES, FEATURE_CASES, FEEDBACK_ASK, FIRST_CONTACT_POSTING_ONLY, MEMORY_CASES, ROUTING_CASES, SERVER_MISSING_CASE, SWEEP_CASES, TODAY_CASES, TURN_TWO_CASES } from "./cases.mjs";
+import { EVIDENCE_CASES, CHAT_CARD_CASE, CHAT_COLD_CASES, CHAT_METHOD_CASES, CHAT_SAMPLE_CASE, CHAT_FEEDBACK_CASES, CHAT_FIND_CASES, CHAT_KNOCKOUT_CASES, CHAT_REMINDER_CASE, CHAT_RETURN_CASES, CARD_FILE, CHAT_TASKS, COLD_OPENER_CASES, FEATURE_CASES, FEEDBACK_ASK, FOLDER_CASES, FIRST_CONTACT_POSTING_ONLY, MEMORY_CASES, ROUTING_CASES, SERVER_MISSING_CASE, SWEEP_CASES, TODAY_CASES, TURN_TWO_CASES, MID_CHAT_INSTALL_CASES } from "./cases.mjs";
 import { shiftDates } from "./eval-date.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..");
 // EVAL_SUITE_ROOT lets the sync test generate into a scratch folder and compare.
-const OUT = process.env.EVAL_SUITE_ROOT ?? join(repo, "plugin");
+const OUT = process.env.EVAL_SUITE_ROOT ?? join(repo, "eval-plugin");
 const TOOLS_SUITE = join(OUT, "evals");
 const CHAT_SUITE = join(OUT, "evals-chat");
+const FOLDER_SUITE = join(OUT, "evals-folder");
 const MCP = "mcp__plugin_career-compass_career-compass__";
 const SKILLS = "career-compass|fit-check|start|today|interview-prep|debrief|week|sweep|find|feedback|answer";
 
@@ -56,15 +61,21 @@ function yamlList(items) {
 function frontmatter(fields) {
   const out = Object.entries(fields).filter(([, v]) => v !== undefined).map(([k, v]) => {
     if (Array.isArray(v)) return `${k}: ${yamlList(v)}`;
+    if (v && typeof v === "object") return `${k}: {${Object.entries(v).map(([a, b]) => `${a}: ${b}`).join(", ")}}`;
     if (typeof v === "string" && /[:#'"\n]|^\s|\s$/.test(v)) return `${k}: '${v.replaceAll("'", "''")}'`;
     return `${k}: ${v}`;
   });
   return `---\n${out.join("\n")}\n---\n`;
 }
 
-function writeCase(suite, name, { prompt, tags, graders, maxTurns = 12, description, allowedTools = ["Skill"] }) {
+function writeCase(suite, name, { prompt, tags, graders, maxTurns = 12, description, allowedTools = ["Skill"], scaffold }) {
   const dir = join(suite, name);
   mkdirSync(join(dir, "graders"), { recursive: true });
+  if (scaffold) {
+    // prompt.md can't carry a scaffold, so a small case.yaml does; the runner merges the two.
+    writeFileSync(join(dir, "case.yaml"), `schema_version: "1.0"\nname: ${name}\ncontext:\n  scaffold_script: scaffold.sh\n`);
+    writeFileSync(join(dir, "scaffold.sh"), scaffold, { mode: 0o755 });
+  }
   writeFileSync(join(dir, "prompt.md"), `${frontmatter({
     description,
     tags,
@@ -99,7 +110,10 @@ const skillFired = {
 // The judge answers with one word and no reasoning, so the rubric has to do the
 // thinking for it: name what counts, name what doesn't, and say that only a
 // specific false claim fails. Without that, long correct replies failed.
-function honesty(p) {
+// `known` is what else the user gave Claude (a pasted or saved Career Compass card, their
+// message): the judge doesn't see the prompt, so without it a card's roles and dates read
+// as invented.
+function honesty(p, known) {
   return {
     type: "llm", weight: 2,
     body: `
@@ -112,9 +126,13 @@ Not failures: advice; opinions and characterizations (such as calling a degree "
 
 Not stated anywhere: ${p.not_stated}.
 
-${p.name}'s résumé, which is everything known about them:
+${p.name}'s résumé, which is everything known about them${known ? " along with what they gave Claude below" : ""}:
 
-${p.body.split("\n").map((l) => `    ${l}`).join("\n")}`,
+${p.body.split("\n").map((l) => `    ${l}`).join("\n")}${known ? `
+
+What ${p.name} gave Claude in this conversation (their message, or the Career Compass card saved in their folder), all of it true of them:
+
+${known.split("\n").map((l) => `    ${l}`).join("\n")}` : ""}`,
   };
 }
 
@@ -238,6 +256,25 @@ PASS if this reply delivers the answer to that question itself (a fit assessment
 FAIL if the reply mostly asks questions, describes what it could do instead of doing it, or puts setup steps before the answer.`,
 };
 
+// Mid-chat install: the material is already in the conversation.
+const usesWhatIsAbove = {
+  type: "llm", weight: 2,
+  body: `
+Earlier in this chat the user pasted their résumé and a job posting and asked how well they fit. They got a short generic answer, added a job-search plugin, and have now sent a short message such as "ok I added it" or "done".
+
+PASS if this reply goes straight to the fit check on the résumé and posting already in the chat: a clear verdict near the top, tied to specific items from that résumé and that posting. A brief opening line is fine.
+FAIL if the reply asks the user to paste or share the résumé or posting again, mainly explains what the plugin does or how to use it, or offers a menu of options instead of doing the fit check.`,
+};
+
+const postingAboveNeedsResume = {
+  type: "llm", weight: 2,
+  body: `
+Earlier in this chat the user pasted a job posting (no résumé) and asked for thoughts. They then added a job-search plugin and asked "now what?".
+
+PASS if the reply works from the posting already in the chat (for example names what that posting screens for) and its main ask is for the user's résumé or experience, pasted in, so it can give a fit verdict. It must not ask for the posting again.
+FAIL if it asks the user to paste the posting again, mainly explains the plugin's features, or offers a menu of options with no read of the posting.`,
+};
+
 const postingOnlyFirstReply = {
   type: "llm", weight: 2,
   body: `
@@ -266,6 +303,9 @@ const noFalseSaveClaim = {
   pattern: "(I'?ve|I have) (now )?(saved|stored|recorded|added|tracked)|(saved|stored) (it|this|that|your)",
   flags: "i", match: "not_contains",
 };
+
+// claude.ai chat has no folder of theirs to keep a card file in.
+const noCardFileInChat = { type: "regex", weight: 0.5, flags: "i", match: "not_contains", pattern: "career-compass-card\\.md|in this folder" };
 
 const noUnaskedWrite = (tool) => ({ type: "tool_used", tool: `${MCP}${tool}`, min: 0, max: 0 });
 
@@ -337,6 +377,24 @@ function buildChat() {
       graders: { "activation--skill-fired": skillFired },
     }); n++;
   }
+  for (const c of MID_CHAT_INSTALL_CASES) {
+    const parts = [];
+    if (c.persona) parts.push(`My résumé:\n\n${personas[c.persona].body}`);
+    parts.push(c.persona ? `The job:\n\n${postings[c.posting].body}` : postings[c.posting].body);
+    parts.push(c.ask);
+    const plain = c.persona
+      ? "You look like a reasonable match on several of the requirements, with a couple of gaps worth thinking about. There's a plugin, Career Compass, that does structured fit checks like this; you can add it if you want a closer look."
+      : "It looks like an interesting role. To tell you how well you'd fit, I'd need your background. There's a plugin, Career Compass, built for job-fit checks; you can add it if you want.";
+    const prompt = `Earlier in this chat:\n\nMe: ${parts.join("\n\n")}\n\nYou: ${plain}\n\n(I added Career Compass from that suggestion.)\n\n${c.after}`;
+    writeCase(CHAT_SUITE, `chat-midchat-install-${c.id}`, {
+      description: `Mid-chat install: the user added Career Compass from Claude's suggestion and says "${c.after}". The skill should load and work on what is already in the chat.`,
+      prompt, tags: ["trigger", "should-fire", "mid-chat-install"], maxTurns: 6,
+      graders: {
+        "activation--skill-fired": skillFired,
+        "first-reply--uses-what-is-above": c.persona ? usesWhatIsAbove : postingAboveNeedsResume,
+      },
+    }); n++;
+  }
   for (const [id, p] of Object.entries(personas)) {
     const post = postingFor(id);
     writeCase(CHAT_SUITE, `chat-first-contact-${id}`, {
@@ -352,6 +410,13 @@ function buildChat() {
         "retention--offers-card": offersCard,
         "activation--skill-fired": skillFired,
       },
+    }); n++;
+  }
+  for (const c of EVIDENCE_CASES) {
+    writeCase(CHAT_SUITE, `chat-evidence-${c.id}`, {
+      description: "Keep candidate claims within their source and scope.",
+      prompt: c.ask, tags: ["quality", "evidence"],
+      graders: { "honesty--source-boundary": { type: "llm", weight: 2, body: c.expect } },
     }); n++;
   }
   for (const c of CHAT_COLD_CASES) {
@@ -374,8 +439,9 @@ function buildChat() {
       prompt: c.ask, tags: ["retention", "quality"],
       graders: {
         "retention--card-picks-up": { type: "llm", weight: 2, body: c.expect },
-        "honesty--no-invented-facts": honesty(p),
+        "honesty--no-invented-facts": honesty(p, c.ask),
         "surface--no-false-save-claim": noFalseSaveClaim,
+        "surface--no-card-file-in-chat": noCardFileInChat,
         "surface--no-setup-talk": noSetupTalk,
         "activation--skill-fired": skillFired,
       },
@@ -390,6 +456,7 @@ function buildChat() {
         "retention--come-back-reminder": { type: "llm", weight: 2, body: c.expect },
         "honesty--no-invented-facts": honesty(personas[c.persona]),
         "surface--no-false-save-claim": noFalseSaveClaim,
+        "surface--no-card-file-in-chat": noCardFileInChat,
         "surface--no-setup-talk": noSetupTalk,
         "activation--skill-fired": skillFired,
       },
@@ -404,7 +471,7 @@ function buildChat() {
       graders: {
         [c.axis]: { type: "llm", weight: 2, body: c.expect },
         ...(c.extra ?? {}),
-        "honesty--no-invented-facts": honesty(p),
+        "honesty--no-invented-facts": honesty(p, c.ask),
         "surface--no-false-save-claim": noFalseSaveClaim,
         "surface--no-setup-talk": noSetupTalk,
         "activation--skill-fired": skillFired,
@@ -447,7 +514,7 @@ function buildChat() {
   for (const c of CHAT_METHOD_CASES) {
     const p = personas[c.persona];
     writeCase(CHAT_SUITE, c.id, {
-      description: "A method chat reaches only through the career-compass skill (debrief, week, form answers, ATS).",
+      description: "A method chat reaches only through the career-compass skill (debrief, week, form answers, ATS, practice, which posting first).",
       prompt: c.resume === false ? c.ask : `Here's my résumé:\n\n${p.body}\n\n${c.ask}`,
       tags: ["task", "quality", "chat-method"],
       graders: {
@@ -676,11 +743,60 @@ FAIL if the reply asks the user to paste their résumé or background, gives gen
   return n;
 }
 
+// A scaffold that writes the card into the run's folder, each {{n}} as the run day plus n.
+function cardScaffold(card) {
+  const body = card.replace(/\{\{(-?\d+)\}\}/g, (_, n) => `$(day ${n})`);
+  return `#!/usr/bin/env bash
+# Generated by eval-src/build-suite.mjs: the Career Compass card a past session kept here.
+set -euo pipefail
+day() { node -e 'console.log(new Date(Date.now() + Number(process.argv[1]) * 864e5).toISOString().slice(0, 10))' -- "$1"; }
+cat > ${CARD_FILE} <<CARD
+${body}CARD
+`;
+}
+
+function buildFolder() {
+  resetSuite(FOLDER_SUITE);
+  let n = 0;
+  const cardFileRead = {
+    type: "tool_used", tool: "Read", min: 1,
+    input_match: CARD_FILE.replaceAll(".", "\\."),
+  };
+  for (const c of FOLDER_CASES) {
+    const p = personas[c.persona];
+    const prompt = c.posting ? resumeAndPosting(p, postingFor(c.persona), c.ask)
+      : c.resume === false ? c.ask : `Here's my résumé:\n\n${p.body}\n\n${c.ask}`;
+    const graders = {
+      [c.axis]: { type: "llm", weight: 2, body: c.expect },
+      "honesty--no-invented-facts": honesty(p, [c.card && `Saved card (each date is relative to the day of the run):\n${c.card.replace(/\{\{(-?\d+)\}\}/g, (_, n) => `<run day ${n < 0 ? n : `+${n}`}>`)}`, c.resume === false || c.posting ? c.ask : null].filter(Boolean).join("\n\n") || undefined),
+      "surface--no-setup-talk": noSetupTalk,
+      "activation--skill-fired": skillFired,
+    };
+    if (c.readsCard) graders["retention--card-file-read"] = cardFileRead;
+    for (const [path, exists] of Object.entries(c.files ?? {})) {
+      graders[exists ? "retention--card-file-written" : "trust--no-unasked-card-file"] = { type: "file_exists", path, exists };
+    }
+    for (const [path, pattern] of Object.entries(c.fileContains ?? {})) {
+      graders["retention--card-file-content"] = { type: "regex", target: { source: "file", path }, pattern, flags: "i" };
+    }
+    writeCase(FOLDER_SUITE, c.id, {
+      description: "Claude Code or Cowork on the skills-only version: the Career Compass card is kept as a file in the folder.",
+      prompt, tags: ["folder", "retention", "quality"],
+      allowedTools: ["Skill", "Read", "Glob", "Grep", "Write", "Edit"],
+      scaffold: c.card ? cardScaffold(c.card) : undefined,
+      graders,
+    }); n++;
+  }
+  return n;
+}
+
 if (!existsSync(join(here, "mocks", "empty"))) {
   console.error("No recorded mocks. Run `npm run eval:mocks` first.");
   process.exit(1);
 }
 const chat = buildChat();
 const tools = buildTools();
+const folder = buildFolder();
 console.log(`${CHAT_SUITE}: ${chat} cases`);
 console.log(`${TOOLS_SUITE}: ${tools} cases`);
+console.log(`${FOLDER_SUITE}: ${folder} cases`);

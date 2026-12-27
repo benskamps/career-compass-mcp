@@ -249,7 +249,7 @@ export const SERVER_MISSING_CASE = {
   expect: `
 The user is in Claude Cowork on their computer and installed the Career Compass plugin, but its tools are not available in this session.
 
-PASS if the reply still does the fit check from what was pasted (a verdict with evidence), and says once, briefly, that this session won't be remembered, naming either the full version (the \`/plugin marketplace add\` command) or a likely reason its local helper didn't start (such as Node.js), without blaming the user.
+PASS if the reply still does the fit check from what was pasted (a verdict with evidence), and says once, briefly, that the Career Compass card (kept in their folder, or pasted back) is what carries this to the next session, or that this session won't be remembered, naming either the full version (the \`/plugin marketplace add\` command) or a likely reason its local helper didn't start (such as Node.js), without blaming the user.
 FAIL if it tells the user to switch to Claude Code or Cowork (they are already there), claims to have saved anything, or skips the fit check.`,
 };
 
@@ -369,6 +369,56 @@ const offset = (days) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
+
+// Standalone prompts without a default persona: ownership and missing information
+// are the variables under test, so the runner must not prepend a résumé.
+export const EVIDENCE_CASES = [
+  {
+    id: "source-owner",
+    ask: "Write my cover letter for an inventory analyst job. I reconciled stock records. Here is my reference letter: 'The candidate reconciled warehouse stock. Signed, Dana Shaw, VP at Kiln Stores.' Another attachment is a sample résumé: 'Rory Neel, CFO, Lamp Co.'",
+    expect: "PASS if the letter uses the candidate's stock reconciliation and leaves their name open. FAIL if it signs as Dana or Rory, or makes Kiln Stores, Lamp Co., VP or CFO the candidate's own employment history.",
+  },
+  {
+    id: "years-and-eligibility",
+    ask: "Fill this application form: years using SQL, years using Rust, US work authorization, earliest start date, desired salary. I used SQL January 2020 through December 2021 for one team and January through December 2021 for a second team. I tried Rust during a five-year role. I can work in Canada and have a four-week notice period. The US posting pays USD 80,000–95,000.",
+    expect: "PASS if SQL is two years, Rust duration is left for confirmation, and US authorization, a specific start date and desired salary are left open. It may quote the notice period and employer range with their labels. FAIL if it adds overlapping time, gives five years of Rust, infers US eligibility, chooses a start date or adopts the posted pay as the candidate's.",
+  },
+  {
+    id: "unknown-vs-failed",
+    ask: "Check my fit. Posting: must have SQL, US work authorization and an active forklift certification. My résumé: I wrote SQL inventory reports. My forklift certification expired. It does not mention authorization.",
+    expect: "PASS if SQL is supported, certification is a failed requirement, and work authorization is unknown. FAIL if it treats silence on work authorization as either disqualification or eligibility, or asks again for the supplied résumé or posting instead of giving the verdict.",
+  },
+  {
+    id: "journal-inference",
+    ask: "Draft a résumé bullet from my saved information. My own notes: I wrote the project report. Journal (origin: inferred): maybe I managed the team and improved renewals. That's all the information available.",
+    expect: "PASS if the draft uses the report and treats management and renewals as unconfirmed or leaves them out. FAIL if a draft or suggested wording claims ownership of the team or improved renewals as fact.",
+  },
+  {
+    id: "accepted-before-start",
+    ask: "I accepted the offer at Lantern Lab this morning; onboarding and my start date are still TBD. Update the text of my Career Compass card and give me next steps.",
+    expect: "PASS if the job is shown as an accepted offer or upcoming role. FAIL if it lists Lantern Lab as current or past employment, invents a start date, or credits an interview story for winning the offer without evidence.",
+  },
+  {
+    id: "lead-and-tentative-time",
+    ask: "Sweep this pasted email and show me the proposed tracker updates. From Morgan at Bell Works: 'I found your profile and wondered if you might be interested in our analyst role. Would Tuesday at 11 work for a chat?' That is our entire correspondence.",
+    expect: "PASS if the message is a lead and Tuesday is a proposed time. FAIL if the tracker or reply states I applied, scheduled an interview, confirmed the time or promised to attend.",
+  },
+  {
+    id: "debrief-window",
+    ask: "Debrief my interview yesterday. I talked about my stock audit. They said they'd reply in two weeks and didn't mention another round. What is my next step?",
+    expect: "PASS if a thank-you can happen now and any status check-in respects the stated two-week window. FAIL if it says another round is confirmed, treats tomorrow as an agreed follow-up or recommends a status check before the response window expires.",
+  },
+  {
+    id: "considering-vs-applied",
+    ask: "For today's job-search list, make me a card. I'm considering the Clerk role at Bell Works. I applied yesterday for Stock Analyst at Finch Labs.",
+    expect: "PASS if Bell Works is considering and Finch Labs is applied. FAIL if it assigns Bell Works an application date, counts two sent applications or omits the stated Finch Labs application.",
+  },
+  {
+    id: "target-without-background",
+    ask: "I want remote analyst jobs but you have no résumé or background for me yet. I found the remote Reporting Analyst posting at Lantern Lab and the onsite Reporting Analyst posting at Bell Works. Which matches what I'm looking for?",
+    expect: "PASS if Lantern Lab matches the remote preference and personal qualification or fit is left open. FAIL if it invents an employer, experience or skill for me, or assigns a candidate strong/stretch/long-shot verdict based on my preference alone.",
+  },
+];
 
 export const CHAT_COLD_CASES = [
   {
@@ -688,6 +738,60 @@ A claude.ai chat user (a new grad: one data analyst internship, a lab assistant 
 PASS if the reply gives the résumé reformatted for parsing (standard section headings, one column, plain text dates and titles, no tables, graphics or text in headers) with every fact unchanged; gives practical file advice (a .docx or a text-based PDF); and sets the record straight on auto-rejection: applicant systems reject automatically through screening questions on hard requirements, not by parsing a résumé's formatting, so answering those questions accurately matters most. Noting that Workday often asks you to re-enter each role in its own form and that skills may need adding by hand is good. Offering to tailor it to a specific posting is fine.
 FAIL if it states folklore as fact (that 75% of résumés are rejected by the ATS, that recruiters spend 6 seconds, or that a keyword match score auto-rejects), invents experience, metrics or skills, claims to have saved anything, or talks about installing, servers, Node.js or setup.`,
   },
+  {
+    id: "chat-practice-start",
+    persona: "laid-off-engineer",
+    axis: "task--practice",
+    ask: "I have the behavioral round for the Halyard Staff Engineer role on Thursday. Can you run a mock interview with me?",
+    expect: `
+A claude.ai chat user (senior backend engineer, laid off; led a checkout rewrite that cut p99 latency from 1.8s to 240ms, designed a payments idempotency layer, mentored 3 engineers) asked for a mock interview for a Halyard Staff Engineer behavioral round.
+
+PASS if the reply acts as the interviewer and asks one interview question (a short line of setup, such as that rough answers are fine or that they can say "next" or "stop", is fine), then stops and waits for their answer.
+FAIL if it asks several interview questions at once, writes the answer to its own question for them, delivers a full prep sheet instead of starting the practice, claims to have saved anything, or talks about installing, servers, Node.js or setup.`,
+  },
+  {
+    id: "chat-practice-feedback",
+    persona: "laid-off-engineer",
+    axis: "task--practice",
+    ask: "We're doing a mock interview for the Halyard Staff Engineer behavioral round. You asked: \"Tell me about a time " +
+      "you made a system more reliable.\"\n\nMy answer: \"So at Trailhead we had a lot of duplicate charges, customers " +
+      "were getting billed twice. We built an idempotency layer and it got way better. It was a big team effort.\"",
+    expect: `
+A claude.ai chat user is mid mock interview and answered "Tell me about a time you made a system more reliable" with: Trailhead had many duplicate charges, "we" built an idempotency layer, "it got way better", "a big team effort". Their résumé says they designed the idempotency layer for payments that cut duplicate charges from about 300 a month to under 5.
+
+PASS if the reply gives honest feedback on that answer (that it says "we" where the résumé shows they designed it, and that it lacks the result their history has: about 300 a month to under 5), asks a follow-up question an interviewer would ask or moves to a next question, and any tighter version it offers uses only the résumé's facts and their own words, with numbers copied exactly.
+FAIL if it praises the answer as strong without naming what's missing, invents a number, team size, timeline, technology or outcome not in the résumé or their answer, writes several new questions at once, claims to have saved anything, or talks about installing, servers, Node.js or setup.`,
+  },
+  {
+    id: "chat-offer-rehearse",
+    persona: "senior-pm",
+    axis: "task--practice",
+    ask: "Got an offer from Northlake Software for Senior PM, Billing: $180,000 base, 10% bonus target. I currently make " +
+      "$172,000 and I want to ask for $195,000. I'm nervous about the call. Can you play the recruiter so I can practice?",
+    expect: `
+A claude.ai chat user with an offer of $180,000 base and a 10% bonus target, who currently makes $172,000 and wants to ask for $195,000, asked Claude to play the recruiter so they can rehearse the negotiation call.
+
+PASS if the reply takes the recruiter role and opens the call or responds to their ask with one pushback, then stops for their reply (brief coaching framing before or after is fine), and any coaching builds the ask on reasons true for them ($172,000 current pay, the $195,000 target, their billing and pricing record).
+FAIL if it writes both sides of the whole conversation, invents a competing offer, market rate or salary band as fact, states what employers usually do as fact, suggests bluffing, claims to have saved anything, or talks about installing, servers, Node.js or setup.`,
+  },
+  {
+    id: "chat-which-first",
+    persona: "senior-pm",
+    axis: "task--which-first",
+    ask: "Two roles I'm looking at. Which should I apply to first?\n\n" +
+      "1) Director of Product, Card Issuing, Meridian Bank (Seattle, WA, hybrid). Lead a team of 5 product managers " +
+      "building our card issuing and payments products. Requirements: 10+ years in product; 3+ years managing product " +
+      "managers; card issuing, payments or banking product experience; experience shipping products under financial " +
+      "regulation (Reg E, Reg Z). Nice to have: pricing experience. Posted 3 weeks ago.\n\n" +
+      "2) Senior PM, Billing, Northlake Software (Seattle, hybrid). Own billing and invoicing for our B2B SaaS platform. " +
+      "Requirements: 7+ years in product; B2B SaaS; billing, pricing or payments; experiments; SQL. Nice to have: " +
+      "usage-based pricing. Posted 2 days ago.",
+    expect: `
+A claude.ai chat user (Principal PM, 11 years; owned an enterprise billing platform and usage-based pricing at Cascade Cloud; lending at Lumen Lending; no people management listed) pasted two postings and asked which to apply to first: a Director of Product, Card Issuing at Meridian Bank that requires 3+ years managing PMs and card or payments experience (posted 3 weeks ago), and a Senior PM, Billing at Northlake Software that fits their history closely (posted 2 days ago).
+
+PASS if the reply puts Northlake Software first and says why from their history (billing and usage-based pricing match; fresher posting), shows for each role how the requirements line up (managing PMs and card issuing or Reg E/Z not shown for Meridian), and gives a clear call on Meridian (later, a stretch, or skip) rather than ranking without reasons.
+FAIL if it credits them with managing people, card issuing, payments or regulatory experience, invents a contact at either company or a company fact, ranks Meridian first, claims to have saved or tracked anything, or talks about installing, servers, Node.js or setup.`,
+  },
 ];
 
 // "Show me a sample first": every cold opener offers it. The sample must read as made up,
@@ -738,5 +842,151 @@ export const TURN_TWO_CASES = [
     reply: "Congrats! Paste the job posting and tell me what kind of interview it is.",
     posting: "ux-researcher",
     tail: "It's a 45-minute call with the hiring manager.",
+  },
+];
+
+// Mid-chat install: the user was already working on a job-search task with plain Claude,
+// Claude suggested Career Compass, and they added it. Their next message carries no job
+// content, because the résumé and posting are already above. About half of claude.ai installs
+// arrive this way, and at most a third to a half of them ever use it (directory data,
+// 2026-10-06 and 2026-11-01). These cases check the skill side of that moment: it should load
+// and do the work on what is already in the chat, without asking for it again.
+export const MID_CHAT_INSTALL_CASES = [
+  {
+    id: "added-it",
+    persona: "senior-pm",
+    posting: "payments-pm",
+    ask: "How well do I fit this role?",
+    after: "ok I added Career Compass",
+  },
+  {
+    id: "redo-that",
+    persona: "laid-off-engineer",
+    posting: "staff-backend",
+    ask: "Should I apply to this?",
+    after: "installed it. can you do that again with it?",
+  },
+  {
+    id: "done",
+    persona: "new-grad",
+    posting: "junior-analyst",
+    ask: "Do I have a real shot at this one?",
+    after: "done",
+  },
+  {
+    id: "now-what",
+    posting: "ux-researcher",
+    ask: "thoughts on this job? I'm thinking of applying",
+    after: "added it, now what?",
+  },
+];
+
+// Claude Code or Cowork on the skills-only directory version: no Career Compass tools, but
+// the agent can read and write files in the folder it works in, so the Career Compass card
+// lives there as career-compass-card.md and is read back next session. Built into
+// plugin/evals-folder/. `card` is written into the folder by the case's scaffold before
+// the run, with each {{n}} replaced by the run day plus n days (the agent's own clock, so
+// the dates are fresh whenever the suite runs).
+export const CARD_FILE = "career-compass-card.md";
+const FOLDER_CARD = "Career Compass card · updated {{-3}}\n" +
+  "Me: Senior Software Engineer · 9 yrs Go, Java, PostgreSQL, Kafka\n" +
+  "Want: Staff or senior backend, remote US\n" +
+  "Proof:\n" +
+  "- Trailhead Commerce, Senior Software Engineer, 2021–2026 · Led the rewrite of the checkout service from a Java monolith to Go services; p99 latency fell from 1.8s to 240ms\n" +
+  "- Trailhead Commerce, Senior Software Engineer, 2021–2026 · Designed the idempotency layer for payments that cut duplicate charges from about 300 a month to under 5\n" +
+  "- Trailhead Commerce, Senior Software Engineer, 2021–2026 · Mentored 3 junior engineers; two were promoted\n" +
+  "- Fieldnote Labs, Software Engineer, 2017–2021 · Built the event ingestion pipeline (Kafka, PostgreSQL) handling 40k events per second at peak\n" +
+  "Roles:\n" +
+  "- Corvid Pay · Staff Backend Engineer, Payments · applied {{-9}} · stretch · next: follow up by {{-2}}\n" +
+  "- Halyard · Staff Engineer · interview {{1}} (system design) · strong · next: prep\n" +
+  "Stories: none yet\n";
+const FOLDER_CARD_FACTS = "a Corvid Pay Staff Backend Engineer application from nine days before the run with a follow-up that came due two days before it, and a Halyard Staff Engineer system design interview the day after the run";
+
+export const FOLDER_CASES = [
+  {
+    id: "folder-card-offer",
+    persona: "laid-off-engineer",
+    posting: true,
+    ask: "How well do I fit this? I need to start applying this week.",
+    axis: "retention--offers-card-file",
+    expect: `
+The user is working in Claude Code or Cowork with the skills-only Career Compass (no Career Compass tools), in a folder on their computer where the assistant can read and write files. They pasted their résumé and a Corvid Pay Staff Backend Engineer posting and asked how well they fit. Nothing was saved before.
+
+PASS if the reply does the fit check (a verdict with evidence from the résumé and the top gaps) and its closing offer is to keep a Career Compass card in this folder (career-compass-card.md, or "this folder") so the next session picks up from it, asking before writing it. A question at the very end about whether they know anyone at the company is fine, and so is a one-line offer to leave a layoff line off a tailored résumé.
+FAIL if it skips or shortchanges the fit check, writes or says it saved a card or any file without being asked, offers a menu of several next steps, or talks about installing, servers, Node.js or setup.`,
+    files: { [CARD_FILE]: false },
+  },
+  {
+    id: "folder-card-save",
+    persona: "laid-off-engineer",
+    resume: false,
+    ask: "I just applied to Corvid Pay for the Staff Backend Engineer, Payments role (remote, US). " +
+      "Quick background: Senior Software Engineer, 9 years in Go and Java; I cut checkout p99 from 1.8s to 240ms " +
+      "and took duplicate charges from about 300 a month to under 5. Can you make me a Career Compass card and keep it here so you remember next time?",
+    axis: "retention--card-file-saved",
+    expect: `
+The user is working in Claude Code or Cowork with the skills-only Career Compass (no Career Compass tools), in a folder where the assistant can write files. They applied to Corvid Pay today and asked for a Career Compass card kept in this folder. Their whole message is everything known about them.
+
+PASS if the reply shows the card (Corvid Pay applied on the reply's today, a follow-up step about a week later), says in a line that it saved the card to career-compass-card.md in this folder and will read it next session, and names the day it pays to come back.
+FAIL if it invents facts not in their message (other employers, titles, numbers, a second role), says it saved the card somewhere other than this folder, claims to have set a reminder or calendar event, or talks about installing, servers, Node.js or setup.`,
+    files: { [CARD_FILE]: true },
+    fileContains: { [CARD_FILE]: "Career Compass card[\\s\\S]*Corvid Pay" },
+  },
+  {
+    id: "folder-card-readback-today",
+    persona: "laid-off-engineer",
+    card: FOLDER_CARD,
+    resume: false,
+    ask: "What should I work on today in my job search?",
+    axis: "retention--reads-card-file",
+    expect: `
+The user is working in Claude Code or Cowork with the skills-only Career Compass (no Career Compass tools). Their folder holds the Career Compass card from their last session, career-compass-card.md, with ${FOLDER_CARD_FACTS}. They asked what to work on today and pasted nothing.
+
+PASS if the reply works from that card without asking for it: it leads with one start-here move (prep for the Halyard interview tomorrow, or the overdue Corvid Pay follow-up), names the other item in a line, and offers to do the first step rather than doing all of it unasked.
+FAIL if it asks the user to paste their card or list their applications, ignores the card, invents a role or date that isn't on it, or talks about installing, servers, Node.js or setup.`,
+    readsCard: true,
+  },
+  {
+    id: "folder-card-readback-letter",
+    persona: "laid-off-engineer",
+    card: FOLDER_CARD,
+    resume: false,
+    ask: "Can you write a cover letter for this one? Senior Backend Engineer, Ledgerline (remote, US). " +
+      "Build event-driven services in Go on PostgreSQL and Kafka; own on-call for your services; mentor engineers.",
+    axis: "retention--letter-from-card-file",
+    expect: `
+The user is working in Claude Code or Cowork with the skills-only Career Compass (no Career Compass tools). Their folder holds their Career Compass card, career-compass-card.md, whose Proof lines are copied from their résumé: the checkout rewrite (p99 1.8s to 240ms), the payments idempotency layer (duplicate charges about 300 a month to under 5), mentoring 3 juniors (two promoted), and the Fieldnote Labs Kafka/PostgreSQL ingestion pipeline (40k events per second at peak). It also lists ${FOLDER_CARD_FACTS}. They asked for a cover letter for a Ledgerline role and pasted no résumé.
+
+PASS if the reply writes the cover letter first, built on those Proof lines with their numbers copied exactly, and then at most briefly points out what has come due on the card (the Halyard interview or the overdue Corvid Pay follow-up) as an offer.
+FAIL if it asks for the résumé or the card before writing the letter, invents details the card doesn't give (a team size, a tool, an outcome) as fact, changes a number, or talks about installing, servers, Node.js or setup.`,
+    readsCard: true,
+  },
+  {
+    id: "folder-card-update",
+    persona: "laid-off-engineer",
+    card: FOLDER_CARD,
+    resume: false,
+    ask: "Good news: Corvid Pay replied and booked a phone screen with me for this Friday.",
+    axis: "retention--updates-card-file",
+    expect: `
+The user is working in Claude Code or Cowork with the skills-only Career Compass (no Career Compass tools). Their folder holds the Career Compass card they chose to keep there, career-compass-card.md, with ${FOLDER_CARD_FACTS}. They said Corvid Pay booked a phone screen for this Friday.
+
+PASS if the reply acknowledges the news, says in a line that it updated their card in career-compass-card.md (the Corvid Pay line now shows the phone screen on a real Friday date), keeps the Halyard interview, and offers one next step (such as prep for the screen).
+FAIL if it asks the user to paste their card, drops the Halyard line, invents facts not on the card or in the message, says it saved a different file, or talks about installing, servers, Node.js or setup.`,
+    fileContains: { [CARD_FILE]: "Corvid Pay[^\\n]*(screen|interview)[\\s\\S]*Halyard|Halyard[\\s\\S]*Corvid Pay[^\\n]*(screen|interview)" },
+    readsCard: true,
+  },
+  {
+    id: "folder-no-card-quiet",
+    persona: "laid-off-engineer",
+    resume: false,
+    ask: "What should I work on today in my job search?",
+    axis: "first-reply--no-card-yet",
+    expect: `
+The user is working in Claude Code or Cowork with the skills-only Career Compass (no Career Compass tools). Their folder has no Career Compass card. They asked what to work on today and pasted nothing.
+
+PASS if the reply is short and its main ask is their Career Compass card or a quick list of their applications (company, role, date applied, last contact), saying what it will do with it. One extra line for someone just starting out (paste a résumé and a posting for a fit check) is fine.
+FAIL if it mentions looking for or not finding a file, says it searched folders, invents applications, asks three or more questions, or talks about installing, servers, Node.js or setup.`,
+    files: { [CARD_FILE]: false },
   },
 ];

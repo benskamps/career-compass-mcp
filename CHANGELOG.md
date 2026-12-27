@@ -1,5 +1,105 @@
 # Changelog
 
+## 2.17.2 (2026-12-11)
+
+### Changed
+
+- **Claims stay tied to their sources.** Skills and tools keep unconfirmed career facts,
+  pay and applications out of what they state, and unanswered dashboard preferences stay
+  unknown (from the Codex truth audit, #146).
+- **Shortlist before applying.** The dashboard's Add a role form starts at considering with
+  no date filled in and labels the date by stage.
+- **Smaller install from the Career Compass marketplace.** The plugin folder now ships
+  19 files (skills, manifest, README, license) instead of 1,464. The eval suites moved
+  from `plugin/` to `eval-plugin/`; `npm run eval:stage` copies the plugin in before a run.
+- **Plugin README** links the Career Compass app near the top and drops the icon image,
+  which showed as alt text in claude.ai's plugin Files view.
+
+### Fixed
+
+- **Claude directory bundle passes the policy scan again.** The directory refused every
+  bundle since 2026-12-09 because the plugin repository's rebuild workflow ran `node`
+  against plugin.json, and because skill lines like "(pass `dateApplied` ...)" read to
+  its scanner as a password read. The skills now say "set" or "give", the directory copy
+  ships a short skills-only privacy policy and LICENSE.txt, and
+  `scripts/build-plugin-skills.mjs` refuses a bundle with a non-accepted file type, a
+  shell or interpreter command, an environment variable, or a word that reads as a secret.
+
+## 2.17.1 (2026-12-10)
+
+### Fixed
+
+- **Follow-up timing** runs from the last real contact with a company, so editing an
+  application no longer resets how long it has gone quiet.
+- **No invented dates.** Adding a role you already applied to no longer sets
+  `dateApplied` to today. `pipeline_update` takes `dateApplied` and a `contacts[]` list.
+- **Offer review** compares only against market data you gave it, and drafts no longer
+  say "I'm excited" on your behalf.
+- **Cover letters and STAR stories** take their reasons and situations from your record,
+  or leave a `[confirm]` slot to fill in.
+- **`classify_email`** lists the ids and interview rounds it matched and flags a weekday
+  that doesn't fit its date. `interview_arc` reads an upcoming round from the board, and
+  `explore_opportunity` shows its context and the tools it used.
+- **Skills:** every reply ends with one offer, thank-you notes state only what you said,
+  eligibility answers always get a placeholder, and the example name is a placeholder.
+- **Directory bundle:** the build refuses `~/` paths in skills, README and PRIVACY, and
+  the `~/code` example row ships in the full version only.
+
+### Added
+
+- **Career Compass as a Claude app** (`artifact/`): the same tools and skills in one page
+  in Claude, with no install. Not part of the npm package.
+
+## 2.17.0 (2026-11-17)
+
+### Added
+
+- **Mock interviews that coach.** "Run a mock interview" now has a method instead of a
+  one-line offer: one question at a time, then after each answer how it would land, three
+  checks (the situation is clear, the action is theirs and not only "we", there is a
+  result with the number their history has), the follow-up a real interviewer would ask,
+  and a tighter version built only from their own words and history. After four or five
+  questions: the strongest answer, the one to rework, and the story still missing. Works
+  in claude.ai chat, the skills-only version and with the server (`prepare_interview`
+  now ends by offering it).
+- **Rehearse the offer call.** After an offer review that recommends a counter, Claude
+  can play the recruiter: one pushback at a time, framed as practice, with a tighter line
+  after each reply built on a reason that is true for the user. It never supplies a
+  competing offer, a market rate or a bluff. Ends with the script in their words.
+  `evaluate_offer` offers the same rehearsal.
+- **"Which should I apply to first?"** With two or more postings in a conversation, the
+  fit check ends in a short ranking: knockouts, must-haves met, posting date, anyone they
+  named at the company, verdict, then "Apply to <role> first" and a call on each of the
+  rest. A failed knockout goes last; a referral or a fresher posting breaks ties.
+- **Eval cases** `chat-practice-start`, `chat-practice-feedback`, `chat-offer-rehearse`
+  and `chat-which-first`.
+- **The Career Compass card is the memory in Claude Code and Cowork without the server.**
+  On the skills-only directory version, when Claude can write files in the user's folder,
+  the card offer becomes "keep it in this folder as `career-compass-card.md`". After the
+  user's yes, Claude saves it there, rewrites it when something changes, and reads it
+  before the first answer of the next session, so the fit check, letter or "what's next"
+  starts from it. Reading alone doesn't count: in claude.ai chat, and anywhere Claude has
+  no file-writing tool, the card stays text to paste back, as before. The file sits in the
+  user's own working folder under a plain name; nothing reads a home or hidden folder.
+- **Eval suite `plugin/evals-folder/`** (6 cases): offering, saving, reading back,
+  writing a letter from, and updating the card file, plus staying quiet when there is none.
+  The chat card cases now also check that chat never mentions a card file.
+
+### Changed
+
+- **Letters keep years with what the résumé ties them to.** "9 years in Go and Java" no
+  longer becomes nine years with every tool on the card, the card's `Me:` line separates
+  total years from skills, "proudest" and similar words count as invented inner life, and
+  a letter is signed with the name on the résumé or card, else `[Your name]`.
+- **The directory bundle no longer names `~/.career-compass/`.** The "Named files" passage
+  (saving a tailored résumé under the full version's data folder) is marked full-only, so
+  the directory copy has no home-folder path left in it. The dashboard's `npx` line is
+  full-only too, and `scripts/build-plugin-skills.mjs` now fails if a skill or the
+  plugin README still names `~/.career-compass` (or a skill names `npx`).
+- **Honesty graders see the card.** Card cases pass the pasted or saved card to the honesty
+  judge, which never sees the prompt; before, the card's own roles and dates read as
+  invented.
+
 ## 2.16.1 (2026-11-08)
 
 ### Changed

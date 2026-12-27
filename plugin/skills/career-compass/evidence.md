@@ -36,7 +36,7 @@ page in the Career Compass project.
 | Fact | Number | Source |
 |---|---|---|
 | Structured interviews | The most predictive hiring method measured (validity .42): answers scored against set questions | Sackett et al., meta-analysis, 2022 |
-| Practice | Candidates with 5+ prior interviews passed phone screens more often (e.g. 71% vs 40% at one company) | interviewing.io, self-selected survey |
+| Practice | Candidates with 5+ prior interviews got through phone screens more often (e.g. 71% vs 40% at one company) | interviewing.io, self-selected survey |
 | Thank-you notes | 80% of HR managers call them helpful; no study measures their effect on outcomes | Robert Half survey, 2017 |
 
 ## Offers

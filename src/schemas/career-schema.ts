@@ -100,7 +100,7 @@ export const Profile = z.object({
   targetCompanySize: z.array(z.string()).default([]).describe("e.g. 'startup', 'enterprise'"),
   salaryMin: z.number().optional(),
   salaryMax: z.number().optional(),
-  salaryCurrency: z.string().default("USD"),
+  salaryCurrency: z.string().optional(),
   // `.optional()` rather than `.default(true)`/`.default(false)`.
   //
   // A zod default is applied at parse time, so once the profile is loaded a
@@ -262,7 +262,7 @@ export const InterviewRound = z.object({
 
 export const Offer = z.object({
   baseSalary: z.number().optional(),
-  currency: z.string().default("USD"),
+  currency: z.string().optional(),
   bonus: z.number().optional(),
   equity: z.string().optional().describe("e.g. '0.1% over 4 years'"),
   benefits: z.array(z.string()).default([]),
@@ -285,10 +285,12 @@ export const Application = z.object({
   dateDiscovered: z.string().optional(),
   dateApplied: z.string().optional(),
   dateUpdated: z.string(),
+  dateStatusChanged: z.string().optional()
+    .describe("ISO timestamp of the last status change made through the tools. Unlike dateUpdated, a note or priority edit does not move it, so silence is measured from real contact"),
   contacts: z.array(Contact).default([]),
   interviewRounds: z.array(InterviewRound).default([]),
   offer: Offer.optional(),
-  salaryRange: z.object({ min: z.number().optional(), max: z.number().optional(), currency: z.string().default("USD") }).optional(),
+  salaryRange: z.object({ min: z.number().optional(), max: z.number().optional(), currency: z.string().optional() }).optional(),
   notes: z.array(z.string()).default([]),
   tailoredResumeVersion: z.string().optional(),
   coverLetterGenerated: z.boolean().default(false),

@@ -86,6 +86,18 @@ describe("plugin bundle truth", () => {
     const readme = readFileSync(path.join(repoRoot, "plugin/README.md"), "utf-8");
     expect(readme).not.toMatch(/CAREER_DATA_PATH|environment variable/);
   });
+  // plugin/ is what the marketplace installs, so everything in it lands on the
+  // user's computer. The eval suites live in eval-plugin/ (see eval-src/stage.mjs).
+  it("ships only what a user runs: no eval suites or results in plugin/", () => {
+    const top = readdirSync(path.join(repoRoot, "plugin")).sort();
+    expect(top.filter((e) => /eval|results/i.test(e))).toEqual([]);
+    expect(top).toEqual([".claude-plugin", ".mcp.json", "LICENSE", "README.md", "directory.json", "skills"]);
+  });
+
+  it("plugin README links no repo-relative images (they don't load in claude.ai's plugin view)", () => {
+    const readme = readFileSync(path.join(repoRoot, "plugin/README.md"), "utf-8");
+    expect(readme).not.toMatch(/!\[[^\]]*\]\((?!https:)/);
+  });
 });
 
 function pluginTextFiles(): string[] {

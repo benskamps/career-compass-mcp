@@ -1,7 +1,5 @@
 # Career Compass
 
-![Career Compass icon](.claude-plugin/icon.png)
-
 **Honest fit checks for any job posting, and drafts built on your real work.**
 
 Paste a job posting and your résumé, and ask **"Do I fit this?"** You get a straight
@@ -11,8 +9,14 @@ application. You'll know whether to apply and what to fix first. No setup, no ac
 
 ## Get it
 
-In the Claude app or on claude.ai, open **Customize → Plugins**, search for
+**[Add Career Compass to Claude](https://claude.ai/customize/plugins/id/d064245b-6e22-4c7d-a5f3-e70b926fa474%40anthropic-plugin-directory?via=directory)** (opens its page in the Claude directory),
+or in the Claude app or on claude.ai open **Customize → Plugins**, search for
 **Career Compass**, and add it. That's the whole install.
+
+**Rather not install anything?** [Open the Career Compass app](https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM),
+a page in Claude that runs the same fit check, tracker, résumé tailoring and interview prep.
+Choose **Make your own** if asked, for a private copy that starts empty. It works in Claude
+on the web and in the desktop app, not yet in Claude's phone apps.
 
 | Where | What you get |
 |---|---|
@@ -139,7 +143,7 @@ and writes nothing.
 
 The plugin makes one kind of network request, and it carries none of your data:
 
-- **Installing the server:** `npx` downloads `career-compass-mcp@2.16.1` and its
+- **Installing the server:** `npx` downloads `career-compass-mcp@2.17.2` and its
   dependencies from the public npm registry.
 
 The server itself makes no network requests.
@@ -159,7 +163,7 @@ setting before 2.15.2, that setting is gone: move that folder's files into `~/.c
 ## What this plugin installs
 
 - **The Career Compass MCP server** (`.mcp.json`). Claude starts it on your computer with
-  `npx -y career-compass-mcp@2.16.1`, which downloads that exact published version of the
+  `npx -y career-compass-mcp@2.17.2`, which downloads that exact published version of the
   [`career-compass-mcp`](https://www.npmjs.com/package/career-compass-mcp) package from the
   public npm registry the first time it runs. It needs **Node.js 22 or newer**.
 - **Skills** in `skills/`. `career-compass` teaches Claude how to help with any job-search

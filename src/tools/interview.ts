@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { loadCareerData, loadPipeline } from "../storage/file-store.js";
 import { guardedRead } from "./read-guard.js";
-import { formatSignalDigest, INFERRED_TAG } from "./signal-digest.js";
+import { formatSignalDigest, originLabel } from "./signal-digest.js";
 import { embedUntrusted } from "../untrusted.js";
 import { noCareerDataMessage } from "../empty-state.js";
 import { COMPANY_FACTS_RULE, MARKET_DATA_RULE, RESPONSE_SHAPE, TRUTH_RULE } from "./truth-rule.js";
@@ -10,7 +10,8 @@ import {
   formatCredentials, formatProjects, formatRoles, formatTestimonials, narrativeBlock, storyBankBlock,
   storiesAlreadyHeard, RECORD_STORY_USE, type StoryAudience,
 } from "./career-context.js";
-import { sameCompany, sameRole } from "./names.js";
+import { findApplication, sameCompany, sameRole } from "./names.js";
+import { clockNow } from "../clock.js";
 import { KB_OVER_PASTED, PASTED_RESUME_CLOSE, workFromPastedResume } from "./opportunity.js";
 import type { Application, CareerData, InterviewRound, JournalEntry, Pipeline } from "../schemas/career-schema.js";
 
@@ -142,14 +143,14 @@ Generate complete interview prep tailored to a ${interviewType.replace("_", " ")
 "Tell me about yourself" — tailored specifically to this role and company. Bridge my background to their context.
 
 ### 2. STAR Stories
-Start from the story bank: where a saved story fits a likely question, use it verbatim and say it is a saved one${career?.stories.length ? ", skipping any this company or these interviewers have already heard" : ""}. Only then build new ones, each from a real achievement in the Career KB, written out in full, and offer once to save the new ones to \`stories\`. For each story, provide:
-- **Situation:** Brief context
-- **Task:** What I was responsible for
-- **Action:** What I specifically did (not "we")
+Start from the story bank: where a saved story fits a likely question, use it verbatim and say it is a saved one${career?.stories.length ? ", skipping any this company or these interviewers have already heard" : ""}. Only then build new ones, each from a specific achievement, project, testimonial or note in my résumé or Career KB above (or something I told you in this conversation), written out in full, naming the item each one rests on, and offer once to save the new ones to \`stories\`. Every part of a story comes from that source: don't invent a situation, a stakeholder, a conflict, a setback, or a turning point to make it read like a story. For each story, provide:
+- **Situation:** The context the source records. If it records none, write [confirm: what was the situation?]
+- **Task:** What I was responsible for, as the source states it, else [confirm: your part in it?]
+- **Action:** What I specifically did (not "we"), as the source states it, else [confirm: what did you do?]
 - **Result:** The outcome as the Career KB records it, numbers copied exactly. If it records none, write [confirm: result?] rather than a number
 - **Best used for:** Which question types this answers
 
-Write 3-5 stories by default, the ones that best match the likely questions; more only if the KB has more strong ones.
+Write 3-5 stories by default, the ones that best match the likely questions; more only if the KB has more strong ones. If a likely theme has no matching evidence in my résumé, Career KB or notes, don't build a story for it: list it as a slot, e.g. "[confirm: a time you handled conflict — tell me one and I'll shape it]", and ask me for one.
 
 Match stories to the likely question themes for ${interviewType}:
 ${interviewType === "behavioral" ? "- Leadership, conflict, failure, ambiguity, collaboration, influence, growth" : ""}
@@ -175,6 +176,8 @@ Non-obvious connections between real items in my history and their world, things
 Likely concerns they'll have about my background, and how to address them proactively and honestly.
 
 Before section 1, give me a three-line summary: the one story to lead with, the question I'm most likely to stumble on, and the one thing to prepare first.
+
+End by offering a practice round. If I say yes, be the interviewer: ask one likely question and wait for my answer. After each answer, say how it would land, check three things (the situation is clear; the action is mine, not only "we"; there is a result, with the number the Career KB records), ask the follow-up a real interviewer would, and when it helps give a tighter version built only from my words and the Career KB, with [confirm: ...] for anything missing. After four or five questions, name my strongest answer, the one to rework, and the story still missing.
 ${fromPasted ? `\n${PASTED_RESUME_CLOSE}\n` : ""}
 ${RESPONSE_SHAPE}
 
@@ -264,6 +267,18 @@ ${TRUTH_RULE}`,
         return { content: [{ type: "text", text: noCareerDataMessage() }] };
       }
 
+      // A round already on the board with a date from today on is the next round,
+      // unless the caller named one.
+      const d = clockNow();
+      const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const upcoming = rounds
+        .filter((r) => r.date && r.date.slice(0, 10) >= todayIso)
+        .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""))[0];
+      if (!nextRoundType && upcoming) nextRoundType = upcoming.type;
+      const nextRoundLine = nextRoundType
+        ? `${nextRoundType.replace(/_/g, " ")}${upcoming && upcoming.type === nextRoundType ? ` on ${upcoming.date!.slice(0, 10)}${upcoming.interviewers.length ? ` with ${upcoming.interviewers.join(", ")}` : ""} (on the board; not yet happened)` : ""}`
+        : "not specified — infer it";
+
       const journal = matchingJournal(career.journal, applicationId, company, role);
       const timeline = buildTimeline(rounds, journal);
       const told = storiesToldInProcess(career, {
@@ -279,7 +294,7 @@ ${TRUTH_RULE}`,
 
 **Rounds recorded:** ${rounds.length}
 **Journal entries linked to this process:** ${journal.length}
-**Next round:** ${nextRoundType ? nextRoundType.replace(/_/g, " ") : "not specified — infer it"}
+**Next round:** ${nextRoundLine}
 ${appContext ? `\n**Application context:**\n${appContext}` : ""}
 
 ## The Arc So Far
@@ -311,7 +326,7 @@ inventing detail.
 List the questions and themes that have already been asked and answered across the rounds
 above. Anything on this list should NOT appear in section 4. Interviewers compare notes;
 re-running a story they already have reads as having nothing else. Name the saved stories
-already told above by round and by who heard them ("you told Priya that one already"), and
+already told above by round and by who heard them ("you told [interviewer name] that one already"), and
 pick different saved stories for the next round.
 
 ### 3. Open Threads
@@ -386,6 +401,9 @@ ${TRUTH_RULE}`,
       if (!pipeRead.ok && applicationId) return pipeRead.response;
       const pipeline = pipeRead.ok ? pipeRead.value : undefined;
       const app = pipeline ? findApplication(pipeline, applicationId, company, role) : undefined;
+      if (applicationId && !app) {
+        return { isError: true, content: [{ type: "text", text: "The application ID and supplied company or role do not identify one matching record. Check the pipeline and try again." }] };
+      }
       if (app) { company = company ?? app.company; role = role ?? app.role; }
       const recorded = pipeline ? otherRecordedOffers(pipeline, app?.id) : [];
       // The user's own targets: an offer is weighed against what they said they
@@ -437,23 +455,28 @@ Break down every component with annualized values:
 - **Total Year 1 comp**
 - **Total Year 4 comp** (fully vested)
 
-### 2. Market Comparison
-Compare to market rate for ${role ?? "this role"} at ${company ?? "this company type"}'s stage/size${location ? ` in ${location}` : ""}:
-${marketData ? "- Compare against the market data above, citing it\n- How does this offer rank against it?" : "- No market data was provided, so do not state benchmarks or norms. Say so in one line and name where to get it (Levels.fyi, Glassdoor, Carta, a trusted recruiter)\n- Compare instead against my current pay, my saved targets above, and any other offers"}
-${targets ? "- Lead the comparison with my saved salary target: say plainly whether the base is below, inside, or above it" : ""}
+${marketData
+  ? `### 2. Market Comparison
+Compare this offer to the market data above for ${role ?? "this role"}${location ? ` in ${location}` : ""}, citing it:
+- How does this offer rank against it?
+- Where the market data doesn't cover a component (bonus, equity), say so rather than filling it in`
+  : `### 2. Compared With What I Have
+No market data was provided, so make no market comparison: state no benchmarks, ranges, percentiles or norms, from memory or otherwise. Say in one line that you have no market data for this role, and name what I could check (Levels.fyi, Glassdoor, Carta's equity benchmarks, a recruiter I trust, people in similar roles).
+- Compare instead against my current pay, my saved targets above, and any other offers`}
+${targets ? "- Lead the comparison with my saved salary target: say plainly whether the base is below, inside, or above it, but only when the target and the offer state the same currency, pay period and pay component; otherwise say what is missing to compare them" : ""}
 
 ### 3. Negotiation Strategy
 Default to recommending a counter unless I've given a reason not to (an offer already at my stated target, a fixed-band public-sector or union scale, or I said I won't). In a randomized study of 3,858 tech job seekers (Cullen, Pakzad-Hurson & Perez-Truglia, 2025), people who countered gained about 12% in pay, and nearly half never asked. You may cite that study in one line; cite no other negotiation statistic, never turn its 12% into a target number for me, and state no negotiation norms as fact (what employers expect, what's routine, what a counter rarely costs).
-- What should I push on first?
-- What's likely moveable vs. fixed?
+- What should I push on first, given my priorities and numbers?
+- Which components to ask about: frame "moveable vs. fixed" as questions for the recruiter ("Is there flexibility on base, or is the band fixed?", "Is the sign-on negotiable?"), not as claims about what this company will or won't move
 - What's my target and walk-away?
 - How does leverage from ${otherOffers ? "competing offers" : "my position"} play in?
 
 ### 4. Counter Script
 Exact words for the negotiation call, built on a reason that is true for me: ${marketData ? "the market data above" : "my current pay, my stated targets, or another offer, whichever I actually have. No market data was given, so the script must not claim I researched market rates"}${otherOffers ? ", and the competing offer, stated only as specifically as I described it" : ""}. Example shape:
-> "Thank you for the offer. I'm excited about the role at ${company ?? "the company"}. Based on [the true reason], I was hoping we could get to [specific number]. Is there flexibility there?"
+> "Thank you for the offer for the ${role ?? "[role]"} role at ${company ?? "the company"}. [confirm: one true line on why you want it, in your words, or leave it out]. Based on [the true reason], I was hoping we could get to [specific number]. Is there flexibility there?"
 
-Provide 2-3 variations depending on their response. Fill the brackets from my data, or leave them as [confirm: ...] placeholders.
+Provide 2-3 variations depending on their response. Fill the brackets from my data, or leave them as [confirm: ...] placeholders. Don't put feelings in my mouth ("I'm excited", "I'd love to") unless I said them.
 
 ### 5. Alternative Asks
 If base is firm, what else to ask for:
@@ -464,6 +487,8 @@ If base is firm, what else to ask for:
 - Remote flexibility
 - Title adjustment
 - Equipment/home office budget
+
+If I want to rehearse the call, play the recruiter: one pushback at a time (a fixed band, "what number did you have in mind?", the deadline), framed as practice rather than what employers usually do. After each reply, say what worked and give a tighter line built on my true reason. Never supply a competing offer, a market rate or a reason I haven't given.
 
 ### 6. Decision Framework
 Score this offer on: compensation, growth, culture fit, role scope, company trajectory, risk. Score only what my data supports and mark the rest "unknown" with the question that would settle it.
@@ -503,7 +528,7 @@ function matchingJournal(
     if (byId.length > 0) return byId;
   }
   if (!company) return [];
-  return journal.filter(e => sameCompany(e.company, company) && (!role || sameRole(e.role, role)));
+  return journal.filter(e => (!applicationId || !e.applicationId) && sameCompany(e.company, company) && (!role || sameRole(e.role, role)));
 }
 
 /** The saved-KB half of prepare_interview: highlights, roles, story bank, all as saved. */
@@ -556,26 +581,7 @@ function dateKey(date: string | undefined): string {
  * the compliance question did not. Neither alone tells you what the next
  * interviewer will reach for.
  */
-/**
- * The pipeline entry this prep is about. The id is exact; without one, match the
- * company name (and role, when several share a company), newest first. Users say
- * "my Veridian final", not "demo-001", so a company-only lookup that found nothing
- * told the model "0 rounds recorded" for a process with two rounds on file.
- */
-export function findApplication(
-  pipeline: Pipeline,
-  applicationId: string | undefined,
-  company: string | undefined,
-  role: string | undefined,
-): Application | undefined {
-  if (applicationId) return pipeline.applications.find(a => a.id === applicationId);
-  if (!company) return undefined;
-  const byCompany = pipeline.applications
-    .filter(a => sameCompany(a.company, company))
-    .sort((a, b) => (b.dateUpdated ?? "").localeCompare(a.dateUpdated ?? ""));
-  if (byCompany.length <= 1 || !role) return byCompany[0];
-  return byCompany.find(a => sameRole(a.role, role)) ?? byCompany[0];
-}
+export { findApplication } from "./names.js";
 
 /** Statuses where a recorded offer is still live: on the table or being negotiated. */
 const LIVE_OFFER_STATUSES = new Set(["offer", "negotiating"]);
@@ -589,7 +595,7 @@ export function otherRecordedOffers(pipeline: Pipeline, excludeId: string | unde
 
 /** Recorded offers as a markdown table. Missing figures stay blank, never zero. */
 export function offersTable(apps: Application[]): string {
-  const fmt = (n: number | undefined, cur: string) => (n === undefined ? "" : `${cur} ${n.toLocaleString("en-US")}`);
+  const fmt = (n: number | undefined, cur: string | undefined) => (n === undefined ? "" : `${cur ?? "(currency not stated)"} ${n.toLocaleString("en-US")}`);
   // Free-text fields came from the user via pipeline_update; keep a pipe from breaking the table.
   const cell = (s: string | undefined) => (s ?? "").replace(/\|/g, "/").replace(/\s+/g, " ").trim();
   const rows = apps.map(a => {
@@ -610,7 +616,7 @@ function salaryLine(app: Application): string {
   const fmt = (n: number) => n.toLocaleString("en-US");
   const band = r.min !== undefined && r.max !== undefined ? `${fmt(r.min)}–${fmt(r.max)}`
     : r.min !== undefined ? `from ${fmt(r.min)}` : `up to ${fmt(r.max!)}`;
-  return `\n- Salary range on file: ${r.currency} ${band}`;
+  return `\n- Salary range on file: ${r.currency ?? "(currency not stated)"} ${band}`;
 }
 
 function buildTimeline(rounds: InterviewRound[], journal: JournalEntry[]): string {
@@ -631,7 +637,7 @@ function buildTimeline(rounds: InterviewRound[], journal: JournalEntry[]): strin
     const tags = e.signals.length ? ` _[${e.signals.join(", ")}]_` : "";
     const mood = e.sentiment ? ` (${e.sentiment})` : "";
     const detail = e.detail ? ` — ${e.detail}` : "";
-    const inferred = e.origin === "inferred" ? ` ${INFERRED_TAG}` : "";
+    const inferred = originLabel(e);
     items.push({
       key: dateKey(day),
       line: `- **Signal — ${e.type}** (${day || "date not recorded"}) — ${e.summary}${detail}${tags}${mood}${inferred}`,
@@ -694,7 +700,7 @@ export function offerTargets(career: CareerData): string {
   if (p.salaryMin !== undefined || p.salaryMax !== undefined) {
     const band = p.salaryMin !== undefined && p.salaryMax !== undefined ? `${fmt(p.salaryMin)}–${fmt(p.salaryMax)}`
       : p.salaryMin !== undefined ? `at least ${fmt(p.salaryMin)}` : `up to ${fmt(p.salaryMax!)}`;
-    lines.push(`- Salary target: ${p.salaryCurrency} ${band} base`);
+    lines.push(`- Salary target: ${p.salaryCurrency ?? "(currency not stated)"} ${band}`);
   }
   if (p.targetRoles.length) lines.push(`- Target roles: ${p.targetRoles.join(", ")}`);
   if (p.openToRemote !== undefined) lines.push(`- Open to remote: ${p.openToRemote ? "yes" : "no"}`);

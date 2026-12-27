@@ -3,6 +3,7 @@ import { statusRank } from "../schemas/career-schema.js";
 import { computeStats, countWord, endedAfterSamePattern } from "../pipeline-stats.js";
 import type { ToolResponse } from "../types/tool-args.js";
 import { sameCompany } from "./names.js";
+import { daysSinceLastContact } from "../last-contact.js";
 
 /**
  * Today's job-search digest: what `pipeline_view action=next_actions` returns,
@@ -78,10 +79,10 @@ function candidates(app: Application, now: Date): Item[] {
   const who = contactFor(app);
   const nudge = who ? `Send ${who} a two-line check-in. I can draft it.` : "Send a two-line check-in to the recruiter or hiring manager. I can draft it.";
 
-  // `dateUpdated` is a full timestamp, so it gets timestamp arithmetic: through
-  // the calendar-day helper its UTC date lost a day every evening, US time.
-  const updatedMs = Date.parse(app.dateUpdated);
-  const quiet = Number.isNaN(updatedMs) ? 0 : Math.floor((now.getTime() - updatedMs) / 86400000);
+  // Silence runs from the last real contact (applied, a past round, a status
+  // change), not from `dateUpdated`: a note or a priority edit is not a reply,
+  // and an application added today with an older dateApplied is already waiting.
+  const quiet = daysSinceLastContact(app, now);
 
   // Interviews. A future round on an application already at offer is a
   // leftover, not a plan, so only stages up to interviewing count.

@@ -14,15 +14,52 @@ tailor your résumé, write the cover letter and prep the interview without padd
 history. Free, MIT-licensed, and in Claude Code and Cowork your files stay on your own
 computer.
 
+## Try it now, no install
+
+**[Open the Career Compass app](https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM)** (opens in Claude; sign in if asked). If the page asks
+you to, choose **Make your own** to get a private copy under your own account that starts
+empty. It's a page
+that runs Career Compass's own tools and skills, so you can do a fit check, keep a tracker
+of your applications, tailor a résumé and prep an interview without adding anything. What
+you save is kept under your own Claude account, in a private area for each person, and the app keeps no
+telemetry ([Privacy](PRIVACY.md#in-the-career-compass-app)).
+
+Open it in Claude on the web or in the Claude desktop app. Claude's iPhone and Android apps
+don't let pages ask Claude yet, so the app can't answer there. Pages that ask Claude are
+still rolling out to Pro, Max and Ultra accounts. The app can't search the web, so for finding openings or researching a company it hands you
+the searches to run. To check your inbox for recruiter replies, connect Gmail or Microsoft
+365 in Claude or paste the emails in. Follow-up reminders come as a calendar file you add
+yourself. If you'd rather have Career Compass in your everyday Claude chats, or keep your
+files on your own computer, add the plugin below.
+
 ## Get it in the Claude directory
 
-In the Claude app or on claude.ai, open **Customize → Plugins**, search for
+**[Add Career Compass to Claude](https://claude.ai/customize/plugins/id/d064245b-6e22-4c7d-a5f3-e70b926fa474%40anthropic-plugin-directory?via=directory)** (opens its page in the Claude directory),
+or in the Claude app or on claude.ai open **Customize → Plugins**, search for
 **Career Compass**, and add it. That's the whole install.
+
+On claude.ai, skills need a paid plan (Pro, Max, Ultra, Team or Enterprise) and
+**Settings → Capabilities → Code execution and file creation** turned on. If you added
+Career Compass and Claude doesn't seem to use it, check that setting first.
 
 | Where you use Claude | What you get |
 |---|---|
 | **claude.ai chat** (web, desktop, mobile) | The skills only. Paste a résumé and a posting and Claude does the fit check, tailoring, interview prep or offer review in the conversation. A short Career Compass card carries your roles and dates into your next chat (keep it in a "Job search" Project and every chat there starts from it), and Claude can put your next follow-up on your calendar. |
 | **Cowork** and **Claude Code** on your computer | The skills plus the local server: your career history and every application are kept as plain YAML on your computer, so later answers start from them. Needs **Node.js 22 or newer**. |
+
+### The full version in Claude Code or Cowork
+
+The directory listing carries the skills. To also get the local server that keeps your
+career history and applications on your computer, add this repository as a plugin
+marketplace (needs Node.js 22 or newer):
+
+- **Claude Code:** `/plugin install career-compass --marketplace benskamps/career-compass-mcp`
+  (if your Claude Code doesn't accept `--marketplace` yet, run
+  `/plugin marketplace add benskamps/career-compass-mcp`, then
+  `/plugin install career-compass@career-compass`).
+- **Cowork:** in the Claude desktop app open **Customize → Plugins → Add → Add marketplace**,
+  enter `benskamps/career-compass-mcp`, then add **Career Compass** from it. The local server
+  runs when your Cowork session runs on your computer.
 
 ## Try it now
 
@@ -271,7 +308,7 @@ Add the server:
 }
 ```
 
-Pin a version in `args` (`"career-compass-mcp@2.16.1"` rather than the bare name) if you can:
+Pin a version in `args` (`"career-compass-mcp@2.17.2"` rather than the bare name) if you can:
 Desktop starts the server twice at once, and an unpinned name reinstalls on every release,
 which can leave npx's cache half-written (see **On npx** below). `install` does this for you.
 

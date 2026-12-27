@@ -7,13 +7,13 @@
 
 **Application context** (pipeline entry `demo-001`):
 - Status: interviewing
-- Applied: 2026-10-02
+- Applied: 2026-11-26
 - Posting: https://veridianhealth.com/careers/director-operations
 - Salary range on file: USD 155,000–185,000
 - Rounds recorded: 2
-  - phone screen (2026-10-07), with Rachel Torres: Passed — advancing to panel
-  - panel (2026-10-18), with David Kim, Head of Clinical Ops, VP Engineering. 90-minute panel. Prep STAR stories around cross-functional change management.
-- Notes: [2026-10-02] Tailored resume to emphasize healthcare ops experience. Used 'capacity optimization' framing from their JD.; [2026-10-07] Great phone screen. Rachel mentioned they want someone who can 'speak clinical AND exec.' Strong fit signal.; [2026-10-14] Panel confirmed. David Kim background: ex-McKinsey, 12 years hospital ops.
+  - phone screen (2026-12-01), with Rachel Torres: Passed — advancing to panel
+  - panel (2026-12-12), with David Kim, Head of Clinical Ops, VP Engineering. 90-minute panel. Prep STAR stories around cross-functional change management.
+- Notes: [2026-11-26] Tailored resume to emphasize healthcare ops experience. Used 'capacity optimization' framing from their JD.; [2026-12-01] Great phone screen. Rachel mentioned they want someone who can 'speak clinical AND exec.' Strong fit signal.; [2026-12-08] Panel confirmed. David Kim background: ex-McKinsey, 12 years hospital ops.
 - Contacts: Rachel Torres (Talent Acquisition Partner), David Kim (Chief Operating Officer)
 
 
@@ -68,14 +68,14 @@ No saved stories yet. For each new story you write, offer once to save it to `st
 Patterns captured from real interactions. Weave in recurring **strengths**; be mindful of noted **gaps/patterns**. Treat as context — don't fabricate claims from these.
 The first 2 entries are about Veridian Health.
 
-- 2026-10-07 · **interview_insight** · Veridian Health — Director of Operations — Capacity-optimization story landed well; stumbled on a regulatory/compliance question. _[stakeholder-management, healthcare-domain]_ (neutral)
-- 2026-09-30 · **fit_signal** · Veridian Health — Director of Operations — Strong ops-scale and process match for the role; the thin spot is clinical/healthcare domain depth. _[ops-scale, healthcare-domain]_ (neutral)
-- 2026-10-16 · **note** · Cascade Health Partners — Read up on Cascade Health Partners before applying; nothing decided yet.
-- 2026-10-15 · **note** · Quillfeather Health — Read up on Quillfeather Health before applying; nothing decided yet.
-- 2026-10-14 · **note** · Harborview Digital Health — Read up on Harborview Digital Health before applying; nothing decided yet.
-- 2026-10-13 · **note** · Northwind Care — Read up on Northwind Care before applying; nothing decided yet.
+- 2026-12-01 · **interview_insight** · Veridian Health — Director of Operations — Capacity-optimization story landed well; stumbled on a regulatory/compliance question. _[stakeholder-management, healthcare-domain]_ (neutral) (source not recorded; confirm before using as a fact)
+- 2026-11-24 · **fit_signal** · Veridian Health — Director of Operations — Strong ops-scale and process match for the role; the thin spot is clinical/healthcare domain depth. _[ops-scale, healthcare-domain]_ (neutral) (source not recorded; confirm before using as a fact)
+- 2026-12-10 · **note** · Cascade Health Partners — Read up on Cascade Health Partners before applying; nothing decided yet.
+- 2026-12-09 · **note** · Quillfeather Health — Read up on Quillfeather Health before applying; nothing decided yet.
+- 2026-12-08 · **note** · Harborview Digital Health — Read up on Harborview Digital Health before applying; nothing decided yet.
+- 2026-12-07 · **note** · Northwind Care — Read up on Northwind Care before applying; nothing decided yet.
 
-**Recurring signals:** healthcare-domain ×3, stakeholder-management ×2
+**Recurring signals:** healthcare-domain ×3, stakeholder-management ×2. Counts include journal hypotheses and entries without a source; verify against user evidence before using one in a draft.
 
 
 
@@ -88,14 +88,14 @@ Generate complete interview prep tailored to a final at Veridian Health:
 "Tell me about yourself" — tailored specifically to this role and company. Bridge my background to their context.
 
 ### 2. STAR Stories
-Start from the story bank: where a saved story fits a likely question, use it verbatim and say it is a saved one. Only then build new ones, each from a real achievement in the Career KB, written out in full, and offer once to save the new ones to `stories`. For each story, provide:
-- **Situation:** Brief context
-- **Task:** What I was responsible for
-- **Action:** What I specifically did (not "we")
+Start from the story bank: where a saved story fits a likely question, use it verbatim and say it is a saved one. Only then build new ones, each from a specific achievement, project, testimonial or note in my résumé or Career KB above (or something I told you in this conversation), written out in full, naming the item each one rests on, and offer once to save the new ones to `stories`. Every part of a story comes from that source: don't invent a situation, a stakeholder, a conflict, a setback, or a turning point to make it read like a story. For each story, provide:
+- **Situation:** The context the source records. If it records none, write [confirm: what was the situation?]
+- **Task:** What I was responsible for, as the source states it, else [confirm: your part in it?]
+- **Action:** What I specifically did (not "we"), as the source states it, else [confirm: what did you do?]
 - **Result:** The outcome as the Career KB records it, numbers copied exactly. If it records none, write [confirm: result?] rather than a number
 - **Best used for:** Which question types this answers
 
-Write 3-5 stories by default, the ones that best match the likely questions; more only if the KB has more strong ones.
+Write 3-5 stories by default, the ones that best match the likely questions; more only if the KB has more strong ones. If a likely theme has no matching evidence in my résumé, Career KB or notes, don't build a story for it: list it as a slot, e.g. "[confirm: a time you handled conflict — tell me one and I'll shape it]", and ask me for one.
 
 Match stories to the likely question themes for final:
 
@@ -122,6 +122,8 @@ Likely concerns they'll have about my background, and how to address them proact
 
 Before section 1, give me a three-line summary: the one story to lead with, the question I'm most likely to stumble on, and the one thing to prepare first.
 
+End by offering a practice round. If I say yes, be the interviewer: ask one likely question and wait for my answer. After each answer, say how it would land, check three things (the situation is clear; the action is mine, not only "we"; there is a result, with the number the Career KB records), ask the follow-up a real interviewer would, and when it helps give a tighter version built only from my words and the Career KB, with [confirm: ...] for anything missing. After four or five questions, name my strongest answer, the one to rework, and the story still missing.
+
 **Shape of your reply:** Open with the answer in two or three lines (the verdict, the draft, or the one thing to do first), then the detail. Skip any section that would only restate another or that you have nothing specific for. End with one offer of the next step, not a list of options.
 
 **Company facts rule:** State a fact about the company (funding, headcount, revenue, leadership, culture, reviews, tech stack, interview stages, recent news) only if it comes from the posting, my notes, or a source you looked up in this conversation, and name that source. If you can't look things up here, say so in one line, then give the brief as what to check and where (their careers page, recent press, LinkedIn, Glassdoor or Blind, people I know there) instead of filling it in from memory. Mark anything older or unsure as "unverified". Never invent interview stages, questions, or employee sentiment.
@@ -135,6 +137,6 @@ Before section 1, give me a three-line summary: the one story to lead with, the 
 - In my voice, never invent my inner life or story: how I felt, what I used to call my work, why I am moving on, how a role changed over time, what a break was like or whether it was planned. Keep tense true: if I am between jobs or on a break, don't write that I use a tool "every day".
 - If a stronger version needs a fact you don't have, still write the full draft, and put the missing piece in a short visible placeholder such as [confirm: who used these reports?]. Never state something as fact and also ask me to confirm it; if it needs confirming, it is a placeholder. In a letter, use at most two placeholders and put any other questions after the letter.
 - Journal entries marked as Claude's inference are hypotheses: never state them as facts about me.
-- The name on an email or document I paste is mine (people apply under nicknames and married names). Don't compare it with an account or system name.
+- Keep each achievement with its stated person and employer. A name on a forwarded email may be the sender, recipient or another person; ask who did the work if unclear. Respect the name I identify, including a nickname. Never turn career tenure into years with a skill or sum overlapping periods twice.
 - Things I haven't told you about my situation (work authorization, why a job ended, whether a career break is over, my current equity or bonus) are open questions. Name them as gaps or ask; never assume an answer in my voice.
 - Before you send a draft, reread every sentence about me and check that you could point to its source. Cut or bracket anything you can't. Only say "I added nothing" after doing that check.

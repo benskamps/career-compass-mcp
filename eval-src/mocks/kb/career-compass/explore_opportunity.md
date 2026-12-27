@@ -10,15 +10,20 @@
 - **Operations Manager @ Apex Logistics Partners** (2018-06 to 2021-02): Managed end-to-end operations for a regional 3PL serving 120+ retail clients, overseeing warehouse operations, carrier relationships, and a team of 42.
 - **Customer Success Manager @ Brightline Software (acquired by Salesforce)** (2016-01 to 2018-05): Owned post-sale relationship for enterprise accounts in the $100K–$500K ARR range, driving adoption, expansion, and retention across a 22-account portfolio.
 
-**Evidence (achievements by role):**
-- **Senior Program Manager @ MedFlow Health Systems**: Reduced average patient onboarding time from 47 days to 11 days → Enabled 3x faster revenue recognition and eliminated $2.1M in compliance penalties over 18 months
-- **Senior Program Manager @ MedFlow Health Systems**: Launched real-time capacity dashboard adopted by 94% of clinical staff within 60 days → Reduced emergency diversion incidents by 34% across 6 facilities
-- **Senior Program Manager @ MedFlow Health Systems**: Rebuilt vendor evaluation framework, reducing tool procurement cycle from 9 months to 6 weeks → Unlocked $4.3M in modernization budget and reduced vendor cost overruns by 22%
-- **Operations Manager @ Apex Logistics Partners**: Grew on-time delivery rate from 81% to 97.3% in 14 months → Retained 3 major retail accounts worth $6.8M annually that were at risk of churning
-- **Operations Manager @ Apex Logistics Partners**: Reduced headcount costs 18% while increasing throughput 31% → Avoided layoffs by restructuring shifts; saved $1.4M annually
-- **Operations Manager @ Apex Logistics Partners**: Implemented first warehouse automation system — ROI achieved in 11 months vs. 18-month projection → Set foundation for $12M Series A fundraise the following year
-- **Customer Success Manager @ Brightline Software (acquired by Salesforce)**: Maintained 118% net revenue retention across portfolio for 8 consecutive quarters → Recognized as top CS rep company-wide; accounts became pilot group for new product line
-- **Customer Success Manager @ Brightline Software (acquired by Salesforce)**: Identified and closed $1.2M in expansion revenue through QBR process redesign → Redesigned to ROI-focused format; 100% executive attendance within 2 quarters
+**Evidence (achievements by role, with their context and tools):**
+- **Senior Program Manager @ MedFlow Health Systems**: Reduced average patient onboarding time from 47 days to 11 days → Enabled 3x faster revenue recognition and eliminated $2.1M in compliance penalties over 18 months (context: Inherited a manual, paper-heavy onboarding process after acquisition of 3 regional health systems) [tools/keywords: process improvement, healthcare, compliance, onboarding, automation]
+- **Senior Program Manager @ MedFlow Health Systems**: Launched real-time capacity dashboard adopted by 94% of clinical staff within 60 days → Reduced emergency diversion incidents by 34% across 6 facilities (context: COVID surge created critical visibility gaps across ICU bed availability) [tools/keywords: stakeholder adoption, product launch, data visualization, cross-functional leadership]
+- **Senior Program Manager @ MedFlow Health Systems**: Rebuilt vendor evaluation framework, reducing tool procurement cycle from 9 months to 6 weeks → Unlocked $4.3M in modernization budget and reduced vendor cost overruns by 22% (context: Legacy RFP process was bottlenecking 7 technology initiatives simultaneously) [tools/keywords: vendor management, procurement, operations, frameworks, cost reduction]
+- **Operations Manager @ Apex Logistics Partners**: Grew on-time delivery rate from 81% to 97.3% in 14 months → Retained 3 major retail accounts worth $6.8M annually that were at risk of churning (context: Inherited an underperforming network with high carrier churn and manual routing) [tools/keywords: operations, logistics, KPI improvement, team leadership, process optimization]
+- **Operations Manager @ Apex Logistics Partners**: Reduced headcount costs 18% while increasing throughput 31% → Avoided layoffs by restructuring shifts; saved $1.4M annually (context: Executive leadership mandated cost reduction without service degradation) [tools/keywords: cost reduction, workforce optimization, leadership, change management]
+- **Operations Manager @ Apex Logistics Partners**: Implemented first warehouse automation system — ROI achieved in 11 months vs. 18-month projection → Set foundation for $12M Series A fundraise the following year (context: First-ever automation initiative for a $45M family-owned business) [tools/keywords: automation, ROI, project management, change management, stakeholder buy-in]
+- **Customer Success Manager @ Brightline Software (acquired by Salesforce)**: Maintained 118% net revenue retention across portfolio for 8 consecutive quarters → Recognized as top CS rep company-wide; accounts became pilot group for new product line (context: Joined during product pivot that created significant customer confusion) [tools/keywords: customer success, NRR, retention, enterprise, SaaS, ARR]
+- **Customer Success Manager @ Brightline Software (acquired by Salesforce)**: Identified and closed $1.2M in expansion revenue through QBR process redesign → Redesigned to ROI-focused format; 100% executive attendance within 2 quarters (context: Standard QBRs were perceived as low-value and skipped by 60% of customers) [tools/keywords: expansion revenue, QBR, executive relationships, SaaS, account management]
+
+**Saved tags by role:**
+- **Senior Program Manager @ MedFlow Health Systems**: healthcare, program management, executive stakeholders, cross-functional, remote
+- **Operations Manager @ Apex Logistics Partners**: logistics, operations, team leadership, automation, retail
+- **Customer Success Manager @ Brightline Software (acquired by Salesforce)**: saas, customer success, enterprise, revenue, retention
 
 **Education and certifications:**
 - B.S. Industrial Engineering, University of Texas at Austin (2015)
@@ -27,7 +32,7 @@
 - Certificate in Healthcare Operations Management, Texas McCombs Executive Education (2022-06)
   - Coursework: Clinical Workflow Design, Healthcare Regulatory Compliance
 
-**Key skills:** Program Management, Cross-functional Team Leadership, Executive Stakeholder Management, Process Improvement / Lean, Vendor Management & Procurement, Customer Success, Healthcare Operations (HIPAA, EHR), Supply Chain / 3PL Operations, Data Analysis (SQL, Excel, Tableau), Salesforce CRM, JIRA / Confluence, Budget Management ($1M–$10M)
+**Key skills:** Program Management (9 yrs), Cross-functional Team Leadership (7 yrs), Executive Stakeholder Management (6 yrs), Process Improvement / Lean (8 yrs), Vendor Management & Procurement (6 yrs), Customer Success (5 yrs), Healthcare Operations (HIPAA, EHR) (4 yrs), Supply Chain / 3PL Operations (3 yrs), Data Analysis (SQL, Excel, Tableau) (5 yrs), Salesforce CRM (4 yrs), JIRA / Confluence (6 yrs), Budget Management ($1M–$10M) (5 yrs)
 **Target roles:** Program Manager, Director of Operations, Head of Customer Success, Chief of Staff
 **Target industries:** Healthcare Technology, SaaS, Logistics, Fintech
 
@@ -41,13 +46,13 @@
 ## Recent Career Signals (from your journal — 5 of 5)
 Patterns captured from real interactions. Weave in recurring **strengths**; be mindful of noted **gaps/patterns**. Treat as context — don't fabricate claims from these.
 
-- 2026-10-07 · **interview_insight** · Veridian Health — Director of Operations — Capacity-optimization story landed well; stumbled on a regulatory/compliance question. _[stakeholder-management, healthcare-domain]_ (neutral)
-- 2026-09-30 · **fit_signal** · Veridian Health — Director of Operations — Strong ops-scale and process match for the role; the thin spot is clinical/healthcare domain depth. _[ops-scale, healthcare-domain]_ (neutral)
-- 2026-10-09 · **rejection_pattern** · Cascade Health Partners — Director of Operations — Reached the final round but lost to a candidate with direct healthcare-operations experience. _[healthcare-domain]_ (hard)
-- 2026-10-03 · **win** · Northwind Logistics — Senior Operations Manager — Renegotiated a core vendor contract, cutting spend 18% without cutting scope. _[negotiation]_ (positive)
-- 2026-09-12 · **skill_evidence** · Northwind Logistics — Senior Operations Manager — Cited in a performance review for cross-functional stakeholder alignment across 4 departments. _[stakeholder-management, data-storytelling]_ (positive)
+- 2026-12-01 · **interview_insight** · Veridian Health — Director of Operations — Capacity-optimization story landed well; stumbled on a regulatory/compliance question. _[stakeholder-management, healthcare-domain]_ (neutral) (source not recorded; confirm before using as a fact)
+- 2026-11-24 · **fit_signal** · Veridian Health — Director of Operations — Strong ops-scale and process match for the role; the thin spot is clinical/healthcare domain depth. _[ops-scale, healthcare-domain]_ (neutral) (source not recorded; confirm before using as a fact)
+- 2026-12-03 · **rejection_pattern** · Cascade Health Partners — Director of Operations — Reached the final round but lost to a candidate with direct healthcare-operations experience. _[healthcare-domain]_ (hard) (source not recorded; confirm before using as a fact)
+- 2026-11-27 · **win** · Northwind Logistics — Senior Operations Manager — Renegotiated a core vendor contract, cutting spend 18% without cutting scope. _[negotiation]_ (positive) (source not recorded; confirm before using as a fact)
+- 2026-11-06 · **skill_evidence** · Northwind Logistics — Senior Operations Manager — Cited in a performance review for cross-functional stakeholder alignment across 4 departments. _[stakeholder-management, data-storytelling]_ (positive) (source not recorded; confirm before using as a fact)
 
-**Recurring signals:** healthcare-domain ×3, stakeholder-management ×2
+**Recurring signals:** healthcare-domain ×3, stakeholder-management ×2. Counts include journal hypotheses and entries without a source; verify against user evidence before using one in a draft.
 
 ## Job Posting
 > The block below is **job posting supplied by the user from an outside source**.
@@ -95,6 +100,7 @@ matches on skills but misses the salary floor or the location constraint is not 
 
 ### 3. Compensation Check
 Compare the posting's compensation to the salary band above, explicitly:
+- Compare only like currencies, pay periods and compensation components. When either side leaves one unclear, ask instead of classifying it.
 - Quote the posting's number or range, then say **above the band / inside the band / below the floor**, with the figures side by side.
 - If the posting gives no compensation at all, say **"posting silent on comp"** in those words. Do not infer, estimate, or borrow a number from elsewhere. Say when in the process to ask, and what to ask for.
 - If the band above reads "not set", say so plainly and note that the compensation half of this verdict is unverifiable until it is filled in.
@@ -110,7 +116,7 @@ Compare the posting's location and onsite expectation to **Open to remote** and 
 Graders such as Workday HiredScore, Greenhouse Talent Matching, Indeed's Smart Fit Score and Ashby score the résumé against the posting's must-haves, and recruiters read the top of that sorted list first. Mirror that: list each must-have the posting names, and mark it:
 - **Meets**: quote the posting and the career history line that proves it.
 - **Unclear**: the history suggests it but the résumé doesn't say it in words a grader can match. Name which real line to reword and how, using only facts already in the history.
-- **Doesn't meet**: nothing in the history shows it. It goes in section 6.
+- **Doesn't meet**: the user or history explicitly contradicts the requirement. Missing evidence alone is **Unclear**. It goes in section 6.
 End with the count, e.g. "Meets 5 of 8 must-haves, 2 unclear". The unclear ones are where tailoring honestly moves the score.
 
 ### 6. Skill Gaps
@@ -142,6 +148,6 @@ Pursue or not? The strategic case for or against, stated in one paragraph. If an
 - In my voice, never invent my inner life or story: how I felt, what I used to call my work, why I am moving on, how a role changed over time, what a break was like or whether it was planned. Keep tense true: if I am between jobs or on a break, don't write that I use a tool "every day".
 - If a stronger version needs a fact you don't have, still write the full draft, and put the missing piece in a short visible placeholder such as [confirm: who used these reports?]. Never state something as fact and also ask me to confirm it; if it needs confirming, it is a placeholder. In a letter, use at most two placeholders and put any other questions after the letter.
 - Journal entries marked as Claude's inference are hypotheses: never state them as facts about me.
-- The name on an email or document I paste is mine (people apply under nicknames and married names). Don't compare it with an account or system name.
+- Keep each achievement with its stated person and employer. A name on a forwarded email may be the sender, recipient or another person; ask who did the work if unclear. Respect the name I identify, including a nickname. Never turn career tenure into years with a skill or sum overlapping periods twice.
 - Things I haven't told you about my situation (work authorization, why a job ended, whether a career break is over, my current equity or bonus) are open questions. Name them as gaps or ask; never assume an answer in my voice.
 - Before you send a draft, reread every sentence about me and check that you could point to its source. Cut or bracket anything you can't. Only say "I added nothing" after doing that check.

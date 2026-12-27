@@ -29,9 +29,10 @@ describe("recording an offer through pipeline_update", () => {
     const p = pipe(app());
     const res = await update(p, { offerBaseSalary: 165000, offerExpiresDate: "2026-06-18" });
     expect(res.isError).toBeFalsy();
-    expect(res.content[0].text).toContain("base 165,000 USD");
+    expect(res.content[0].text).toContain("base 165,000 (currency not stated)");
     expect(res.content[0].text).toContain("answer due 2026-06-18");
-    expect(p.applications[0].offer).toMatchObject({ baseSalary: 165000, expiresDate: "2026-06-18", currency: "USD" });
+    expect(p.applications[0].offer).toMatchObject({ baseSalary: 165000, expiresDate: "2026-06-18" });
+    expect(p.applications[0].offer?.currency).toBeUndefined();
     // Before: no tool could set this, so the digest said "no deadline recorded".
     const start = digest(p).split("## Also today")[0];
     expect(start).toContain("Pending offer");

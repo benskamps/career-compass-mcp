@@ -28,6 +28,8 @@ The user wants open roles to apply to. Anything they said about what they want i
    - Posted date if the page shows one, else "date not shown"
    - Strong, stretch, or long shot, with the one line of their history that earns it and,
      for a stretch, the gap
+   With only a target and no candidate history, describe the match to their search preferences
+   and defer the personal fit verdict.
    List only postings you actually found, each with its own link to that posting. A role
    you saw only on a list page or in a snippet, with no link of its own, doesn't make the
    list, and don't name it, its pay or its company anywhere else in the reply; just name
@@ -45,9 +47,9 @@ The user wants open roles to apply to. Anything they said about what they want i
 5. **One offer to close.** A full fit check on the top pick. If their history clearly
    supports a related title they didn't ask for, the closing line can instead name it
    once ("Your claims-reporting work also fits operations analyst roles; want me to search
-   those too?"). With the Career Compass tools,
-   offer to track the ones they choose with `pipeline_add` (status `discovered`), and add
-   nothing until they say which. In claude.ai chat, roles they pick go on their Career
+   those too?"). With the Career Compass tools, the closing offer can instead be to
+   track the ones they choose with `pipeline_add` (status `discovered`); never both, and
+   add nothing until they say which. In claude.ai chat, roles they pick go on their Career
    Compass card as "considering".
 
 Everything said about the user follows the truth rule: fit lines quote or plainly reword

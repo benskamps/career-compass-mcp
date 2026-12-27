@@ -6,7 +6,7 @@ Every word on screen is real. The demo shows the claude.ai chat path: the Career
 
 Cuts are marked "…" and nothing is reworded.
 
-To re-capture the reply: `bash docs/assets/demo/source/material/capture.sh` from the repo root. It runs `claude -p` with the plugin loaded, only the Skill tool allowed and no MCP servers, the same setup as the `plugin/evals-chat` suite. Use the first run; re-running until a reply looks better would make the demo a pick. If the reply changes, update the excerpts in `index.html` to match.
+To re-capture the reply: `bash docs/assets/demo/source/material/capture.sh` from the repo root. It runs `claude -p` with the plugin loaded, only the Skill tool allowed and no MCP servers, the same setup as the `eval-plugin/evals-chat` suite. Use the first run; re-running until a reply looks better would make the demo a pick. If the reply changes, update the excerpts in `index.html` to match.
 
 `index.html` is a deterministic timeline (`window.seek(t)`, no wall-clock). Open `index.html?play` to preview it in a browser.
 
