@@ -16,7 +16,7 @@ export default defineConfig({
     // succeeded in this repo, so `.next/standalone/` never existed. Running a
     // stale copy of a test is worse than not running it: it reports green for
     // code that is no longer the code.
-    exclude: ["**/node_modules/**", "**/.next/**", "**/storybook-static/**"],
+    exclude: ["**/node_modules/**", "**/.next/**"],
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
   },

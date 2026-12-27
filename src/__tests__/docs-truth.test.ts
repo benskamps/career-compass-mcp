@@ -40,7 +40,7 @@ const DASHBOARD_DIR = path.join(repoRoot, "dashboard");
 function dashboardSourceFiles(root: string): string[] {
   if (!existsSync(root)) return [];
   const out: string[] = [];
-  const SKIP_DIRS = new Set(["node_modules", ".next", ".storybook", "storybook-static"]);
+  const SKIP_DIRS = new Set(["node_modules", ".next"]);
   for (const dir of ["app", "components"]) {
     const base = path.join(root, dir);
     if (!existsSync(base)) continue;

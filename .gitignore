@@ -3,9 +3,6 @@ node_modules/
 # Next.js build output
 dashboard/.next/
 
-# Storybook build output
-dashboard/storybook-static/
-
 # Visual harness output (screenshots + contact sheet)
 .visual/
 
