@@ -184,4 +184,4 @@ updated. The version history is visible in git.
 ## Contact
 
 - **Issues and questions:** https://github.com/benskamps/career-compass-mcp/issues
-- **Maintainer:** Ben Schippers — https://github.com/benskamps
+- **Maintainer:** Benjamin Schippers — https://github.com/benskamps
