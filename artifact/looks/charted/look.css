@@ -151,3 +151,7 @@ a.port:hover b,.fog:hover b{text-decoration:underline;text-underline-offset:3px}
 /* Magenta is yours: what to press, where you are, the way you've come. Proof is underlined in ink instead. */
 .hl,.hlh,:root[data-theme=dark] .hlh,.reqs li:has(.st.meets) div span,.checks .y b{box-shadow:inset 0 -2px var(--ink)}
 .noticed{border-top-color:var(--ink)}.noticed>h2{color:var(--ink)}
+
+/* Shared checklist, 2026-12-28. Add at the end of charted.css. Magenta is your course and your buttons; proof is ink, solid, everywhere. */
+.asks i.meets::before,.v-strong .asks i.meets::before{border-top-color:var(--ink)}.asks i.meets::after,.v-strong .asks i.meets::after{background:var(--ink)}
+.dial.v-strong .vword{color:var(--ink)}

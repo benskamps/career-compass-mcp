@@ -1088,7 +1088,7 @@ function renderJobs() {
   const NOW = { consider: { false: "fit", true: "apply" }, applied: "", interview: "interview", decide: "offer", done: "" };
   const row = (a, phase) => {
     const x = stepFor(a), small = job.labels(a), id = esc(a.id), at = x && x.kind !== "wait" ? (phase === "consider" ? NOW.consider[!!small.fit] : NOW[phase]) : "";
-    return `<div class="row"><a class="job" href="#job/${id}" data-go="job/${id}" data-app="${id}"><b>${esc(a.company)}</b><span>${esc(a.role)}</span></a>
+    return `<div class="row"><a class="job" href="#job/${id}" data-go="job/${id}" data-app="${id}">${CCChart.mark ? CCChart.mark(mustsOf(a)) : ""}<b>${esc(a.company)}</b><span>${esc(a.role)}</span></a>
       <ol class="track">${job.STEPS.map(([k, name]) => `<li class="${k === at ? "now" : small[k] ? "done" : ""}"><a href="#job/${id}/${k}" data-go="job/${id}/${k}"><b>${name}</b><small>${esc(small[k] || job.blank(a, k))}</small></a></li>`).join("")}</ol>
       <p class="todo">${phase === "done" && !x ? esc(stageLabel(a.status)) : x ? (x.kind === "wait" ? esc(x.why) : `<b>${x.kind === "loop" ? "To answer:" : "Next:"}</b> ${esc(x.title)}`) : ""}</p></div>`;
   };
@@ -1435,17 +1435,22 @@ const loopHTML = (x) => `<div class="loop" data-of="${esc(x.id)}"><div><h3>${esc
 /** An answered question stays where it was and says what happens next. */
 const shutHTML = (c) => `<div class="loop closed" data-of="${esc(c.id)}"><h3 tabindex="-1">${esc(c.err ? `The ${c.co} follow-up didn't get written.` : c.msg)}</h3>${c.writing ? `<div class="draft"><p class="plain muted">Writing a follow-up from your history…</p></div>` : c.err ? `<div class="draft"><p class="plain">${esc(c.err)} ${esc(c.msg.split(". ").slice(1).join(". "))}</p><div class="acts"><button class="btn ghost small" data-nudge="again">Try again</button></div></div>` : c.draft ? `<div class="draft"><p>${esc(c.draft)}</p><div class="acts"><button class="btn small" data-nudge="copy">Copy it</button><span class="muted small">You send it. Claude never does.</span></div></div>` : ""}</div>`;
 const COUNT = ["", "One quick answer", "Two quick answers", "Three quick answers"];
-/** The Charted look: the headline sits on a chart of the open jobs. Distance is the must-haves a fit check couldn't prove; nothing new is stored. */
-function chartHTML(all, p, lead) {
+/** A job's saved must-haves, for the look's picture of proof. Null when it was never checked. */
+const mustsOf = (a) => { const w = workOf(a.id), ms = w?.fit ? tools.readFit(w.fit).ms : []; return ms.length ? ms.map((m) => ({ t: m.req, s: m.status })) : null; };
+/** The open jobs, most pressing first, as each look's picture needs them. Nothing new is stored. */
+function chartJobs(all, p) {
   const order = [p.lead, ...p.loops, ...p.later, ...p.waiting].filter((s) => s?.app).map((s) => s.id), at = (a) => (order.includes(a.id) ? order.indexOf(a.id) : order.length);
-  const jobs = all.filter((a) => CCLoops.phaseOf(a.status) !== "done").sort((a, b) => at(a) - at(b)).map((a) => {
-    const w = workOf(a.id), must = w?.fit ? tools.readFit(w.fit).ms : [], ready = a.status === "discovered" && job.facts(a).cv === "ready";
-    return { id: a.id, name: a.company, note: ready ? "Résumé ready" : stageLabel(a.status), short: must.length ? Math.min(3, must.filter((m) => m.status !== "meets").length) : null, ready, href: `#job/${a.id}` };
+  return all.filter((a) => CCLoops.phaseOf(a.status) !== "done").sort((a, b) => at(a) - at(b)).map((a) => {
+    const must = mustsOf(a) || [], ready = a.status === "discovered" && job.facts(a).cv === "ready";
+    return { id: a.id, name: a.company, note: ready ? "Résumé ready" : stageLabel(a.status), short: must.length ? Math.min(3, must.filter((m) => m.s !== "meets").length) : null, ready, href: `#job/${a.id}`, asks: mustsOf(a), asking: p.loops.some((l) => l.id === a.id) };
   });
-  if (!jobs.length) return lead;
-  return `<div class="hero"><div class="herobox">${lead}${CCChart.draw(jobs, { lead: order[0] })}</div></div><p class="chartkey">Closer means your history proves more of what they ask for. “1 short” is one must-have it doesn’t prove yet.</p>`;
 }
-if (window.CCChart) $("#sampleChart").innerHTML = CCChart.draw([["n", "Northwind Care", "Résumé ready", 0, true], ["h", "Harbor Health", "Interview Tuesday", 1], ["l", "Lantern Learning", "Applied", 1], ["b", "Beacon Supply", "Applied", 0], ["c", "Copperfield", "New", 2]].map(([id, name, note, short, ready]) => ({ id, name, note, short, ready, href: "#new" })), { lead: "n", sample: true });
+/** The headline beside the look's picture: a chart, tree rings, or the posting with its proven lines marked. */
+function chartHTML(jobs, p, lead) {
+  if (!jobs.length) return lead;
+  return `<div class="hero"><div class="herobox">${lead}${CCChart.draw(jobs, { lead: [p.lead, ...p.loops, ...p.later, ...p.waiting].find((s) => s?.app)?.id, head: !!p.lead })}</div></div>${CCChart.after ? "" : `<p class="chartkey">Closer means your history proves more of what they ask for. “1 short” is one must-have it doesn’t prove yet.</p>`}`;
+}
+$("#sampleChart").innerHTML = CCChart.draw([["n", "Northwind Care", "Résumé ready", 0, true], ["h", "Harbor Health", "Interview Tuesday", 1], ["l", "Lantern Learning", "Applied", 1], ["b", "Beacon Supply", "Applied", 0], ["c", "Copperfield", "New", 2]].map(([id, name, note, short, ready]) => ({ id, name, note, short, ready, href: "#new" })), { lead: "n", sample: true });
 function renderPlan() {
   const all = apps(), none = !all.length; $("#welcome").hidden = !none; $("#day").hidden = none;
   const p = CCLoops.plan(all, job.facts, new Date()), open = p.loops, shown = open.slice(0, 3);
@@ -1458,7 +1463,8 @@ function renderPlan() {
     : `<section class="lead"><h1 tabindex="-1">Nothing needs you today.</h1><p>Your dates are kept here, and the next one that needs you will be the headline.</p><div class="acts"><a class="btn" href="#new" data-go="new">Add a job</a></div></section>`;
   const loops = shown.length || state.closed.length ? `<section class="loops" aria-label="Quick answers">${x && shown.length ? `<h2>${open.length > 3 ? "Quick answers" : COUNT[shown.length]}</h2>` : ""}${state.closed.filter((c, i, l) => c.draft || c.writing || c.err || i >= l.length - 3).map(shutHTML).join("")}${shown.map(loopHTML).join("")}${open.length > 3 ? `<p class="more-loops"><a href="#jobs" data-go="jobs">${open.length - 3} more under Jobs</a></p>` : ""}${open.length ? "" : `<div class="allclear" tabindex="-1"><p><span class="hl">All caught up.</span> Go and do something else.</p></div>`}</section>` : "";
   const list = (h, xs) => (xs.length ? `<section class="easy"><h2>${h}</h2><ul>${xs.slice(0, 5).map(job1).join("")}${xs.length > 5 ? `<li><a href="#jobs" data-go="jobs">${xs.length - 5} more under Jobs</a></li>` : ""}</ul></section>` : "");
-  put($("#plan"), (window.CCChart ? chartHTML(all, p, lead) + `<div class="below">${loops}${noticedHTML()}</div>` : lead + loops + noticedHTML()) + list("When you have time", p.later) + list("Nothing to do on these", p.waiting));
+  const pictured = chartJobs(all, p);
+  put($("#plan"), chartHTML(pictured, p, lead) + `<div class="below">${loops}${noticedHTML()}</div>` + (CCChart.after ? CCChart.after(pictured) : "") + list("When you have time", p.later) + list("Nothing to do on these", p.waiting));
   const ago = (d) => (new Date(localISO()) - new Date(String(d).slice(0, 10))) / 864e5, sent = all.filter((a) => a.dateApplied && ago(a.dateApplied) >= 0 && ago(a.dateApplied) < 7).length;
   $("#weekLine").textContent = `${sent ? COUNTED(sent, "application") : "No applications"} sent in the last 7 days.`;
 }

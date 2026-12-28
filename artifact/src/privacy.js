@@ -301,7 +301,7 @@ window.CCPrivacy = (() => {
       : "Saved in this browser only. It won't follow you to another device, and clearing site data removes it.";
     el.innerHTML = `<section class="privacy" aria-labelledby="pvH">
   <h3 id="pvH">Privacy</h3>
-  <p class="small">${esc(place)} Career Compass has no telemetry. Your text goes only to Claude, when you ask something. On Today, Claude also looks across the jobs you saved, at most once a day, unless you turn that off there. Your mail or calendar is searched only after you press Allow on each search. The page loads ${window.CC_LOOK === "charted" ? "its PDF and Word readers" : "its fonts from Google, and its PDF and Word readers"} from public code libraries (cdnjs, jsDelivr) when you use them; those services see that a page was opened, not what you typed.</p>
+  <p class="small">${esc(place)} Career Compass has no telemetry. Your text goes only to Claude, when you ask something. On Today, Claude also looks across the jobs you saved, at most once a day, unless you turn that off there. Your mail or calendar is searched only after you press Allow on each search. The page loads its PDF and Word readers from public code libraries (cdnjs, jsDelivr) when you use them; those services see that a page was opened, not what you typed.</p>
   <table class="pvt"><thead><tr><th scope="col">What's kept</th><th scope="col">Now</th><th scope="col" class="num">Size</th></tr></thead><tbody>
   ${rows.map((r) => `<tr><td>${esc(r.what)}</td><td>${esc(r.detail)}</td><td class="num">${r.bytes ? esc(kb(r.bytes)) : "–"}</td></tr>`).join("")}
   </tbody></table>

@@ -12,8 +12,6 @@
 <!-- Safety: every HTML string the page draws passes the sanitizer in privacy.js (Trusted Types); no plugins, no <base>, no form posts. -->
 <meta http-equiv="Content-Security-Policy" content="__CC_CSP__">
 <script>/*__CC_PRIVACY__*/</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&family=Newsreader:opsz,wght@6..72,400;6..72,600&family=JetBrains+Mono:wght@400&display=swap">
 <style>
 /* LOOK: Marked up. White pages, black type, one yellow highlighter for what your history proves.
    TYPE: Schibsted Grotesk for the page, Newsreader for words that came from a résumé or a person. */
@@ -358,6 +356,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 .loop .draft .btn{flex:0 0 auto}
 }
 </style>
+<!--__CC_LOOK__-->
 </head>
 <body>
 <a class="skip" href="#main" id="skip">Skip to the page</a>
@@ -379,7 +378,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 <main class="wrap" id="main" tabindex="-1">
 <section class="view page on" id="v-today">
   <div id="welcome">
-    <section class="lead"><h1 tabindex="-1">Where are you with your job search?</h1><p>Start with one job. Claude reads it against what you've really done, and stays with it until you have an answer.</p></section>
+    <!--__CC_WELCOME__-->
     <nav class="doors" aria-label="Ways to start">
       <a href="#new" data-go="new"><b>I found a job</b><span>Find out if you fit, and get the résumé if you do.</span></a>
       <a href="#job/draft/interview" data-go="job/draft/interview" data-start="interviewing"><b>I have an interview</b><span>Practice it out loud, one question at a time.</span></a>
@@ -538,6 +537,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 
 <script>/*__CC_DATA__*/</script>
 <script>/*__CC_SERVER__*/</script>
+<!--__CC_PICTURE__-->
 <script>/*__CC_APP__*/</script>
 </body>
 </html>

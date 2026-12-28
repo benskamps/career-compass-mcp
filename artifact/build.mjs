@@ -1,8 +1,8 @@
 // Builds the Career Compass artifact: one HTML page that runs the real tool
 // handlers in the browser and the real skills as Claude's instructions.
-//   node artifact/build.mjs   ->  artifact/dist/index.html, and the same app in the Charted look: artifact/dist/charted/index.html
+//   node artifact/build.mjs   ->  artifact/dist/index.html (Marked up), and the same app in dist/charted/ and dist/briefing/
 import { build } from "esbuild";
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -60,15 +60,18 @@ const sample = stripFullOnly(readFileSync(join(skillsDir, "career-compass/sample
 const data = { version: pkg.version, skills, evidence, sample };
 const json = JSON.stringify(data).replace(/</g, "\\u003c");
 const template = readFileSync(join(here, "template.html"), "utf8");
-/** The Charted look: its own fonts, stylesheet, mark, first visit and chart, on the same app. */
-function charted(t) {
-  const read = (f) => readFileSync(join(here, "looks/charted", f), "utf8").trim();
-  const swap = (from, to, by) => { const a = t.indexOf(from), b = t.indexOf(to, a); if (a < 0 || b < 0) throw new Error(`Charted: "${from}" isn't in template.html`); t = t.slice(0, a) + by + t.slice(b + to.length); };
-  swap('<link rel="preconnect" href="https://fonts.googleapis.com">', 'display=swap">', "");
-  swap("</head>", "</head>", `<script>window.CC_LOOK="charted"</script>\n<style>${read("barlow.css")}</style>\n<style>${read("charted.css")}</style>\n</head>`);
-  swap('<svg width="32" height="32" viewBox="0 0 32 32"', "</svg>", read("brand.svg.html"));
-  swap('<section class="lead"><h1 tabindex="-1">Where are you with your job search?</h1>', "</section>", read("welcome.html"));
-  swap("<script>/*__CC_APP__*/", "/*__CC_APP__*/", `<script>${read("chart.js")}</script>\n<script>/*__CC_APP__*/`);
+/**
+ * One app, three looks. Each is a folder in looks/: its embedded fonts, a stylesheet that loads last, the first visit,
+ * thumbnails, and its mark if it has one. The picture on Today is chart.js for Charted, and signs/ for the other two.
+ */
+function dressed(look) {
+  const read = (f) => readFileSync(join(here, "looks", f), "utf8").trim(), signs = look !== "charted";
+  let t = template;
+  const put = (at, by) => { if (t.split(at).length !== 2) throw new Error(`${at} must be in template.html once`); t = t.replace(at, () => by); };
+  put("<!--__CC_LOOK__-->", `<script>window.CC_LOOK="${look}"</script>\n<style>${read(look + "/fonts.css")}</style>\n<style>${signs ? read("signs/signs.css") + "\n" : ""}${read(look + "/look.css")}</style>`);
+  put("<!--__CC_WELCOME__-->", read(look + "/welcome.html"));
+  put("<!--__CC_PICTURE__-->", `<script>${read(signs ? "signs/signs.js" : "charted/chart.js")}</script>`);
+  if (existsSync(join(here, "looks", look, "brand.svg.html"))) t = t.replace(/<svg width="32" height="32" viewBox="0 0 32 32"[\s\S]*?<\/svg>/, () => read(look + "/brand.svg.html"));
   return t;
 }
 function page(html, dir, thumbs) {
@@ -87,9 +90,8 @@ for (const tag of ['<link rel="artifact-thumbnail"', '<meta name="claude:search"
   if (at < 0 || at > 8192 - 300) throw new Error(`${tag} must sit in the first 8 KB of index.html (found at ${at}); keep it above any inlined script.`);
 }
 writeFileSync(join(here, dir, "index.html"), html);
-// Gallery thumbnails (pages that use db get no automatic screenshot). Re-render with thumb/render.cjs.
+// Gallery thumbnails (pages that use db get no automatic screenshot). Each look brings its own.
 for (const f of ["thumb.png", "thumb-dark.png"]) copyFileSync(join(here, thumbs, f), join(here, dir, f));
 console.log(`artifact/${dir}/index.html  ${(html.length / 1024).toFixed(0)} KB  (server ${(serverJs.length / 1024).toFixed(0)} KB, v${pkg.version})`);
 }
-page(template, "dist", "thumb");
-page(charted(template), "dist/charted", "looks/charted");
+for (const [look, dir] of [["marked", "dist"], ["charted", "dist/charted"], ["briefing", "dist/briefing"]]) page(dressed(look), dir, "looks/" + look);

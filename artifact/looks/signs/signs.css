@@ -1,0 +1,16 @@
+/* Layout for signs.js, shared by Marked up and Briefing. Colors and strokes come from each look. */
+.hero{padding:0;container-type:inline-size}.herobox{display:grid;gap:22px}
+.signfig{margin:0;display:grid;gap:14px}
+@container (min-width:820px){.herobox{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:26px 64px}.herobox>.lead{grid-column:1}.herobox>.rest{grid-column:1;align-self:start}.signfig{grid-column:2;grid-row:1/span 2;align-self:start}}
+.below{display:grid;grid-template-columns:minmax(0,1fr);gap:0 56px;margin-top:clamp(32px,4vw,52px)}.below .loops{margin-top:0}
+@media (min-width:901px){.below:has(.noticed){grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}body.askopen .below{grid-template-columns:minmax(0,1fr)}.below:has(.noticed) .loop{grid-template-columns:minmax(0,1fr)}.below:has(.noticed) .loop .acts{margin-top:8px}}
+@media (max-width:900px){.noticed{margin-top:36px}}
+.noticed p{margin:0}.pattern{display:block;padding:12px 0 18px;border:0}.pattern+.pattern{border-top:1px solid var(--rule);padding-top:16px}.pattern h3{margin:0 0 8px;text-wrap:pretty}.pattern p+p{margin-top:8px}.pattern .seen{color:var(--soft);font-size:16px}.pattern .acts{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:14px}
+.noticed .ntfoot{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;border-top:1px solid var(--rule);padding-top:4px;font-size:15px;color:var(--soft)}
+.stand{margin-top:clamp(36px,5vw,60px)}.stand h2{font-size:20px;margin-bottom:14px}.stand ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:20px 14px}
+.stand a{display:grid;gap:2px;align-content:start;min-height:44px;color:var(--ink);text-decoration:none;line-height:1.25}.stand .sign{width:64px;height:64px;margin-bottom:6px}.stand b{overflow-wrap:anywhere}.stand span{color:var(--soft);font-size:15px}.stand a:hover b{text-decoration:underline;text-underline-offset:4px}.stand .all{align-content:center;height:100%}
+.pipe .job:has(.sign){display:grid;grid-template-columns:48px minmax(0,1fr);gap:0 14px;align-items:center}.pipe .job .sign{grid-row:1/span 2}.pipe .job:has(.sign) b{align-self:end}.pipe .job:has(.sign) span{align-self:start}
+.startwhere{margin-top:clamp(36px,5vw,56px);font-size:22px}#welcome .doors,.startwhere+.doors{margin-top:12px}
+@media (max-width:600px){.signfig{grid-template-columns:104px minmax(0,1fr);align-items:center;gap:16px}.signfig:has(.posting){grid-template-columns:minmax(0,1fr);gap:8px}.stand ul{grid-template-columns:repeat(3,minmax(0,1fr))}.stand .sign{width:52px;height:52px}.stand span{font-size:14px}}
+@container (min-width:480px) and (max-width:819px){.signfig{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);align-items:center;gap:28px}.signfig .grain{max-width:230px}.signfig:has(.posting){grid-template-columns:minmax(0,1fr)}}
+#sampleChart{display:contents}
