@@ -958,11 +958,18 @@ async function takeFiles(list, target) {
 const DRAFT = "draft", OLD = { home: "today", board: "jobs", history: "you" };
 const NAMES = { today: "Today", jobs: "Jobs", you: "You", new: "Add a job" };
 let cur = { view: "today", id: "", step: "", ask: false };
-const addressOf = (r) => "#" + (r.view === "job" ? `job/${encodeURIComponent(r.id)}${r.step ? "/" + r.step : ""}` : r.view);
+// claude.ai passes only a plain #name between an artifact's link and its page, so a job's address is job-<id> or job-<id>-<step>.
+const addressOf = (r) => "#" + (r.view === "job" ? `job-${encodeURIComponent(r.id)}${r.step ? "-" + r.step : ""}` : r.view);
+const decoded = (x) => { try { return decodeURIComponent(x); } catch { return x; } };
 function routeOf(hash) {
   const [v, id, step] = String(hash || "").replace(/^#/, "").split("/");
   if (v === "ask") return { view: "today", id: "", step: "", ask: true };
-  if (v === "job" && id) { let x = id; try { x = decodeURIComponent(id); } catch { /* used as typed */ } return { view: "job", id: x, step: step || "", ask: false }; }
+  if (v === "job" && id) return { view: "job", id: decoded(id), step: step || "", ask: false }; // addresses saved before
+  if (v.startsWith("job-") && v.length > 4) {
+    // An id may hold hyphens, and may even end like a step: a job that exists under the whole name wins.
+    const all = decoded(v.slice(4)), m = /^(.+)-(fit|apply|interview|offer)$/.exec(all), whole = !m || (srv && findApp(all));
+    return { view: "job", id: whole ? all : m[1], step: whole ? "" : m[2], ask: false };
+  }
   const view = OLD[v] || v; return NAMES[view] ? { view, id: "", step: "", ask: false } : null;
 }
 // Some viewers refuse history calls; the page still moves.
@@ -984,7 +991,7 @@ function apply(r, { still = false, y = 0 } = {}) {
   }
   const was = cur; cur = r;
   for (const v of ["today", "jobs", "new", "you"]) $("#v-" + v).classList.toggle("on", v === (r.view === "job" ? "jobs" : r.view));
-  $$("[data-go]").forEach((a) => { if (a.closest(".topnav, .bottombar")) a.dataset.go === (r.view === "job" ? "jobs" : r.view) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
+  $$("[data-go]").forEach((a) => { if (a.closest(".topnav, .bottombar") || a.matches(".top .btn")) a.dataset.go === (r.view === "job" ? "jobs" : r.view) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
   for (const n of $$("header .needle")) n.style.transform = `rotate(${["today", "jobs", "job", "you", "new"].indexOf(r.view) * 72}deg)`;
   if (r.view !== "today") state.closed = [];
   if (r.view === "job") openApp(r.id, r.step); else closeApp();
@@ -1001,6 +1008,11 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-go]"); if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
   e.preventDefault(); go(a.dataset.go);
   if (a.dataset.step) $(`#jobSteps [data-step="${a.dataset.step}"]`)?.focus({ preventScroll: true });
+});
+// You is long: its row of links moves down the page. The address stays, since #history already means You.
+$("#youJump").addEventListener("click", (e) => {
+  const to = e.target.closest("[data-jump]") && $("#" + e.target.closest("[data-jump]").dataset.jump); if (!to) return;
+  to.tabIndex = -1; to.focus({ preventScroll: true }); to.scrollIntoView({ block: "start", behavior: scrollMode() });
 });
 let askOpener = null;
 /** Opens or closes Ask over the page. Opening is a history entry, so Back closes it. */
@@ -1088,8 +1100,8 @@ function renderJobs() {
   const NOW = { consider: { false: "fit", true: "apply" }, applied: "", interview: "interview", decide: "offer", done: "" };
   const row = (a, phase) => {
     const x = stepFor(a), small = job.labels(a), id = esc(a.id), at = x && x.kind !== "wait" ? (phase === "consider" ? NOW.consider[!!small.fit] : NOW[phase]) : "";
-    return `<div class="row"><a class="job" href="#job/${id}" data-go="job/${id}" data-app="${id}">${pic().mark ? pic().mark(mustsOf(a)) : ""}<b>${esc(a.company)}</b><span>${esc(a.role)}</span></a>
-      <ol class="track">${job.STEPS.map(([k, name]) => `<li class="${k === at ? "now" : small[k] ? "done" : ""}"><a href="#job/${id}/${k}" data-go="job/${id}/${k}"><b>${name}</b><small>${esc(small[k] || job.blank(a, k))}</small></a></li>`).join("")}</ol>
+    return `<div class="row"><a class="job" href="#job-${id}" data-go="job-${id}" data-app="${id}">${pic().mark ? pic().mark(mustsOf(a)) : ""}<b>${esc(a.company)}</b><span>${esc(a.role)}</span></a>
+      <ol class="track">${job.STEPS.map(([k, name]) => `<li class="${k === at ? "now" : small[k] ? "done" : ""}"><a href="#job-${id}-${k}" data-go="job-${id}-${k}"><b>${name}</b><small>${esc(small[k] || job.blank(a, k))}</small></a></li>`).join("")}</ol>
       <p class="todo">${phase === "done" && !x ? esc(stageLabel(a.status)) : x ? (x.kind === "wait" ? esc(x.why) : `<b>${x.kind === "loop" ? "To answer:" : "Next:"}</b> ${esc(x.title)}`) : ""}</p></div>`;
   };
   if (find) {
@@ -1415,7 +1427,7 @@ function noticedHTML() {
   if (!n.at) return wrap(`<p>Claude can read all your jobs together and tell you what they have in common.</p><div class="acts"><button class="btn ghost" data-look="again">Look across my jobs</button></div>`);
   if (!items.length) return wrap(`<p>Nothing stands out across your jobs yet. That's fine.</p>`, foot);
   return wrap(items.map((x) => `<div class="pattern" data-notice="${x.i}"><h3>${esc(x.t)}</h3><p>${esc(x.w)}</p>${x.n ? `<p><b>Try:</b> ${esc(x.n)}</p>` : ""}
-    <p class="seen">Seen in ${x.jobs.slice(0, 4).map((a) => `<a href="#job/${esc(a.id)}" data-go="job/${esc(a.id)}">${esc(a.company)}</a>`).join(", ")}${x.jobs.length > 4 ? ` and ${x.jobs.length - 4} more` : ""}</p>
+    <p class="seen">Seen in ${x.jobs.slice(0, 4).map((a) => `<a href="#job-${esc(a.id)}" data-go="job-${esc(a.id)}">${esc(a.company)}</a>`).join(", ")}${x.jobs.length > 4 ? ` and ${x.jobs.length - 4} more` : ""}</p>
     <div class="acts"><button class="btn ghost" data-look="talk">Work on it with Claude</button><button class="link" data-look="no">Not useful</button></div></div>`).join(""), foot);
 }
 $("#plan").addEventListener("click", (e) => {
@@ -1444,7 +1456,7 @@ function chartJobs(all, p) {
   const order = [p.lead, ...p.loops, ...p.later, ...p.waiting].filter((s) => s?.app).map((s) => s.id), at = (a) => (order.includes(a.id) ? order.indexOf(a.id) : order.length);
   return all.filter((a) => CCLoops.phaseOf(a.status) !== "done").sort((a, b) => at(a) - at(b)).map((a) => {
     const must = mustsOf(a) || [], ready = a.status === "discovered" && job.facts(a).cv === "ready";
-    return { id: a.id, name: a.company, note: ready ? "Résumé ready" : stageLabel(a.status), short: must.length ? Math.min(3, must.filter((m) => m.s !== "meets").length) : null, ready, href: `#job/${a.id}`, asks: mustsOf(a), asking: p.loops.some((l) => l.id === a.id) };
+    return { id: a.id, name: a.company, note: ready ? "Résumé ready" : stageLabel(a.status), short: must.length ? Math.min(3, must.filter((m) => m.s !== "meets").length) : null, ready, href: `#job-${a.id}`, asks: mustsOf(a), asking: p.loops.some((l) => l.id === a.id) };
   });
 }
 /** The headline beside the look's picture: a chart, tree rings, or the posting with its proven lines marked. */
@@ -1480,7 +1492,7 @@ function renderPlan() {
   const n = shown.length + (p.lead && p.lead.score >= 60 ? 1 : 0); // what Today shows, so never a pile
   $$("[data-count]").forEach((el) => { el.hidden = !n; el.textContent = n; }); $$('[data-go="today"]:not(.brand)').forEach((a) => a.setAttribute("aria-label", n ? `Today, ${n} waiting for you` : "Today"));
   if (none) { put($("#plan"), ""); return; }
-  const x = p.lead, job1 = (y) => `<li><a href="#job/${esc(y.id)}" data-go="job/${esc(y.id)}">${esc(y.app.company)}</a><span>${esc(y.kind === "wait" ? y.why : y.title)}</span></li>`;
+  const x = p.lead, job1 = (y) => `<li><a href="#job-${esc(y.id)}" data-go="job-${esc(y.id)}">${esc(y.app.company)}</a><span>${esc(y.kind === "wait" ? y.why : y.title)}</span></li>`;
   const lead = x ? `<section class="lead" data-of="${esc(x.id)}"><h1 tabindex="-1">${esc(x.title)}</h1><p>${esc(x.why)}</p><div class="acts">${x.acts.slice(0, 2).map((c, i) => `<button class="btn${i ? " ghost" : ""}" data-act-n="${i}">${esc(c.label)}</button>`).join("")}</div></section>`
     : open.length ? `<section class="lead"><h1 tabindex="-1">${open.length > 3 ? "A few quick answers" : COUNT[open.length]}, and you're caught up.</h1></section>`
     : `<section class="lead"><h1 tabindex="-1">Nothing needs you today.</h1><p>Your dates are kept here, and the next one that needs you will be the headline.</p><div class="acts"><a class="btn" href="#new" data-go="new">Add a job</a></div></section>`;
@@ -1870,8 +1882,9 @@ const importBox = () => textBox("Import", "Paste what's inside a file from “Do
   try { srv = await CareerCompassServer.start(); }
   catch (e) { $("#startHint").textContent = "Career Compass couldn't start in this browser: " + (e.message || e); return; }
   srv.onChange(() => persist());
-  const start = routeOf(location.hash) || cur; renderAllData();
+  const link = location.hash; renderAllData();
   await loadAll();
+  const start = routeOf(link) || cur; // read once the jobs are here, to tell an id from a step
   saveLabel();
   if (state.migrate) persist();
   if (state.legacyChat && !PV.keepsChat()) persistChat(); // removes a copy saved before anyone asked

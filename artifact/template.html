@@ -258,7 +258,9 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .bar .btn,.bar .brand b{white-space:nowrap}.page a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none}
 .bottombar{display:none}
 .page{padding:clamp(28px,5vw,60px) 0 64px;outline:none}.page h1{outline:none}
-.crumb{display:inline-flex;align-items:center;min-height:44px;margin-top:-18px}
+.jump{display:flex;flex-wrap:wrap;gap:0 22px;margin:-6px 0 18px}.jump .link{min-height:44px}#v-you [tabindex="-1"]:focus{outline:none}
+header.top .btn[aria-current]{background:var(--sunk);color:var(--ink);border-color:var(--ink)}
+.crumb{gap:6px;display:inline-flex;align-items:center;min-height:44px;margin-top:-18px}
 /* the one next step: it is the headline */
 .lead{display:grid;gap:14px;max-width:820px}.lead h1{font-size:clamp(34px,5.4vw,62px);line-height:1.02}.lead p{margin:0;font-size:19px;line-height:1.45;color:var(--soft);max-width:56ch}
 .lead .acts,.loop .acts,.kept .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.lead .acts{margin-top:8px}
@@ -392,8 +394,8 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
     <div id="hello"></div>
     <nav class="doors" aria-label="Ways to start">
       <a href="#new" data-go="new"><b>I found a job</b><span>Find out if you fit, and get the résumé if you do.</span></a>
-      <a href="#job/draft/interview" data-go="job/draft/interview" data-start="interviewing"><b>I have an interview</b><span>Practice it out loud, one question at a time.</span></a>
-      <a href="#job/draft/offer" data-go="job/draft/offer" data-start="offer"><b>I have an offer</b><span>Weigh it, then rehearse asking for more.</span></a>
+      <a href="#job-draft-interview" data-go="job-draft-interview" data-start="interviewing"><b>I have an interview</b><span>Practice it out loud, one question at a time.</span></a>
+      <a href="#job-draft-offer" data-go="job-draft-offer" data-start="offer"><b>I have an offer</b><span>Weigh it, then rehearse asking for more.</span></a>
     </nav>
     <div class="shop" id="shop" hidden>
     <h2>Make your own copy to use it with your Claude</h2>
@@ -447,7 +449,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
   <div id="findBox" hidden><label class="f" for="jobFind">Find a job</label><input type="text" id="jobFind" placeholder="Company or role"></div>
   <div class="pipe" id="cols"></div>
   <div id="drawer" hidden role="region" aria-labelledby="drTitle">
-    <a class="crumb" href="#jobs" data-go="jobs" id="closeDr">Jobs</a>
+    <a class="crumb" href="#jobs" data-go="jobs" id="closeDr"><span aria-hidden="true">←</span> All jobs</a>
     <div class="jobhead"><div id="jobHead"></div></div>
     <div id="jobNow"></div>
     <div id="jobMsg"></div>
@@ -460,13 +462,14 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 
 <section class="view page" id="v-you">
   <div class="pagehead"><div><h1 tabindex="-1">You</h1><p class="muted">Everything Claude writes comes from here, or from what you tell it.</p></div></div>
+  <nav class="jump" id="youJump" aria-label="On this page"><button class="link" data-jump="hist">History</button><button class="link" data-jump="cardView">Your card</button><button class="link" data-jump="themes">Theme</button><button class="link" data-jump="dataBox">Privacy and data</button></nav>
   <div class="hist"><div class="hist" id="hist"></div><div id="cardView"></div></div>
   <div class="alsohere"><h3>From your history</h3><ul><li><button data-act="linkedin"><b>LinkedIn headline</b><span>A headline and About from your real work</span></button></li><li><button data-act="feedback"><b>Report a problem</b><span>With your details taken out. You choose whether to send it</span></button></li></ul></div>
   <fieldset class="themes" id="themes"><legend><h2>Theme</h2></legend><p class="muted">Same jobs, same tools. Pick the one you like to look at.</p><div class="themeset">
     <label><input type="radio" name="look" value="charted"><i class="sw sw-charted" aria-hidden="true"></i><b>Charted</b><span>Your jobs on a chart. The closer one is, the more of it you've proven.</span></label>
     <label><input type="radio" name="look" value="marked"><i class="sw sw-marked" aria-hidden="true"></i><b>Marked up</b><span>The posting itself, with everything you've proven highlighted.</span></label>
     <label><input type="radio" name="look" value="briefing"><i class="sw sw-briefing" aria-hidden="true"></i><b>Briefing</b><span>A quiet morning note, with a tree ring for each must-have.</span></label></div></fieldset>
-  <section class="yours" aria-labelledby="dataH"><h2 id="dataH">Privacy and your data</h2><p><span id="saveLine"></span>. <span class="muted">Career Compass v__CC_VERSION__</span></p><div id="privacyPanel"></div></section>
+  <section class="yours" id="dataBox" aria-labelledby="dataH"><h2 id="dataH">Privacy and your data</h2><p><span id="saveLine"></span>. <span class="muted">Career Compass v__CC_VERSION__</span></p><div id="privacyPanel"></div></section>
 </section>
 
 <div id="toolHome" hidden>

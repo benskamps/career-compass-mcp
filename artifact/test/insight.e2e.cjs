@@ -37,7 +37,7 @@ async function notices(b, name, ctx) {
   ok(await p.locator(".seen a").count() === 2 && await wide(p) <= 0, t("names its jobs, and fits")); await shot(p, name);
   let v = await saved(p); ok(v.noticed.items.length === 1 && v.noticed.sig, t("saved"));
   await nav(p, "jobs"); await nav(p, "today"); await p.waitForTimeout(200); ok(await looks(p) === 1, t("not again the same day"));
-  await p.locator(".seen a").first().click(); ok(/^#job\/(a1|b2)/.test(await p.evaluate(() => location.hash)), t("a job it names opens")); await nav(p, "today");
+  await p.locator(".seen a").first().click(); ok(/^#job-(a1|b2)/.test(await p.evaluate(() => location.hash)), t("a job it names opens")); await nav(p, "today");
   await box.getByText("Not useful").click(); v = await saved(p); ok(!v.noticed.items.length && v.noticed.no.length === 1 && /Nothing stands out/.test(await box.innerText()) && await focusKept(p), t("Not useful removes it and is remembered"));
   await box.getByText("Look again").click(); await p.waitForTimeout(300); ok(await looks(p) === 2 && await p.locator(".pattern").count() === 0 && /weren't useful/.test(await p.evaluate(() => window.__prompts.at(-1))), t("and it doesn't come back"));
   await p.evaluate(() => { window.__notes = { notices: [{ title: "Another pattern", why: "Seen twice.", next: "", jobs: ["j1", "j2"] }] }; }); await box.getByText("Look again").click(); await p.waitForSelector(".pattern");

@@ -62,10 +62,10 @@ async function places(b, name, ctx) {
   const p = await open(b, ctx, { seed: SEED() }), t = (m) => `${name}: ${m}`;
   await nav(p, "jobs"); ok(await hash(p) === "#jobs" && await p.locator("#cols .row:visible").count() === 5, t("Jobs lists open jobs, closed ones folded")); ok(await wide(p) <= 0, t("Jobs fits")); await shot(p, name + "-jobs");
   ok(/^Offer[\s\S]*Talking[\s\S]*Applied[\s\S]*Deciding/.test((await p.$$eval("#cols section h2", (x) => x.map((e) => e.textContent).join(" ")))), t("groups run from the offer back"));
-  await p.click('#cols [data-app="b2"]'); ok(/^#job\/b2/.test(await hash(p)) && await h1(p) === "Operations Lead" && /Brightline/.test(await p.title()), t("a job has its own address and title")); ok(await wide(p) <= 0, t("job page fits")); await shot(p, name + "-job");
+  await p.click('#cols [data-app="b2"]'); ok(/^#job-b2/.test(await hash(p)) && await h1(p) === "Operations Lead" && /Brightline/.test(await p.title()), t("a job has its own address and title")); ok(await wide(p) <= 0, t("job page fits")); await shot(p, name + "-job");
   ok(await p.evaluate(() => document.activeElement?.id) === "drTitle", t("focus moves to the job's heading"));
-  for (const s of ["fit", "apply", "interview", "offer"]) { await p.click(`#jobSteps [data-step="${s}"]`); ok(await hash(p) === "#job/b2/" + s && await wide(p) <= 0, t(s + " has its own address and fits")); }
-  await p.goBack(); await p.waitForTimeout(150); ok(await hash(p) === "#job/b2/interview" && await p.getAttribute('[data-step="interview"]', "aria-current") === "step", t("Back returns to the step before"));
+  for (const s of ["fit", "apply", "interview", "offer"]) { await p.click(`#jobSteps [data-step="${s}"]`); ok(await hash(p) === "#job-b2-" + s && await wide(p) <= 0, t(s + " has its own address and fits")); }
+  await p.goBack(); await p.waitForTimeout(150); ok(await hash(p) === "#job-b2-interview" && await p.getAttribute('[data-step="interview"]', "aria-current") === "step", t("Back returns to the step before"));
   await p.click("#closeDr"); await p.waitForTimeout(100); ok(await hash(p) === "#jobs" && await p.isVisible("#cols"), t("back to Jobs"));
   await p.goBack(); await p.waitForTimeout(150); ok(await h1(p) === "Operations Lead", t("Back opens the job again"));
   // Practice lives in the job and survives a look elsewhere.
@@ -85,6 +85,19 @@ async function record(b) {
   await p.selectOption("#dStatus", "accepted"); ok((await app(p, "a1")).status === "accepted" && /You got the Alder Clinics job/.test(await p.innerText("#jobNow")), "record: the stage saves as it's picked"); await p.click("#undoBtn"); ok((await app(p, "a1")).status === "offer" && await p.inputValue("#dStatus") === "offer", "record: and can be undone");
   await p.click("#dRemove"); ok(!(await app(p, "a1")) && await hash(p) === "#jobs", "record: removing goes back to Jobs"); await p.click("#undoBtn"); ok((await app(p, "a1"))?.offer.baseSalary === 140000, "record: Undo brings it back whole");
   ok(!p.errs.length, "record: no errors " + p.errs.join(" | ")); await p.context().close();
+  // Addresses: letters, digits and hyphens only; the older slashes still open; an id may hold hyphens or end like a step.
+  const ODD = [...JOBS, J("x-1-y", "Oddly", "Hyphen Lead", "applied", { dateApplied: day(-3) }), J("best-offer", "Stepped", "Offer Lead", "applied", { dateApplied: day(-3) })];
+  for (const [h, role, step] of [["#job-b2-fit", "Operations Lead", "fit"], ["#job/b2/offer", "Operations Lead", "offer"], ["#job-x-1-y-apply", "Hyphen Lead", "apply"], ["#job-x-1-y", "Hyphen Lead", ""], ["#job-best-offer", "Offer Lead", ""], ["#job-best-offer-fit", "Offer Lead", "fit"]]) {
+    const q = await open(b, {}, { seed: SEED(ODD), hash: h }); ok(await h1(q) === role && (!step || await q.getAttribute(`[data-step="${step}"]`, "aria-current") === "step"), "address " + h);
+    if (h === "#job-b2-fit") { ok(await q.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].every((a) => /^#[\w-]+$/.test(a.getAttribute("href")))), "every link in the page is a plain name"); ok(/All jobs/.test(await q.innerText("#closeDr")), "the way back names where it goes"); await q.click("#closeDr"); ok(await hash(q) === "#jobs", "and goes there"); }
+    await q.context().close();
+  }
+  for (const ctx of [{ viewport: { width: 1280, height: 800 } }, { viewport: { width: 360, height: 780 } }]) {
+    const w = ctx.viewport.width, q = await open(b, ctx, { seed: SEED() }), add = q.locator('.top .btn[data-go="new"]');
+    await add.click(); ok(await add.getAttribute("aria-current") === "page", w + ": Add a job is marked while it's open"); await nav(q, "you"); ok(await add.getAttribute("aria-current") === null, w + ": and not after");
+    for (const [i, id] of ["hist", "cardView", "themes", "dataBox"].entries()) { await q.locator("#youJump button").nth(i).click(); await q.waitForTimeout(80); const top = await q.evaluate((x) => document.getElementById(x).getBoundingClientRect().top, id); ok(top >= 40 && top < 780 && await q.evaluate((x) => document.activeElement.id === x, id) && await hash(q) === "#you", `${w}: You jumps to ${id}`); }
+    ok(await wide(q) <= 0, w + ": fits"); await shot(q, "you-" + w, false); await add.click(); await shot(q, "new-" + w, false); await q.context().close();
+  }
   for (const [h, want] of [["#home", "today"], ["#board", "jobs"], ["#history", "you"], ["#job/nope", "jobs"], ["#ask", "ask"]]) { const q = await open(b, {}, { seed: SEED(), hash: h }); ok(want === "ask" ? await q.isVisible("#ask") : await q.isVisible("#v-" + want), `old address ${h} opens ${want}`); await q.context().close(); }
 }
 async function first(b, name, ctx) {
@@ -96,7 +109,7 @@ async function first(b, name, ctx) {
   await p.click("#undoBtn"); await p.waitForTimeout(300); ok(!(await saved(p)).pipeline.applications.length && /Not saved yet/.test(await p.innerText("#jobNow")), t("Undo makes it a draft again")); await p.click('[data-draft="drop"]'); ok(await p.isVisible(".doors"), t("Discard returns to the start"));
   await p.click(".doors a >> nth=0"); ok(await p.isVisible("#resumeText"), t("the first job asks for the résumé")); await p.click("#checkFit"); ok(/posting first/.test(await p.innerText("#startHint")), t("says what's missing")); await shot(p, name + "-new");
   await p.fill("#postingText", "Fernway needs a Head of Ops. ".repeat(8)); await p.fill("#resumeText", "Sam Doe, Director, MedFlow, 2020. Ran 14 systems."); await p.click("#checkFit"); await p.waitForSelector("#jobStep .vword"); await p.waitForSelector('[data-j="see"]');
-  ok(await h1(p) === "Head of Ops" && /Fernway/.test(await p.innerText("#jobHead")) && await hash(p) === "#job/draft/fit", t("the posting names the job")); await shot(p, name + "-verdict"); ok(await wide(p) <= 0, t("verdict fits"));
+  ok(await h1(p) === "Head of Ops" && /Fernway/.test(await p.innerText("#jobHead")) && await hash(p) === "#job-draft-fit", t("the posting names the job")); await shot(p, name + "-verdict"); ok(await wide(p) <= 0, t("verdict fits"));
   await p.click('[data-j="see"]'); ok(await p.isVisible("#jobStep .paper"), t("the résumé is already there")); await p.click('[data-draft="keep"]'); const k = await saved(p); ok(k.pipeline.applications[0].postingText && k.work[k.pipeline.applications[0].id].cv && !JSON.stringify(k).includes("Ran 14 systems. Sam") && await p.isVisible("#jobStep .paper"), t("kept with its check and résumé"));
   await p.click('[data-step="fit"]'); ok(await p.isVisible('[data-q="save"]'), t("offers to save the history so it's asked once")); await nav(p, "today"); ok(/Did your Fernway résumé go out/.test(await p.innerText("#plan")), t("Today asks whether it went out"));
   ok(!p.errs.length, t("no errors " + p.errs.join(" | "))); await p.context().close();
