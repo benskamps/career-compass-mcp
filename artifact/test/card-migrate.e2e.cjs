@@ -17,11 +17,11 @@ const U = "data/users/u1/";
   };
   const card = (p) => p.evaluate((k) => window.__docs.get(k)?.v?.card ?? null, U + "cc-data");
   const addRole = (p, co) => p.evaluate(async (co) => {
-    document.querySelector('nav.tabs [data-v="board"]')?.click(); await new Promise((r) => setTimeout(r, 200));
-    const f = document.querySelector("#addRoleBtn") || [...document.querySelectorAll("button")].find((x) => /Add a role/.test(x.textContent)); f?.click();
+    document.querySelector('.topnav [data-go="jobs"]')?.click(); await new Promise((r) => setTimeout(r, 200));
+    const f = document.querySelector("#addRoleBtn") || [...document.querySelectorAll("button")].find((x) => /^Track a job without a check$/.test(x.textContent)); f?.click();
     await new Promise((r) => setTimeout(r, 200));
     document.querySelector("#aCo").value = co; document.querySelector("#aRole").value = "PM";
-    [...document.querySelectorAll("button")].find((x) => /^Add to board$/i.test(x.textContent.trim()))?.click();
+    [...document.querySelectorAll("button")].find((x) => /^Add it$/i.test(x.textContent.trim()))?.click();
     await new Promise((r) => setTimeout(r, 1500));
   }, co);
 

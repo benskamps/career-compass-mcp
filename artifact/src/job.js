@@ -1,126 +1,156 @@
-// A job's page, opened from the board: Fit, Résumé, Interview, Offer above the saved stage.
-// The steps read the stage and what is kept with the job; they never change the stage.
+// The steps on a job's page: Fit, Apply, Interview, Offer. They read the saved stage and what is
+// kept with the job; they never change the stage. A draft (id "draft") works the same way and lives
+// only in this tab until the person keeps it.
 //
 // What a job keeps (A.work): { posting, fit, cv }. Runs happen only when the person presses a
-// button here, except the résumé for a strong fit with every must-have met, which is written at once.
+// button, except the résumé for a strong fit with every must-have met, which is written at once.
 window.CCJob = (A, T) => {
 const { $, esc } = A;
-const STEPS = [["fit", "Fit"], ["resume", "Résumé"], ["interview", "Interview"], ["offer", "Offer"]];
-const at = {};     // the step the person opened, per job, for this visit
-const running = {}; // per job: { ctl, msg }
+const STEPS = [["fit", "Fit"], ["apply", "Apply"], ["interview", "Interview"], ["offer", "Offer"]];
+const at = {};      // the step the person opened, per job, for this visit
+const running = {}; // per job: { ctl, msg, what: "fit" | "cv" }
 const failed = {};  // per job: [what happened, next step]
-const pasted = {};  // per job: a résumé pasted here, for this visit only
-const drafts = {};  // per job: text typed in those boxes but not used yet
+const drafts = {};  // per job: text typed in the boxes but not used yet
+let resume = "";    // a résumé pasted in this visit: asked for once, never saved
+let fresh = "";     // the job whose verdict just landed: its proof is marked once
 let gen = 0;
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
-const app = (id) => A.srv()?.getStore().pipeline.applications.find((a) => a.id === id);
-const work = (id) => A.work(id) || {};
+const app = A.app, work = (id) => A.work(id) || {};
 const posting = (a) => a.postingText || work(a.id).posting || "";
 const httpsUrl = (u) => (/^https:\/\//.test(u || "") ? u : "");
 function opensOn(a) {
   if (["screening", "interviewing"].includes(a.status)) return "interview";
   if (["offer", "negotiating", "accepted"].includes(a.status)) return "offer";
-  if (a.status === "applied") return "resume";
-  return a.status === "discovered" && work(a.id).cv ? "resume" : "fit";
+  if (a.status === "applied") return "apply";
+  return a.status === "discovered" && work(a.id).cv ? "apply" : "fit";
 }
 const stepOf = (a) => at[a.id] || opensOn(a);
+/** One short line per step, or "" when there's nothing yet. */
 function labels(a) {
   const w = work(a.id), rounds = a.interviewRounds || [];
-  const next = rounds.filter((r) => r.date && r.date >= today()).sort((x, y) => x.date.localeCompare(y.date))[0];
-  const v = w.fit ? T.readFit(w.fit).v : "";
+  const next = rounds.filter((r) => r.date && r.date >= today()).sort((x, y) => x.date.localeCompare(y.date))[0], past = rounds.at(-1);
+  const v = w.fit ? T.readFit(w.fit).v : "", pay = Number(a.offer?.baseSalary);
   return {
-    fit: { strong: "Strong", stretch: "A stretch", "long shot": "A long shot" }[v] || "Not checked",
-    resume: w.cv ? (T.cvs.nextCheck(w.cv) ? "One thing to check" : "Ready") : "Not written",
-    interview: next ? A.fmtDate(next.date) : rounds.length ? `${rounds.length} logged` : "Not started",
-    offer: a.offer?.expiresDate ? `Decide by ${A.fmtDate(a.offer.expiresDate)}` : a.offer || ["offer", "negotiating"].includes(a.status) ? "In hand" : a.status === "accepted" ? "Accepted" : "None yet",
+    fit: { strong: "Strong", stretch: "A stretch", "long shot": "A long shot" }[v] || "",
+    apply: a.dateApplied && a.status !== "discovered" ? `Sent ${A.fmtDate(a.dateApplied)}` : a.status !== "discovered" ? "Sent" : w.cv ? (T.cvs.nextCheck(w.cv) ? "One line to check" : "Résumé ready") : "",
+    interview: next ? A.fmtDate(next.date) : past ? (past.date ? `Met ${A.fmtDate(past.date)}` : `${rounds.length} logged`) : "",
+    offer: a.status === "accepted" ? "Accepted" : pay > 0 ? pay.toLocaleString("en-US") + (a.offer.currency && a.offer.currency !== "USD" ? ` ${a.offer.currency}` : "") : a.offer?.expiresDate ? `By ${A.fmtDate(a.offer.expiresDate)}` : ["offer", "negotiating"].includes(a.status) ? "In hand" : "",
   };
+}
+/** What an empty step says: still ahead, or passed without anything saved here. */
+function blank(a, k) {
+  const now = STEPS.findIndex(([s]) => s === opensOn(a)), i = STEPS.findIndex(([s]) => s === k);
+  return i >= now || a.status === "discovered" ? "Not yet" : k === "fit" ? "Not checked" : "None saved";
+}
+/** What the next-step rules need to know about a job. */
+function facts(a) {
+  const w = work(a.id), co = a.company.toLowerCase(), last = (a.interviewRounds || []).at(-1)?.date;
+  return { fit: w.fit ? T.readFit(w.fit).v : "", cv: w.cv ? (T.cvs.nextCheck(w.cv) ? "check" : "ready") : "", file: w.cv ? T.cvs.file(w.cv, a.company).filename : "",
+    debriefed: !!last && (A.journal() || []).some((e) => e.type === "interview_insight" && String(e.company || "").toLowerCase() === co && String(e.date || "").slice(0, 10) >= last) };
 }
 const thinking = (id) => `<div class="think" role="status"><i></i>${esc(running[id].msg)}</div><button type="button" class="btn" data-j="stop">Stop</button>`;
 const trouble = (id) => (failed[id] ? `<div class="tnotice bad" role="alert"><b>${esc(failed[id][0])}</b> <span>${esc(failed[id][1])}</span></div>` : "");
 /** The boxes for what's missing: a posting, or a résumé when no history is saved. */
 function asks(a) {
-  const noPosting = !posting(a), noResume = !T.hasSaved() && !pasted[a.id] && !T.sessionResume(a.id);
-  return `${noPosting ? `<div><label class="f" for="jPosting">The job posting</label><textarea id="jPosting" rows="6" placeholder="Paste the full posting. It's kept with this job."></textarea></div>` : ""}
-    ${noResume ? `<div><label class="f" for="jResume">Your résumé</label><textarea id="jResume" rows="6" placeholder="Paste your résumé. It's used for this visit and not saved."></textarea></div>` : ""}`;
+  return `${posting(a) ? "" : `<div><label class="f" for="jPosting">The job posting</label><textarea id="jPosting" rows="6" placeholder="Paste the full posting. It's kept with this job."></textarea></div>`}
+    ${T.hasSaved() || resume ? "" : `<div><label class="f" for="jResume">Your résumé</label><textarea id="jResume" rows="6" placeholder="Paste your résumé. It's used for this visit and not saved."></textarea></div>`}`;
 }
+/** The smaller tools a step holds, one plain row each. */
+const also = (xs) => `<div class="alsohere"><h3>Also for this step</h3><ul>${xs.map(([q, a, b]) => `<li><button type="button" data-q="${q}"><b>${a}</b><span>${b}</span></button></li>`).join("")}</ul></div>`;
 function panel(a) {
-  const id = a.id, w = work(id), s = stepOf(a);
+  const id = a.id, w = work(id), s = stepOf(a), run = running[id];
   if (s === "fit") {
-    if (running[id]?.step === "fit") return thinking(id);
+    if (run?.what === "fit") return thinking(id);
     if (!w.fit) return `<h2>Do you fit this one?</h2><p>Claude sets the posting beside your history: an honest verdict, what your history proves, and the two gaps to fix first.</p>${asks(a)}${trouble(id)}<div class="acts"><button class="btn go" data-j="fit">Check my fit</button></div>`;
     const f = T.readFit(w.fit);
-    return `${T.fitBody(f)}${asks(a)}${trouble(id)}<div class="acts">${w.cv ? `<button class="btn go" data-j="see">See my résumé</button>` : `<button class="btn go" data-j="write">Write my résumé</button>`}<button class="btn" data-q="practice">Practice this interview</button><button class="btn" data-j="talk">Talk it through</button><button class="btn ghost" data-j="fit">Check again</button></div>`;
+    return `${T.fitBody(f)}${asks(a)}${trouble(id)}${run ? thinking(id) : `<div class="acts">${w.cv ? `<button class="btn go" data-j="see">See my résumé</button>` : `<button class="btn${f.v === "long shot" ? "" : " go"}" data-j="write">Write my résumé</button>`}</div>`}
+      ${also([["talk", "Talk it through", "Ask why, or tell Claude what it missed"], ["recheck", "Check again", "After your history or the posting changes"], ...(T.hasSaved() || !resume ? [] : [["save", "Save my history", "So you never paste your résumé again"]])])}`;
   }
-  if (s === "resume") {
-    if (running[id]) return thinking(id);
-    if (w.cv) return `${trouble(id)}${T.cvs.html(w.cv, { company: a.company, arrive: !!w.fit && T.surefire(T.readFit(w.fit)), url: httpsUrl(a.postingUrl) })}`;
-    return `<h2>${a.status === "discovered" ? "Your résumé for this job" : "No résumé written here yet"}</h2><p>Claude rewords your real history toward this posting and marks every line that answers a must-have. Nothing is invented${w.fit ? "." : ", and your fit is checked first so the marks mean something."}</p>${asks(a)}${trouble(id)}<div class="acts"><button class="btn go" data-j="write">${w.fit ? "Write my résumé" : "Check my fit and write it"}</button></div>`;
+  if (s === "apply") {
+    const more = also([["letter", "Cover letter", "Short, built from two things you really did"], ["answer", "Application questions", "Paste the form's questions and get answers that fit"]]);
+    if (run) return thinking(id);
+    if (w.cv) return `${trouble(id)}${T.cvs.html(w.cv, { company: a.company, arrive: !!w.fit && T.surefire(T.readFit(w.fit)), url: httpsUrl(a.postingUrl) })}${more}`;
+    return `<h2>${a.status === "discovered" ? "Your résumé for this job" : "No résumé written here yet"}</h2><p>Claude rewords your real history toward this posting and marks every line that answers a must-have. Nothing is invented${w.fit ? "." : ", and your fit is checked first so the marks mean something."}</p>${asks(a)}${trouble(id)}<div class="acts"><button class="btn go" data-j="write">${w.fit ? "Write my résumé" : "Check my fit and write it"}</button></div>${more}`;
   }
   if (s === "interview") {
     const rounds = a.interviewRounds || [], gaps = w.fit ? T.readFit(w.fit).gs : [];
-    const co = a.company.toLowerCase(), notes = (A.srv().getStore().journal || []).filter((e) => e.type === "interview_insight" && String(e.company || "").toLowerCase() === co && (!e.role || e.role === a.role)).slice(-3).reverse();
-    return `<h2>Get ready for the interview</h2>${gaps.length ? `<p>The interviewer will go after what your fit check found: ${gaps.map((g) => `<span class="gapt">${esc(g.gap)}</span>`).join(" and ")}.</p>` : `<p>Five questions for this role, with honest feedback on each answer.</p>`}
-      ${rounds.length ? `<div><h3>Rounds</h3><ul>${rounds.map((r) => `<li>${esc(r.type.replace(/_/g, " "))}${r.date ? ", " + esc(A.fmtDate(r.date)) : ""}${r.interviewers?.length ? ", " + esc(r.interviewers.join(", ")) : ""}${r.outcome ? ", " + esc(r.outcome) : ""}</li>`).join("")}</ul></div>` : ""}
-      ${notes.length ? `<div><h3>From your journal</h3><ul>${notes.map((e) => `<li>${esc(e.summary || "")}</li>`).join("")}</ul></div>` : ""}
-      <div class="acts"><button class="btn go" data-q="practice">Practice the interview</button><button class="btn" data-q="prep">Prep with Claude</button><button class="btn" data-q="debrief">Debrief one I had</button></div>`;
+    const co = a.company.toLowerCase(), notes = (A.journal() || []).filter((e) => e.type === "interview_insight" && co && String(e.company || "").toLowerCase() === co && (!e.role || e.role === a.role)).slice(-3).reverse();
+    return `<h2>Say it out loud first</h2>${gaps.length ? `<p>They'll go after what your fit check found: ${gaps.map((g) => `<span class="gapt">${esc(g.gap)}</span>`).join(" and ")}.</p>` : `<p>Five questions for this role, one at a time, with honest feedback on each answer.</p>`}
+      <div class="acts"><button class="btn go" data-q="practice">Practice the interview</button></div>
+      ${rounds.length ? `<div><h3>Rounds</h3><ul>${rounds.map((r) => `<li>${esc(String(r.type || "interview").replace(/_/g, " "))}${r.date ? ", " + esc(A.fmtDate(r.date)) : ""}${r.interviewers?.length ? ", " + esc(r.interviewers.join(", ")) : ""}${r.outcome ? ", " + esc(r.outcome) : ""}</li>`).join("")}</ul></div>` : ""}
+      ${notes.length ? `<div><h3>What you learned</h3><ul>${notes.map((e) => `<li>${esc(e.summary || "")}</li>`).join("")}</ul></div>` : ""}
+      ${also([["prep", "Prep sheet", "Likely questions, your stories, what to ask them"], ["debrief", "Debrief", "What landed, what to sharpen, who to thank"]])}`;
   }
   const o = a.offer || {}, cur = o.currency && o.currency !== "USD" ? ` ${o.currency}` : "", n = (x) => Number(x).toLocaleString("en-US") + cur;
-  const facts = [o.baseSalary && ["Base", n(o.baseSalary)], o.bonus && ["Bonus", n(o.bonus)], o.equity && ["Equity", o.equity], o.startDate && ["Start", A.fmtDate(o.startDate)], o.expiresDate && ["Decide by", A.fmtDate(o.expiresDate)]].filter(Boolean);
-  return `<h2>${facts.length || ["offer", "negotiating", "accepted"].includes(a.status) ? "Before you say yes" : "No offer yet"}</h2><p>${facts.length ? "What's saved with this job:" : "When one comes, practice the counter out loud first. Claude plays the recruiter and hands you the script."}</p>
-    ${facts.length ? `<ul class="facts">${facts.map(([k, v]) => `<li><span>${esc(k)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : ""}
-    <div class="acts"><button class="btn go" data-q="offer">Rehearse the offer call</button><button class="btn" data-q="weigh">Weigh the offer</button></div>`;
+  const known = [o.baseSalary && ["Base", n(o.baseSalary)], o.bonus && ["Bonus", n(o.bonus)], o.equity && ["Equity", o.equity], o.startDate && ["Start", A.fmtDate(o.startDate)], o.expiresDate && ["Answer by", A.fmtDate(o.expiresDate)]].filter(Boolean);
+  return `<h2>${known.length || ["offer", "negotiating", "accepted"].includes(a.status) ? "Before you say yes" : "No offer yet"}</h2><p>${known.length ? "What's saved with this job:" : "When one comes, say your counter out loud first. Claude plays the recruiter and hands you the script."}</p>
+    ${known.length ? `<ul class="facts">${known.map(([k, v]) => `<li><span>${esc(k)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : ""}
+    <div class="acts"><button class="btn go" data-q="offer">Rehearse the call</button></div>
+    ${also([["weigh", "Weigh the whole offer", "Total pay, benefits and what matters to you"]])}`;
 }
 /** Draws the steps and the open one into the job's page, if that job is still the one open. */
 function draw(id) {
-  const a = app(id), box = $("#jobStep"); if (!a || !box || $("#drawer").dataset.app !== id) return;
+  const a = app(id), box = $("#jobStep"); if (!a || $("#drawer").dataset.app !== id) return;
   const s = stepOf(a), small = labels(a), typed = ["jPosting", "jResume"].map((k) => [k, $("#" + k)?.value]);
-  $("#jobSteps").innerHTML = STEPS.map(([k, name]) => `<button type="button" data-step="${k}"${k === s ? ` aria-current="step"` : ""}><b>${name}</b><small>${esc(small[k])}</small></button>`).join("");
-  for (const [k, v] of typed) if (v !== undefined) (drafts[id] ||= {})[k] = v;
-  box.innerHTML = panel(a); for (const [k, v] of Object.entries(drafts[id] || {})) if ($("#" + k)) $("#" + k).value = v;
+  $("#jobSteps").innerHTML = STEPS.map(([k, name]) => `<a href="#job/${esc(id)}/${k}" data-go="job/${esc(id)}/${k}" data-step="${k}"${k === s ? ` aria-current="step"` : ""}><b>${name}</b><small>${esc(small[k] || blank(a, k))}</small></a>`).join("");
+  if (box.dataset.of === id) for (const [k, v] of typed) if (v !== undefined) (drafts[id] ||= {})[k] = v;
+  box.dataset.of = id; box.innerHTML = panel(a); for (const [k, v] of Object.entries(drafts[id] || {})) if ($("#" + k)) $("#" + k).value = v;
+  box.classList.toggle("fresh", fresh === id && s === "fit" && !!work(id).fit); if (s === "fit" && work(id).fit && !running[id]) fresh = "";
   box.setAttribute("aria-label", STEPS.find(([k]) => k === s)[1]);
 }
-const open = (id) => $("#drawer").dataset.app === id && !$("#drawer").hidden;
-function go(id, step, focus) { at[id] = step; delete failed[id]; draw(id); if (focus && open(id)) ($("#cvTitle") || $("#jobStep"))?.focus({ preventScroll: true }); }
+const isOpen = (id) => $("#drawer").dataset.app === id && !$("#drawer").hidden;
+function show(id, step) { if (STEPS.some(([k]) => k === step)) { if (at[id] !== step) delete failed[id]; at[id] = step; } draw(id); }
+/** Moves an open job to a step from here, and its address with it. */
+function move(id, step) { at[id] = step; if (isOpen(id)) A.moved(id, step); draw(id); }
+const focusResult = (id) => { if (isOpen(id)) ($("#cvTitle") || $("#jobStep"))?.focus({ preventScroll: true }); };
 /** Fit check, the résumé, or both in turn; each result is kept with the job as it arrives. */
-async function run(a, want) {
-  const id = a.id; if (running[id]) return;
-  const p = $("#jPosting")?.value.trim(), r = $("#jResume")?.value.trim();
-  if (($("#jPosting") && !p) || ($("#jResume") && !r)) { failed[id] = [!p && $("#jPosting") ? "Paste the job posting first." : "Paste your résumé first.", ""]; draw(id); return; }
+async function run(a, want, given = "") {
+  let id = a.id; if (running[id]) return; // a draft kept meanwhile changes it (rename)
+  const p = $("#jPosting")?.value.trim(), r = given || $("#jResume")?.value.trim(), boxes = isOpen(id);
+  if (boxes && (($("#jPosting") && !p) || ($("#jResume") && !r))) { failed[id] = [!p && $("#jPosting") ? "Paste the job posting first." : "Paste your résumé first.", ""]; draw(id); return; }
   if (p && T.linkOnly(p)) { failed[id] = ["That's a link.", "Career Compass can't open links here, so paste the posting's text instead."]; draw(id); return; }
-  if (r) pasted[id] = r;
+  if (r) resume = r;
   if (p) A.setWork(id, { ...work(id), posting: p });
   delete failed[id];
-  const mine = gen, ctl = new AbortController(), resume = pasted[id] || T.sessionResume(id) || "", text = p || posting(a);
-  const say = (step, msg) => { running[id] = { ctl, msg, step }; at[id] = step; draw(id); };
+  at[id] ||= stepOf(a); // the page stays on this step when a result changes where the job would open
+  const mine = gen, ctl = new AbortController(), text = p || posting(a);
+  const say = (what, msg) => { running[id] = { ctl, msg, what, to: (n) => { id = n; } }; draw(id); };
   const kept = () => mine === gen && !!app(id); // not after Delete everything, or once the job is gone
+  if (want === "resume") move(id, "apply");
   try {
     let fit = want === "fit" ? null : work(id).fit;
     if (!fit) {
-      say("fit", "Reading the posting's requirements against your history…");
+      say("fit", "Reading the posting against your history…");
       fit = (await T.runFit({ resume, posting: text, signal: ctl.signal })).r; if (!kept()) return;
-      A.setWork(id, { ...work(id), fit, cv: undefined }); A.announce(`Verdict: ${T.readFit(fit).v}.`);
-      if (want === "fit" && !T.surefire(T.readFit(fit))) return;
+      const f = T.readFit(fit); A.setWork(id, { ...work(id), fit, cv: undefined }); A.named({ role: f.role, company: f.company }, id);
+      fresh = id; A.announce(`Verdict: ${f.v}. ${f.why}`);
+      if (want === "fit" && !T.surefire(f)) return;
     }
-    say("resume", want === "fit" ? "Your history covers every must-have, so Claude is writing the résumé…" : "Writing your résumé from your real history…");
+    say("cv", want === "fit" ? "You prove every must-have, so Claude is already writing the résumé…" : "Writing your résumé from your real history…");
     const cv = await T.runCv({ resume, posting: text, fit, signal: ctl.signal }); if (!kept()) return;
     A.setWork(id, { ...work(id), cv }); A.announce("Your résumé is ready.");
   } catch (e) { if (kept() && !T.quiet(e)) failed[id] = T.errCopy(e); }
-  finally { if (mine === gen) { delete running[id]; draw(id); if (open(id)) ($("#cvTitle") || $("#jobStep"))?.focus({ preventScroll: true }); } }
+  finally { if (mine === gen) { delete running[id]; draw(id); A.changed(id); if (want === "resume" || !work(id).cv) focusResult(id); } }
 }
 /** Clicks inside a job's page. True when handled here. */
-async function click(e, id) {
-  const st = e.target.closest("[data-step]"); if (st) { go(id, st.dataset.step); $(`#jobSteps [data-step="${st.dataset.step}"]`)?.focus({ preventScroll: true }); return true; }
+function click(e, id) {
   const a = app(id); if (!a) return false;
-  const j = e.target.closest("[data-j]")?.dataset.j;
+  const j = e.target.closest("[data-j]")?.dataset.j, q = e.target.closest("[data-q]")?.dataset.q;
   if (j === "stop") running[id]?.ctl.abort();
-  if (j === "fit") run(a, "fit");
+  if (j === "fit" || q === "recheck") run(a, "fit");
   if (j === "write") run(a, "resume");
-  if (j === "see") go(id, "resume", true);
-  if (j === "talk") A.talkFit({ resume: pasted[id] || T.sessionResume(id) || "", posting: posting(a), check: T.fitText(T.readFit(work(id).fit)) });
+  if (j === "see") { move(id, "apply"); focusResult(id); window.scrollTo({ top: 0 }); }
+  if (q === "talk") A.talkFit({ resume, posting: posting(a), check: T.fitText(T.readFit(work(id).fit)) });
+  if (q === "save") A.saveHistory(resume);
   const b = e.target.closest("[data-cv]");
-  if (b) T.cvClick(b, work(id).cv, a.company, (cv) => { A.setWork(id, { ...work(id), cv }); draw(id); ($("#jobStep [data-cv=keep]") || $("#jobStep [data-cv=word]"))?.focus({ preventScroll: true }); }, () => run(a, "resume"));
-  return !!(j || b);
+  if (b) T.cvClick(b, work(id).cv, a.company, (cv) => { A.setWork(id, { ...work(id), cv }); draw(id); A.changed(id); ($("#jobStep [data-cv=keep]") || $("#jobStep [data-cv=word]"))?.focus({ preventScroll: true }); }, () => run(a, "resume"));
+  return !!(j || b || ["recheck", "talk", "save"].includes(q));
 }
-function forget() { gen++; for (const o of [at, failed, pasted, drafts]) for (const k of Object.keys(o)) delete o[k]; for (const k of Object.keys(running)) { running[k].ctl.abort(); delete running[k]; } }
-return { draw, click, forget };
+/** A draft was kept: what was typed or is still running goes on under its new id. */
+function rename(from, to) { for (const o of [at, failed, drafts]) if (o[from]) { o[to] = o[from]; delete o[from]; } if (running[from]) { running[to] = running[from]; delete running[from]; running[to].to(to); } if (fresh === from) fresh = to; }
+function drop(id) { running[id]?.ctl.abort(); for (const o of [at, failed, drafts]) delete o[id]; }
+function forget() { gen++; resume = ""; fresh = ""; for (const o of [at, failed, drafts]) for (const k of Object.keys(o)) delete o[k]; for (const k of Object.keys(running)) { running[k].ctl.abort(); delete running[k]; } }
+/** For the practice interview: this job's posting, résumé and gaps. */
+const forTool = (a) => ({ role: a.role, company: a.company, posting: posting(a), resume: T.hasSaved() ? "" : resume, gaps: work(a.id).fit ? T.readFit(work(a.id).fit).gs : [] });
+return { STEPS, draw, show, run, click, rename, drop, forget, labels, blank, facts, stepOf, forTool, busy: (id) => !!running[id] };
 };

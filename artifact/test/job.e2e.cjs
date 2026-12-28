@@ -1,4 +1,4 @@
-// A job's page (Fit, Résumé, Interview, Offer) and the finished résumé, with a mocked claude.ai.
+// A job's page (Fit, Apply, Interview, Offer) and the finished résumé, with a mocked claude.ai.
 //   node artifact/test/job.e2e.cjs "$PWD/artifact/dist/index.html" [folder for screenshots]
 const { chromium } = require("playwright"); const path = require("path");
 const file = process.argv[2], shots = process.argv[3];
@@ -24,11 +24,13 @@ async function open(b, ctx, { verdict = "strong", evil, seed } = {}) {
   p.on("pageerror", (e) => p.errs.push(e.message)); p.on("console", (m) => m.type() === "error" && !/ERR_|Failed to load/.test(m.text()) && p.errs.push(m.text()));
   if (seed) await p.addInitScript((s) => { window.__seedDocs = s; }, seed);
   await p.addInitScript({ path: path.join(__dirname, "mock-claude.js") }); await p.addInitScript(answers, { verdict, evil });
-  await p.goto("file://" + file); await p.waitForFunction(() => document.querySelector("#tiles").children.length > 10); await p.waitForTimeout(700);
+  await p.goto("file://" + file); await p.waitForFunction(() => document.querySelector(".view.on h1")); await p.waitForTimeout(900);
   return p;
 }
 const wide = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const shot = (p, n) => shots && p.screenshot({ path: path.join(shots, n + ".png"), fullPage: true });
+const place = (p, to) => p.locator(`.topnav [data-go="${to}"]:visible, .bottombar [data-go="${to}"]:visible`).first().click();
+const first = async (p) => { await p.click(".doors a >> nth=0"); await p.fill("#resumeText", RESUME); await p.fill("#postingText", POSTING); await p.click("#checkFit"); };
 const saved = (p) => p.evaluate(() => window.__docs.get("data/users/u1/cc-data")?.v);
 const prompts = (p, re) => p.evaluate((r) => window.__prompts.filter((x) => new RegExp(r).test(x)).length, re);
 const APP = (x) => ({ id: "a1", company: "Lumen", role: "PM", status: "discovered", dateUpdated: "2026-12-20T00:00:00Z", interviewRounds: [], notes: [], contacts: [], ...x });
@@ -36,54 +38,54 @@ const DATA = (app, work) => ({ "data/users/u1/cc-data": { v: { career: { profile
 
 async function strong(b, name, ctx) {
   const p = await open(b, ctx), t = (m) => `${name}: ${m}`;
-  await p.fill("#resumeText", RESUME); await p.fill("#postingText", POSTING); await p.click("#checkFit"); await p.waitForSelector("#fitCv .paper");
-  ok(/This one's yours/.test(await p.innerText("#fitCv")) && await p.isHidden('#fitOut [data-f="write"]'), t("a strong fit with every must-have met brings its résumé unasked")); ok(await wide(p) <= 0, t("arrival fits")); await shot(p, name + "-arrive");
-  const hl = await p.$$eval("#fitCv .hl", (x) => x.map((e) => e.textContent)), held = await p.$$eval("#fitCv .paper .gapt", (x) => x.map((e) => e.textContent).join("|"));
+  await first(p); await p.waitForSelector('[data-j="see"]'); const wrote = await prompts(p, "writing the person"); await p.click('[data-j="see"]'); await p.waitForSelector("#jobStep .paper");
+  ok(/This one's yours/.test(await p.innerText("#jobStep")) && wrote === 1, t("a strong fit with every must-have met brings its résumé unasked")); ok(await wide(p) <= 0, t("arrival fits")); await shot(p, name + "-arrive");
+  const hl = await p.$$eval("#jobStep .hl", (x) => x.map((e) => e.textContent)), held = await p.$$eval("#jobStep .paper .gapt", (x) => x.map((e) => e.textContent).join("|"));
   ok(hl.join("|") === "Ran programs across 14 hospital systems.|Led a team of 42.", t("only lines that answer a proven must-have are marked: " + hl.join("|")));
   ok(/Saved \$3M/.test(held) && /Madeup Corp/.test(held), t("a number and an employer the history lacks are held"));
-  await p.click('[data-f="track"]'); await p.waitForFunction(() => /On your board/.test(document.querySelector("#fitOut").innerText));
-  ok(/Madeup Corp/.test(await p.innerText("#fitCv .checkone")), t("asks about the unknown employer first")); await p.click('[data-cv="cut"]');
-  ok(/\$3M/.test(await p.innerText("#fitCv .checkone")) && !/Madeup/.test(await p.innerText("#fitCv")), t("cutting it removes the job, then asks about the number")); await p.click('[data-cv="cut"]');
-  ok(/lead that yourself/.test(await p.innerText("#fitCv .checkone")), t("then Claude's own question")); await p.click('[data-cv="keep"]');
-  ok(await p.locator("#fitCv .checkone").count() === 0 && /47 days/.test(await p.innerText("#fitCv .paper")), t("kept, and nothing left to check"));
+  await p.click('[data-draft="keep"]'); await p.waitForTimeout(200);
+  ok(/Madeup Corp/.test(await p.innerText("#jobStep .checkone")), t("asks about the unknown employer first")); await p.click('[data-cv="cut"]');
+  ok(/\$3M/.test(await p.innerText("#jobStep .checkone")) && !/Madeup/.test(await p.innerText("#jobStep")), t("cutting it removes the job, then asks about the number")); await p.click('[data-cv="cut"]');
+  ok(/lead that yourself/.test(await p.innerText("#jobStep .checkone")), t("then Claude's own question")); await p.click('[data-cv="keep"]');
+  ok(await p.locator("#jobStep .checkone").count() === 0 && /47 days/.test(await p.innerText("#jobStep .paper")), t("kept, and nothing left to check"));
   await p.waitForTimeout(1000); const v = await saved(p), id = v.pipeline.applications[0].id;
   ok(v.work?.[id]?.cv?.jobs.length === 2 && v.work[id].fit && !JSON.stringify(v.work).includes("fictional"), t("the check and the edited résumé are kept with the job, the pasted résumé isn't"));
-  await p.click("#tab-board"); await p.click("#cols [data-app]"); ok(await p.isVisible("#jobStep .paper") && await p.getAttribute('[data-step="resume"]', "aria-current") === "step" && await p.isHidden("#cols"), t("the job's page opens on the résumé")); ok(await wide(p) <= 0, t("job page fits")); await shot(p, name + "-job-resume");
-  await p.fill("#dNote", "half a note"); await p.selectOption("#dStatus", "interviewing"); await p.waitForTimeout(300);
+  await place(p, "jobs"); await p.click("#cols [data-app]"); ok(await p.isVisible("#jobStep .paper") && await p.getAttribute('[data-step="apply"]', "aria-current") === "step" && await p.isHidden("#cols"), t("the job's page opens on the résumé")); ok(await wide(p) <= 0, t("job page fits")); await shot(p, name + "-job-resume");
+  await p.click(".record summary"); await p.fill("#dNote", "half a note"); await p.selectOption("#dStatus", "interviewing"); await p.waitForTimeout(300);
   ok(await p.inputValue("#dNote") === "half a note", t("changing the stage keeps a half-typed note")); await p.waitForTimeout(900); ok((await saved(p)).pipeline.applications[0].status === "interviewing", t("the stage saves as it's picked"));
   for (const s of ["fit", "interview", "offer"]) { await p.click(`[data-step="${s}"]`); ok(await p.getAttribute(`[data-step="${s}"]`, "aria-current") === "step" && await wide(p) <= 0, t(s + " step opens and fits")); await shot(p, name + "-job-" + s); }
   ok((await saved(p)).pipeline.applications[0].status === "interviewing", t("opening a step never changes the stage"));
-  await p.click("#closeDr"); ok(await p.isVisible("#cols [data-app]"), t("back to the board"));
-  await p.click("#cols [data-app]"); await p.click("#dRemove"); await p.click("#mYes"); await p.waitForTimeout(1000); ok(!Object.keys((await saved(p)).work).length && await p.isVisible("#addRole"), t("removing a job removes what it kept"));
+  await p.click("#closeDr"); ok(await p.isVisible("#cols [data-app]"), t("back to Jobs"));
+  await p.click("#cols [data-app]"); if (!(await p.isVisible("#dRemove"))) await p.click(".record summary"); await p.click("#dRemove"); await p.waitForTimeout(1000); ok(!Object.keys((await saved(p)).work).length && /No jobs yet/.test(await p.innerText("#cols")), t("removing a job removes what it kept"));
   ok(!p.errs.length, t("no errors " + p.errs.join(" | "))); await p.context().close();
 }
 async function stretch(b) {
   const p = await open(b, {}, { verdict: "stretch" });
-  await p.fill("#resumeText", RESUME); await p.fill("#postingText", POSTING); await p.click("#checkFit"); await p.waitForSelector("#fitOut .vword"); await p.waitForTimeout(300);
-  ok(await prompts(p, "writing the person") === 0, "stretch: no résumé is written unasked"); await p.click('[data-f="write"]'); await p.waitForSelector("#fitCv .paper");
-  ok(!/This one's yours/.test(await p.innerText("#fitCv")) && await p.locator("#fitCv .hl").count() === 1, "stretch: asked for, it comes plainly, marking only proven must-haves"); await shot(p, "stretch-resume"); await p.context().close();
+  await first(p); await p.waitForSelector("#jobStep .vword"); await p.waitForTimeout(300);
+  ok(await prompts(p, "writing the person") === 0, "stretch: no résumé is written unasked"); await p.click('[data-j="write"]'); await p.waitForSelector("#jobStep .paper");
+  ok(!/This one's yours/.test(await p.innerText("#jobStep")) && await p.locator("#jobStep .hl").count() === 1, "stretch: asked for, it comes plainly, marking only proven must-haves"); await shot(p, "stretch-resume"); await p.context().close();
 }
 async function olderJob(b) {
   // Saved by the version that's live now: no work, no posting.
-  const p = await open(b, {}, { seed: DATA(APP({ postingUrl: "https://jobs.example/1" })) }); await p.click("#tab-board"); await p.click("#cols [data-app]");
+  const p = await open(b, {}, { seed: DATA(APP({ postingUrl: "https://jobs.example/1" })) }); await place(p, "jobs"); await p.click("#cols [data-app]");
   ok(await p.isVisible("#jPosting") && !(await p.isVisible("#jResume")), "older job: asks only for the posting it lacks"); await p.click('[data-j="fit"]'); ok(/Paste the job posting/.test(await p.innerText("#jobStep")), "older job: says what's missing");
   await p.fill("#jPosting", POSTING); await p.click('[data-step="offer"]'); await p.click('[data-step="fit"]'); ok((await p.inputValue("#jPosting")).length > 100, "older job: typed text survives a look at another step");
   await p.evaluate(() => { window.__failNext = "rate_limited"; }); await p.click('[data-j="fit"]'); await p.waitForSelector("#jobStep .tnotice"); ok(/too many requests/.test(await p.innerText("#jobStep")), "older job: a failure says why, in place");
-  await p.click('[data-j="fit"]'); await p.waitForSelector("#jobStep .paper"); const all = await p.evaluate(() => window.__prompts.join("\n"));
+  await p.click('[data-j="fit"]'); await p.click('[data-j="see"]'); await p.waitForSelector("#jobStep .paper"); const all = await p.evaluate(() => window.__prompts.join("\n"));
   ok(!/sam@example|555 010/.test(all) && /sam@example\.com/.test(await p.innerText("#jobStep .paper")), "older job: contact details stay out of the prompt and are added on the page");
   ok(await p.getAttribute("#jobStep .beside a", "href") === "https://jobs.example/1", "older job: links to the posting"); await p.waitForTimeout(1000); ok((await saved(p)).work.a1.posting.length > 100, "older job: the posting is kept with the job");
   // Stop leaves the earlier result alone.
   await p.evaluate(() => { window.__jsonDelay = 600; }); await p.click('[data-cv="again"]'); await p.click('[data-j="stop"]'); await p.waitForSelector("#jobStep .paper"); ok(await p.locator("#jobStep .tnotice").count() === 0, "older job: Stop keeps the résumé that was there");
   // Delete everything while one is being written.
-  await p.click('[data-cv="again"]'); await p.click("#tab-history"); ok(/With your jobs/.test(await p.innerText("#privacyPanel")), "older job: the privacy panel lists it"); await p.click("#wipeBtn"); await p.click("#mYes"); await p.waitForTimeout(1800);
+  await p.click('[data-cv="again"]'); await place(p, "you"); ok(/With your jobs/.test(await p.innerText("#privacyPanel")), "older job: the privacy panel lists it"); await p.click("#wipeBtn"); await p.click("#mYes"); await p.waitForTimeout(1800);
   ok(await p.evaluate(() => window.__docs.size) === 0, "older job: a late résumé writes nothing after Delete everything"); ok(!p.errs.length, "older job: no errors " + p.errs.join(" | ")); await p.context().close();
 }
 async function hostile(b) {
-  const p = await open(b, {}, { evil: EVIL, seed: DATA(APP({ postingText: POSTING, postingUrl: "javascript:window.__pwn=1", role: "PM" + EVIL })) }); await p.click("#tab-board"); await p.click("#cols [data-app]"); await p.click('[data-j="fit"]'); await p.waitForSelector("#jobStep .paper");
+  const p = await open(b, {}, { evil: EVIL, seed: DATA(APP({ postingText: POSTING, postingUrl: "javascript:window.__pwn=1", role: "PM" + EVIL })) }); await place(p, "jobs"); await p.click("#cols [data-app]"); await p.click('[data-j="fit"]'); await p.click('[data-j="see"]'); await p.waitForSelector("#jobStep .paper");
   const bad = () => p.evaluate(() => window.__pwn || [...document.querySelectorAll("#drawer *")].filter((e) => /^(IMG|SCRIPT|IFRAME)$/.test(e.tagName) || [...e.attributes].some((x) => /^on/.test(x.name) || /javascript:/i.test(x.value))).length);
   ok(!(await bad()), "hostile: the résumé is inert"); await p.click('[data-step="fit"]'); ok(!(await bad()), "hostile: the fit step is inert"); await p.context().close();
   // Kept work that isn't in the page's shape is ignored, not drawn.
-  const q = await open(b, {}, { seed: DATA(APP(), { a1: { fit: { verdict: 5 }, cv: { jobs: [{ lines: "x" }] } }, zz: 4 }) }); await q.click("#tab-board"); await q.click("#cols [data-app]"); ok(await q.isVisible("#jobStep .vword") && !q.errs.length, "damaged: the job's page still opens " + q.errs.join(" | ")); await q.context().close();
+  const q = await open(b, {}, { seed: DATA(APP(), { a1: { fit: { verdict: 5 }, cv: { jobs: [{ lines: "x" }] } }, zz: 4 }) }); await place(q, "jobs"); await q.click("#cols [data-app]"); ok(await q.isVisible("#jobStep .vword") && !q.errs.length, "damaged: the job's page still opens " + q.errs.join(" | ")); await q.context().close();
 }
 (async () => {
   const b = await chromium.launch(); const run = (n, f) => f().catch((e) => ok(false, `${n} crashed: ${String(e.message).split("\n").slice(0, 4).join(" ")}`));

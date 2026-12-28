@@ -46,7 +46,7 @@ window.CCSafe = (() => {
 
   function safeHref(u) {
     const s = String(u || "").trim();
-    if (/^#[\w-]*$/.test(s)) return s;
+    if (/^#[\w/%.-]*$/.test(s)) return s;
     try { const x = new URL(s); return x.protocol === "https:" && x.hostname ? x.href : null; } catch { return null; }
   }
   const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
@@ -271,7 +271,7 @@ window.CCPrivacy = (() => {
     const saved = savedChat(chat || []), jobs = Object.keys(work || {});
     return [
       ["Your history", secs.length ? `${secs.length} section${secs.length > 1 ? "s" : ""} (${secs.map(([k]) => k).join(", ")})` : "nothing saved", size(c)],
-      ["Your board", apps.length ? `${apps.length} role${apps.length > 1 ? "s" : ""}` : "nothing tracked", size(store?.pipeline)],
+      ["Your jobs", apps.length ? `${apps.length} job${apps.length > 1 ? "s" : ""}` : "nothing tracked", size(store?.pipeline)],
       ["With your jobs", jobs.length ? `fit checks, résumés and postings for ${jobs.length} job${jobs.length > 1 ? "s" : ""}` : "none", size(work)],
       ["Journal", (store?.journal || []).length ? `${store.journal.length} note${store.journal.length > 1 ? "s" : ""}` : "empty", size(store?.journal)],
       ["Earlier versions", backups ? `${backups} kept, so a delete or overwrite can be undone` : "none", size(store?.backups)],

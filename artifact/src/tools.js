@@ -1,9 +1,8 @@
-// The three practice tools on Home: the 30-second fit check, the mock interview and
-// the offer call. They began as three separate pages (mini-apps/); here they share one
-// résumé, one posting and the board, so each picks up where the last one stopped.
+// What a job's page runs on: the 30-second fit check, the mock interview, the offer call and a
+// follow-up draft. They began as separate pages (mini-apps/); here each works on the job it's opened for.
 //
-// Each step is one sample.json call with no tools, so nothing here can write to the
-// person's data. The only saves are buttons they press (Add to my board, Save to my journal).
+// Each step is one call to Claude with no tools, so nothing here can write to the person's data.
+// The only saves are buttons they press.
 window.CCTools = (A) => {
 const { $, esc } = A;
 const str = (v, max = 600) => { const t = (typeof v === "string" ? v : typeof v === "number" && isFinite(v) ? String(v) : "").trim(); return t.length > max ? t.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : t; };
@@ -82,8 +81,6 @@ function say(text, again = false) {
 function stopVoice() { voice.last = ""; try { Promise.resolve(voice.t?.stop?.()).catch(() => {}); } catch { /* nothing playing */ } }
 
 // ─── What the three tools share ─────────────────────────────────────────────
-// last: the job from the latest fit check. Held in this tab only, never saved.
-let last = null;
 const hasSaved = () => !!A.srv()?.getStore().career.profile;
 function savedResume() {
   if (!hasSaved()) return "";
@@ -137,54 +134,17 @@ const LABEL = { missing: "doesn't meet" };
 function fitText(f) {
   return [[f.role, f.company].filter(Boolean).join(" · "), `Verdict: ${f.v}. ${f.why}`, f.rule, f.counts, ...f.ks.map((k) => `Knockout, ${k.status}: ${k.req}${k.note ? ` (${k.note})` : ""}`), ...f.ms.map((m) => `${LABEL[m.status] || m.status}: ${m.req}${m.proof ? ` (${m.proof})` : ""}`), ...f.gs.map((g, i) => `Gap ${i + 1}: ${g.gap}. ${g.fix}`), f.next ? `Next: ${f.next}` : ""].filter(Boolean).join("\n");
 }
-const fit = { ctl: null, running: false, gen: 0 };
 /** The verdict as HTML: the word, one mark per must-have, the gaps and the proof. */
-function fitBody(f, { sample = false, head = "", cv = "" } = {}) {
+function fitBody(f, { sample = false } = {}) {
   const list = (xs, note) => `<ul class="reqs">${xs.map((x) => `<li><span class="st ${x.status}">${esc(LABEL[x.status] || x.status)}</span><div><b>${esc(x.req)}</b>${x[note] ? `<span>${esc(x[note])}</span>` : ""}</div></li>`).join("")}</ul>`;
   return `${sample ? `<p class="ftag">Sample: Alex Rivera and Northwind Care are made up</p>` : ""}
-    ${head}
     <div class="dial v-${f.v.replace(" ", "-")}">
       <div><p class="vword">${esc(f.v)}</p><p class="why">${esc(f.why)}</p>${f.rule ? `<p><b>${esc(f.rule)}</b></p>` : ""}</div>${f.ms.length ? `<div class="asks" aria-hidden="true">${f.ms.map((m) => `<i class="${m.status}"></i>`).join("")}</div>` : ""}${f.counts ? `<p><b>${esc(f.counts)}</b></p>` : ""}</div>
-    ${cv}
     ${f.gs.length ? `<h3>${f.gs.length > 1 ? "The two gaps" : "The gap"} to fix</h3><div class="pairs">${f.gs.map((g) => `<div class="fcard"><b>${esc(g.gap)}</b><p>${esc(g.fix)}</p></div>`).join("")}</div>` : ""}
     <div class="pairs">${f.ms.length ? `<div class="fcard"><h3>Must-haves</h3>${list(f.ms, "proof")}</div>` : ""}
     ${f.ks.length ? `<div class="fcard"><h3>Knockouts</h3><p class="muted small">Requirements a screening question can reject on before anyone reads your résumé.</p>${list(f.ks, "note")}</div>` : ""}</div>
     ${f.next ? `<p><b>Next:</b> ${esc(f.next)}</p>` : ""}
     ${!sample && f.v !== "long shot" && f.company ? `<p>Do you know anyone at ${esc(f.company)}? Ask them for a referral before you apply.</p>` : ""}`;
-}
-function renderFit(r, sample) {
-  const f = readFit(r), out = $("#fitOut");
-  const title = [f.role, f.company].filter(Boolean).join(" · ");
-  const mine = sample ? null : last;
-  out.hidden = false;
-  out.innerHTML = `${fitBody(f, { sample, head: `<h2 id="fitTitle" tabindex="-1">${esc(title || "Your fit check")}</h2>`, cv: `<div id="fitCv"></div>` })}
-    <div class="acts">${sample ? `<button class="btn go" data-f="live">Run a live check on this sample résumé</button>`
-      : `${mine?.cv || mine?.writing ? "" : `<button class="btn${f.v === "long shot" ? "" : " go"}" data-f="write">Write my résumé</button>`}<button class="btn" data-f="track"${mine?.appId ? " disabled" : ""}>${mine?.appId ? "On your board" : "Add to my board"}</button><button class="btn" data-f="practice">Practice this interview</button><button class="btn" data-f="talk">Talk it through</button><button class="btn" data-f="copy">Copy</button><button class="btn" data-f="again">Check another posting</button>`}</div>
-    ${sample ? "" : `<p class="small">Adding it to your board keeps this check, and the résumé if there is one, with the job. Talk it through opens a conversation, where you can write the letter or save your history so you never paste it again.</p>`}`;
-  if (mine) drawCv();
-  out.onclick = async (e) => {
-    if (e.target.closest("[data-stop]")) { fit.cvCtl?.abort(); return; }
-    const c = e.target.closest("[data-cv]");
-    if (c && mine?.cv) { cvClick(c, mine.cv, mine.company, (cv) => { mine.cv = cv; keepWithJob(mine); drawCv(); ($("#fitCv [data-cv=keep]") || $("#fitCv [data-cv=word]"))?.focus({ preventScroll: true }); }, () => writeCv(false)); return; }
-    const b = e.target.closest("[data-f]"); if (!b) return;
-    if (b.dataset.f === "write") { b.hidden = true; writeCv(false); }
-    if (b.dataset.f === "live") A.liveSample();
-    if (b.dataset.f === "copy") copyText(b, fitText(f));
-    if (b.dataset.f === "again") { $("#postingText").value = ""; $("#sheetPosting").scrollIntoView({ block: "center", behavior: A.scrollMode() }); $("#postingText").focus({ preventScroll: true }); }
-    if (b.dataset.f === "practice") openInterview(last || {});
-    if (b.dataset.f === "talk") A.talkFit({ resume: last?.pastedResume || "", posting: last?.posting || "", check: fitText(f) });
-    if (b.dataset.f === "track") {
-      if (!f.role || !f.company) { A.addRole({ company: f.company, role: f.role, postingText: last?.posting }); return; }
-      b.disabled = true;
-      try { const x = await A.srv().call("pipeline_add", { company: f.company, role: f.role, status: "discovered", ...(last?.posting ? { postingText: last.posting } : {}) });
-        const line = str(x.content?.[0]?.text, 400).split("\n")[0].replace(/\*\*|✅\s*|\s*\([0-9a-f]{8}\)/g, "").trim();
-        A.toast(line || "Added."); if (x.isError) { b.disabled = false; return; } b.textContent = "On your board";
-        const now = A.srv().getStore().pipeline.applications.filter((a) => a.company === f.company && a.role === f.role).at(-1);
-        if (now && mine) { mine.appId = now.id; keepWithJob(mine); }
-        A.saved(); }
-      catch (err) { b.disabled = false; A.toast("Couldn't add it: " + (err?.message || err)); }
-    }
-  };
 }
 const fitPrompt = (resume, posting) => `You are Career Compass's fit check. Compare the résumé with the job posting below.
 
@@ -235,57 +195,27 @@ function cvClick(b, cv, company, changed, again) {
   if (k === "copy") copyText(b, cvs.text(cv).replace(/^#+ /gm, ""));
   if (k === "again") again();
 }
-/** The résumé under the verdict on Home. */
-function drawCv() {
-  const box = $("#fitCv"); if (!box || !last) return;
-  box.innerHTML = last.writing ? think(last.writing) : last.cv ? cvs.html(last.cv, { company: last.company, arrive: surefire(readFit(last.fit)) }) : "";
-}
-const keepWithJob = (j) => { if (j.appId) A.setWork(j.appId, { ...(A.work(j.appId) || {}), fit: j.fit, cv: j.cv }); };
-async function writeCv(unasked) {
-  const j = last; if (!j || j.writing) return;
-  notice("#fitNotice", null);
-  j.writing = unasked ? "Your history covers every must-have, so Claude is writing the résumé…" : "Writing your résumé from your real history…"; drawCv();
-  if (!unasked) $("#fitCv").scrollIntoView({ behavior: A.scrollMode(), block: "center" });
-  const gen = fit.gen, ctl = (fit.cvCtl = new AbortController());
-  let err = null;
-  try { const cv = await cvCall(await claude(), j.pastedResume, j.posting, j.fit, ctl.signal); if (gen !== fit.gen) return; j.cv = cv; keepWithJob(j); if (j.appId) A.saved(); }
-  catch (e) { err = e; }
-  if (gen !== fit.gen) return;
-  j.writing = "";
-  if (last !== j || fit.running || $("#fitOut").dataset.sample === "1") return;
-  renderFit(j.fit, false);
-  if (err) fail("#fitNotice", err);
-  else { A.announce("Your résumé is ready."); if (!unasked) $("#cvTitle")?.focus({ preventScroll: true }); }
-}
-/** resume "" means: use the saved history. */
-async function checkFit({ resume, posting }) {
-  if (fit.running) return false;
-  fit.running = true; $("#checkFit").disabled = true; notice("#fitNotice", null);
-  const out = $("#fitOut"), before = { html: last?.fit || null }, gen = fit.gen;
-  try {
-    const s = await need("#fitNotice"); if (!s || gen !== fit.gen) return false;
-    const full = resume || savedResume();
-    fit.ctl = new AbortController();
-    out.hidden = false; out.innerHTML = think("Reading the posting's requirements against your résumé…");
-    out.onclick = (e) => { if (e.target.closest("[data-stop]")) fit.ctl.abort(); };
-    fit.cvCtl?.abort(); // a résumé still being written for the last posting
-    out.scrollIntoView({ behavior: A.scrollMode(), block: narrow() ? "start" : "nearest" });
-    const { r, cut } = await fitCall(s, full, posting, fit.ctl.signal);
-    if (gen !== fit.gen) return false;
-    const f = readFit(r);
-    last = { role: f.role, company: f.company, posting, pastedResume: resume, gaps: f.gs, fit: r };
-    renderFit(r, false);
-    if (cut) notice("#fitNotice", "Your verdict is ready.", TRIMMED);
-    A.announce(`Verdict: ${f.v}. ${f.why}`); $("#fitTitle")?.focus({ preventScroll: true });
-    out.scrollIntoView({ behavior: A.scrollMode(), block: "start" });
-    if (surefire(f)) writeCv(true); // everything they ask for is proven: the résumé comes without asking
-    return true;
-  } catch (e) {
-    if (gen !== fit.gen) return false;
-    // A real result already on the page stays; otherwise the field closes.
-    if (before.html) renderFit(before.html, false); else { out.hidden = true; out.innerHTML = ""; }
-    fail("#fitNotice", e); return false;
-  } finally { fit.running = false; $("#checkFit").disabled = false; }
+/** A short follow-up for a job that's gone quiet. Text to copy: the person sends it. */
+async function runNudge(a, signal) {
+  const s = await claude(), when = a.interviewRounds?.at(-1)?.date ? `Last interview: ${a.interviewRounds.at(-1).date}` : a.dateApplied ? `Applied: ${a.dateApplied}` : "";
+  const r = await askJSON(s, `You are Career Compass. Write a short follow-up email about a job application that has gone quiet: under 90 words, warm, plain, no pressure, one clear question about where things stand. Use at most one fact from the résumé, the one that fits this job best. Greet with "Hello," because no name is known, and close with the person's name if the résumé has it.
+
+${TRUTH}
+- Where a fact is missing, leave it out instead of writing a [confirm] note.
+
+The JSON shape: {"text":""}
+
+<job_posting>
+${fence(`${a.role} at ${a.company}\n${when}\n${clipBytes(a.postingText || "", 6000)}`)}
+</job_posting>
+
+<resume>
+${fence(clipBytes(savedResume(), 60000))}
+</resume>
+
+${AFTER}`, signal);
+  const t = str(r?.text, 1500); if (!t) throw { code: "invalid_json" };
+  return t;
 }
 
 // ─── 2. Mock interview ──────────────────────────────────────────────────────
@@ -492,9 +422,9 @@ async function startIv() {
   notice("#ivNotice", null); $("#ivStart").disabled = true;
   const gen = I.gen;
   if (!(await need("#ivNotice")) || gen !== I.gen) { $("#ivStart").disabled = false; return; }
-  const resume = $("#ivResumeText").value.trim() || last?.pastedResume || savedResume();
-  const same = [picked, last].find((j) => j && j.role === role && j.company === company);
-  I.setup = { role: role.slice(0, 120), company: company.slice(0, 120), round: $("#ivRound").value, posting: $("#ivPosting").value.trim(), resume, gaps: same?.gaps || [] };
+  const resume = $("#ivResumeText").value.trim() || picked?.resume || savedResume();
+  I.setup = { role: role.slice(0, 120), company: company.slice(0, 120), round: $("#ivRound").value, posting: $("#ivPosting").value.trim(), resume, gaps: picked?.gaps || [] };
+  A.named({ role, company });
   I.phase = "live";
   $("#ivForm").hidden = true; const sum = $("#ivSum"); sum.hidden = false;
   sum.innerHTML = `<span><b>${esc(I.setup.role)}</b>${I.setup.company ? " · " + esc(I.setup.company) : ""} · ${esc(I.setup.round)}</span><button type="button" class="link" id="ivOver">Start over</button>`;
@@ -644,6 +574,7 @@ async function startOf() {
   notice("#ofNotice", null); $("#ofStart").disabled = true;
   const gen = O.gen;
   if (!(await need("#ofNotice")) || gen !== O.gen) { $("#ofStart").disabled = false; return; }
+  A.named(splitJob(v("#ofCompany")));
   O.setup = { company: v("#ofCompany").slice(0, 160), offer: clipBytes(offer, 6000), base, ask: num("#ofAsk"), deadline: v("#ofDeadline").slice(0, 80), why: clipBytes(v("#ofWhy"), 6000), else: v("#ofElse").slice(0, 300) };
   $("#ofForm").hidden = true; const sum = $("#ofSum"); sum.hidden = false;
   sum.innerHTML = `<span><b>${esc(O.setup.company || "Your offer")}</b>${base ? " · " + money(base) : ""}</span><button type="button" class="link" id="ofOver">Change the offer</button>`;
@@ -653,62 +584,36 @@ async function startOf() {
 }
 $("#ofStart").onclick = startOf;
 
-// ─── Moving between the three, and in from the board ────────────────────────
-const MOMENTS = ["fit", "interview", "offer"];
-let moment = "fit";
-function show(m) {
-  if (!MOMENTS.includes(m)) m = "fit";
-  if (m !== moment) { A.dict.stop(); stopVoice(); }
-  moment = m;
-  for (const x of MOMENTS) { $("#m-" + x).hidden = x !== m; $(`[data-moment="${x}"]`).setAttribute("aria-pressed", String(x === m)); }
-  $(`#m-${m} .hero`).append($("#shop")); // the visitor's note sits under whichever headline shows
-  if (m === "interview") prefillIv(last, false);
+// ─── In from a job's page ───────────────────────────────────────────────────
+let picked = null; // the job the interview was opened for, with its own résumé and gaps
+/** "Company, role" as typed in one box. */
+const splitJob = (t) => { const i = t.indexOf(","); return i < 0 ? { company: t.trim(), role: "" } : { company: t.slice(0, i).trim(), role: t.slice(i + 1).trim() }; };
+const hush = () => { A.dict.stop(); stopVoice(); };
+function openInterview(j) {
+  resetIv(); picked = j;
+  for (const [id, v] of [["#ivRole", j.role], ["#ivCompany", j.company], ["#ivPosting", j.posting], ["#ivResumeText", ""]]) $(id).value = v || "";
+  render();
 }
-const openJobs = () => (A.srv()?.getStore().pipeline.applications || []).filter((a) => !["rejected", "withdrawn", "ghosted", "accepted"].includes(a.status));
-let picked = null; // the job the interview was opened for, with its own gaps
-/** Fills the interview form from a job; typed text is replaced only when the person picked the job. */
-function prefillIv(j, force) {
-  if (I.phase !== "sample" || !j) return;
-  const set = (id, v) => { if (force || !$(id).value.trim()) $(id).value = v || ""; };
-  if (!force && ($("#ivRole").value.trim() || $("#ivCompany").value.trim() || $("#ivPosting").value.trim())) return;
-  if (force) picked = j;
-  set("#ivRole", j.role); set("#ivCompany", j.company); set("#ivPosting", j.posting);
-}
-function openInterview(j = {}) { if (I.phase !== "sample") resetIv(); prefillIv(j, true); A.goHome("interview"); render(); $("#ivStart").focus({ preventScroll: true }); }
 function openOffer(a) {
-  if (O.phase !== "sample") resetOf();
-  if (a) {
-    const o = a.offer || {};
-    $("#ofCompany").value = `${a.company}, ${a.role}`; $("#ofDeadline").value = o.expiresDate || "";
-    $("#ofBase").value = o.baseSalary || ""; $("#ofAsk").value = "";
-    const cur = o.currency && o.currency !== "USD" ? ` ${o.currency}` : "";
-    $("#ofOffer").value = [o.baseSalary && `Base ${o.baseSalary.toLocaleString("en-US")}${cur}`, o.bonus && `Bonus ${o.bonus.toLocaleString("en-US")}${cur}`, o.equity && `Equity ${o.equity}`, ...(o.benefits || []), o.startDate && `Start ${o.startDate}`, o.notes].filter(Boolean).join("\n");
-  }
-  A.goHome("offer"); $("#ofOffer").focus({ preventScroll: true });
+  resetOf(); const o = a.offer || {};
+  $("#ofCompany").value = [a.company, a.role].filter(Boolean).join(", "); $("#ofDeadline").value = o.expiresDate || "";
+  $("#ofBase").value = o.baseSalary || ""; $("#ofAsk").value = "";
+  const cur = o.currency && o.currency !== "USD" ? ` ${o.currency}` : "";
+  $("#ofOffer").value = [o.baseSalary && `Base ${o.baseSalary.toLocaleString("en-US")}${cur}`, o.bonus && `Bonus ${o.bonus.toLocaleString("en-US")}${cur}`, o.equity && `Equity ${o.equity}`, ...(o.benefits || []), o.startDate && `Start ${o.startDate}`, o.notes].filter(Boolean).join("\n");
 }
-const fromApp = (a) => { const w = A.work(a.id) || {}; return { role: a.role, company: a.company, posting: a.postingText || w.posting || "", gaps: w.fit ? readFit(w.fit).gs : [] }; };
-/** The board picks and the "what will be used" lines, redrawn when saved data changes. */
+/** What a draft job can take from the open form when it's kept. */
+const typedJob = (m) => (m === "offer" ? { ...splitJob($("#ofCompany").value), base: Number($("#ofBase").value.replace(/[$,\s]/g, "")) || 0 } : { role: $("#ivRole").value.trim(), company: $("#ivCompany").value.trim(), posting: $("#ivPosting").value.trim() });
+/** The "what will be used" line, redrawn when saved data changes. */
 function render() {
-  const jobs = openJobs();
-  for (const [id, list, label] of [["#ivJobs", jobs, "Practice for a job on your board"], ["#ofJobs", jobs.filter((a) => ["offer", "negotiating", "interviewing"].includes(a.status)), "An offer on your board"]]) {
-    const box = $(id); box.hidden = !list.length;
-    const html = list.length ? `<label class="f" for="${id.slice(1)}Pick">${label}</label><select id="${id.slice(1)}Pick"><option value="">Choose…</option>${list.map((a) => `<option value="${esc(a.id)}">${esc(a.company)}, ${esc(a.role)}</option>`).join("")}</select>` : "";
-    if (box._h !== html) { box.innerHTML = html; box._h = html; }
-  }
-  $("#ivJobsPick") && ($("#ivJobsPick").onchange = (e) => { const a = openJobs().find((x) => x.id === e.target.value); if (a) prefillIv(fromApp(a), true); });
-  $("#ofJobsPick") && ($("#ofJobsPick").onchange = (e) => { const a = openJobs().find((x) => x.id === e.target.value); if (a) openOffer(a); });
-  $("#ivResumeNote").textContent = last?.pastedResume ? "Leave this empty to use the résumé from your fit check." : hasSaved() ? "Leave this empty to use your saved history." : "Optional. It lets Claude tighten your answers truthfully.";
+  $("#ivResumeNote").textContent = picked?.resume ? "Leave this empty to use the résumé from your fit check." : hasSaved() ? "Leave this empty to use your saved history." : "Optional. It lets Claude tighten your answers truthfully.";
 }
 /** After Delete everything: nothing typed, asked or answered here stays, and late replies are dropped. */
 function forget() {
-  fit.gen++; fit.ctl?.abort(); fit.cvCtl?.abort(); last = null; picked = null; $("#fitOut").hidden = true; $("#fitOut").innerHTML = ""; notice("#fitNotice", null);
-  resetIv(); resetOf();
-  for (const id of ["#resumeText", "#postingText", "#ivRole", "#ivCompany", "#ivPosting", "#ivResumeText", "#ofCompany", "#ofDeadline", "#ofOffer", "#ofBase", "#ofAsk", "#ofWhy", "#ofElse"]) $(id).value = "";
+  picked = null; resetIv(); resetOf();
+  for (const id of ["#ivRole", "#ivCompany", "#ivPosting", "#ivResumeText", "#ofCompany", "#ofDeadline", "#ofOffer", "#ofBase", "#ofAsk", "#ofWhy", "#ofElse"]) $(id).value = "";
   render();
 }
-const toggleSample = () => { const out = $("#fitOut"); const on = out.dataset.sample === "1" && !out.hidden; if (on) { out.hidden = true; out.dataset.sample = ""; if (last?.fit) { renderFit(last.fit, false); } return false; } renderFit(FIT_SAMPLE, true); out.dataset.sample = "1"; return true; };
-renderIv(); renderOf(); show("fit");
-return { show, moment: () => moment, checkFit: async (x) => { $("#fitOut").dataset.sample = ""; $("#sampleBtn").setAttribute("aria-expanded", "false"); return checkFit(x); }, toggleSample, openInterview, openOffer, fromApp, render, forget,
-  // For a job's page (job.js).
-  readFit, fitBody, fitText, surefire, runFit, runCv, cvs, cvClick, errCopy, quiet, hasSaved, sessionResume: (id) => (last?.appId === id ? last.pastedResume : ""), linkOnly: (t) => /^\s*(https?:\/\/|www\.)\S+\s*$/i.test(t) };
+renderIv(); renderOf();
+return { openInterview, openOffer, typedJob, hush, render, forget, runNudge, sampleFit: () => fitBody(readFit(FIT_SAMPLE), { sample: true }),
+  readFit, fitBody, fitText, surefire, runFit, runCv, cvs, cvClick, errCopy, quiet, hasSaved, linkOnly: (t) => /^\s*(https?:\/\/|www\.)\S+\s*$/i.test(t) };
 };

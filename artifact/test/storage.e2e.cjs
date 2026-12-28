@@ -23,41 +23,41 @@ const apps = (p) => p.evaluate(() => (window.__mem["data/users/u1/cc-data"]?.v?.
   const b = await chromium.launch(); const ctx = await b.newContext(); let fail = 0; const errs = [];
   const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fail++; };
   const open = async (cacheMiss, snapDelay, seed = SEED, c = ctx) => { const p = await c.newPage(); p.on("pageerror", (e) => errs.push(String(e))); await p.addInitScript(initDb, { seed, cacheMiss, snapDelay }); await p.goto("http://127.0.0.1:8765/index.html"); await p.waitForTimeout(1800); return p; };
-  const srv = require("http").createServer((q, r) => { r.setHeader("content-type", "text/html"); r.end(require("fs").readFileSync("/tmp/cch/index.html")); }).listen(8765);
+  const srv = require("http").createServer((q, r) => { r.setHeader("content-type", "text/html"); r.end(require("fs").readFileSync(process.argv[2] || "/tmp/cch/index.html")); }).listen(8765);
   // 1. cached miss on first read: account must survive, board shows the server's data
   let A = await open(true);
-  await A.click('nav.tabs [data-v="board"]'); await A.waitForTimeout(400);
-  ok(/AcmeCorp/.test(await A.textContent("#v-board")), "cached miss: board still shows the account's role (server answer taken)");
+  await A.click('.topnav [data-go="jobs"]'); await A.waitForTimeout(400);
+  ok(/AcmeCorp/.test(await A.textContent("#v-jobs")), "cached miss: board still shows the account's role (server answer taken)");
   await A.click("#addRoleBtn").catch(() => {}); 
   ok(JSON.stringify(await apps(A)) === '["AcmeCorp"]', "cached miss: account untouched: " + JSON.stringify(await apps(A)));
   // 2. two tabs: tab B open, tab A adds a role via the app's own Add form, B must not revert it
   const B = await open(false);
   await A.evaluate(async () => { /* add through the server like the Add form */ });
-  await A.click('nav.tabs [data-v="board"]');
-  const added = await A.evaluate(async () => { const f = document.querySelector("#addRoleBtn") || [...document.querySelectorAll("button")].find((x) => /Add a role/.test(x.textContent)); f.click(); await new Promise((r) => setTimeout(r, 200)); document.querySelector("#aCo").value = "TabACo"; document.querySelector("#aRole").value = "PM"; const save = [...document.querySelectorAll("button")].find((x) => /^Add to board$/i.test(x.textContent.trim())); save?.click(); return !!save; });
+  await A.click('.topnav [data-go="jobs"]');
+  const added = await A.evaluate(async () => { const f = document.querySelector("#addRoleBtn") || [...document.querySelectorAll("button")].find((x) => /^Track a job without a check$/.test(x.textContent)); f.click(); await new Promise((r) => setTimeout(r, 200)); document.querySelector("#aCo").value = "TabACo"; document.querySelector("#aRole").value = "PM"; const save = [...document.querySelectorAll("button")].find((x) => /^Add it$/i.test(x.textContent.trim())); save?.click(); return !!save; });
   await A.waitForTimeout(1500);
   ok(added && (await apps(A)).includes("TabACo"), "tab A's added role is saved: " + JSON.stringify(await apps(A)));
   await B.waitForTimeout(800);
-  await B.click('nav.tabs [data-v="board"]'); await B.waitForTimeout(300);
-  ok(/TabACo/.test(await B.textContent("#v-board")), "tab B picked up tab A's role without a reload");
+  await B.click('.topnav [data-go="jobs"]'); await B.waitForTimeout(300);
+  ok(/TabACo/.test(await B.textContent("#v-jobs")), "tab B picked up tab A's role without a reload");
   // B now makes its own change: must keep A's role
-  await B.evaluate(() => { const x = [...document.querySelectorAll("button")].find((y) => /Add a role/.test(y.textContent)); x.click(); });
+  await B.evaluate(() => { const x = [...document.querySelectorAll("button")].find((y) => /^Track a job without a check$/.test(y.textContent)); x.click(); });
   await B.waitForTimeout(200);
-  await B.evaluate(() => { document.querySelector("#aCo").value = "TabBCo"; document.querySelector("#aRole").value = "PM"; [...document.querySelectorAll("button")].find((x) => /^Add to board$/i.test(x.textContent.trim()))?.click(); });
+  await B.evaluate(() => { document.querySelector("#aCo").value = "TabBCo"; document.querySelector("#aRole").value = "PM"; [...document.querySelectorAll("button")].find((x) => /^Add it$/i.test(x.textContent.trim()))?.click(); });
   await B.waitForTimeout(1500);
   ok(JSON.stringify((await apps(B)).sort()) === JSON.stringify(["AcmeCorp", "TabACo", "TabBCo"]), "after B's change the account has all three: " + JSON.stringify(await apps(B)));
   // 3. bad import changes nothing
-  await B.click('nav.tabs [data-v="history"]'); await B.click("#importBtn"); await B.fill("#mText", JSON.stringify({ pipeline: { applications: "x" } })); await B.click("#mYes"); await B.waitForTimeout(1200);
+  await B.click('.topnav [data-go="you"]'); await B.click("#importBtn"); await B.fill("#mText", JSON.stringify({ pipeline: { applications: "x" } })); await B.click("#mYes"); await B.waitForTimeout(1200);
   ok(JSON.stringify((await apps(B)).sort()) === JSON.stringify(["AcmeCorp", "TabACo", "TabBCo"]), "bad import changed nothing");
   // 4. reload after another tab's save (same rev, other tab's id): no false toast, no conflict, and a role added
   //    before that first snapshot lands is still saved
   const OLD = { "data/users/u1/cc-data": { ...SEED["data/users/u1/cc-data"], by: "oldtab" } };
   const c2 = await b.newContext();
   const R = await open(false, 2500, OLD, c2);
-  await R.click('nav.tabs [data-v="board"]');
-  await R.evaluate(() => { [...document.querySelectorAll("button")].find((y) => /Add a role/.test(y.textContent)).click(); });
+  await R.click('.topnav [data-go="jobs"]');
+  await R.evaluate(() => { [...document.querySelectorAll("button")].find((y) => /^Track a job without a check$/.test(y.textContent)).click(); });
   await R.waitForTimeout(200);
-  await R.evaluate(() => { document.querySelector("#aCo").value = "ReloadCo"; document.querySelector("#aRole").value = "PM"; [...document.querySelectorAll("button")].find((x) => /^Add to board$/i.test(x.textContent.trim()))?.click(); });
+  await R.evaluate(() => { document.querySelector("#aCo").value = "ReloadCo"; document.querySelector("#aRole").value = "PM"; [...document.querySelectorAll("button")].find((x) => /^Add it$/i.test(x.textContent.trim()))?.click(); });
   await R.waitForTimeout(3500);
   const body = await R.innerText("body");
   ok(!/another tab or device/.test(body), "reload: no 'another tab' toast or conflict");
@@ -66,20 +66,20 @@ const apps = (p) => p.evaluate(() => (window.__mem["data/users/u1/cc-data"]?.v?.
   // 5. new user: first save writes a numeric rev
   const c3 = await b.newContext();
   const N = await open(false, 300, {}, c3);
-  await N.click('nav.tabs [data-v="board"]');
-  await N.evaluate(() => { [...document.querySelectorAll("button")].find((y) => /Add a role/.test(y.textContent)).click(); });
+  await N.click('.topnav [data-go="jobs"]');
+  await N.evaluate(() => { [...document.querySelectorAll("button")].find((y) => /^Track a job without a check$/.test(y.textContent)).click(); });
   await N.waitForTimeout(200);
-  await N.evaluate(() => { document.querySelector("#aCo").value = "NewCo"; document.querySelector("#aRole").value = "PM"; [...document.querySelectorAll("button")].find((x) => /^Add to board$/i.test(x.textContent.trim()))?.click(); });
+  await N.evaluate(() => { document.querySelector("#aCo").value = "NewCo"; document.querySelector("#aRole").value = "PM"; [...document.querySelectorAll("button")].find((x) => /^Add it$/i.test(x.textContent.trim()))?.click(); });
   await N.waitForTimeout(2000);
   ok((await N.evaluate(() => window.__mem["data/users/u1/cc-data"]?.rev)) === 1, "new user: first save writes rev 1: " + (await N.evaluate(() => window.__mem["data/users/u1/cc-data"]?.rev)));
   // 6. a card saved under an earlier version (no Keep it, source "made") survives the next save
   const CARDSEED = { "data/users/u1/cc-data": { ...SEED["data/users/u1/cc-data"], v: { ...SEED["data/users/u1/cc-data"].v, card: { text: "Career Compass card · updated 2026-12-01\nMe: PM", source: "made", at: "2026-12-01T00:00:00Z" } } } };
   const c4 = await b.newContext();
   const K = await open(false, 300, CARDSEED, c4);
-  await K.click('nav.tabs [data-v="board"]');
-  await K.evaluate(() => { [...document.querySelectorAll("button")].find((y) => /Add a role/.test(y.textContent)).click(); });
+  await K.click('.topnav [data-go="jobs"]');
+  await K.evaluate(() => { [...document.querySelectorAll("button")].find((y) => /^Track a job without a check$/.test(y.textContent)).click(); });
   await K.waitForTimeout(200);
-  await K.evaluate(() => { document.querySelector("#aCo").value = "CardCo"; document.querySelector("#aRole").value = "PM"; [...document.querySelectorAll("button")].find((x) => /^Add to board$/i.test(x.textContent.trim()))?.click(); });
+  await K.evaluate(() => { document.querySelector("#aCo").value = "CardCo"; document.querySelector("#aRole").value = "PM"; [...document.querySelectorAll("button")].find((x) => /^Add it$/i.test(x.textContent.trim()))?.click(); });
   await K.waitForTimeout(2000);
   const kc = await K.evaluate(() => window.__mem["data/users/u1/cc-data"]?.v?.card);
   ok(kc && /Me: PM/.test(kc.text) && (await apps(K)).includes("CardCo"), "existing saved card kept after the next save: " + JSON.stringify(kc && kc.text));
@@ -90,7 +90,7 @@ const apps = (p) => p.evaluate(() => (window.__mem["data/users/u1/cc-data"]?.v?.
   await L.waitForTimeout(2500);
   const lc = await L.evaluate(() => window.__mem["data/users/u1/cc-data"]?.v?.card);
   ok(lc && /Legacy PM/.test(lc.text), "legacy string card migrated and kept: " + JSON.stringify(lc));
-  await L.click('nav.tabs [data-v="history"]'); await L.waitForTimeout(300);
+  await L.click('.topnav [data-go="you"]'); await L.waitForTimeout(300);
   ok(/Legacy PM/.test(await L.innerText("#cardView")), "legacy card shows under Your card");
   console.log("ERRORS", errs, "\n" + fail + " failed"); srv.close(); await b.close();
 })();

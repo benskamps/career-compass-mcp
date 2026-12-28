@@ -46,13 +46,8 @@ header.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1
 .brand{display:flex;align-items:center;gap:10px;margin-right:auto;text-decoration:none;color:var(--ink)}
 .brand b{font-family:var(--sans);font-size:21px;font-weight:800}
 .brand small{color:var(--soft);font-size:13px}
-nav.tabs{display:flex;gap:4px;flex-wrap:wrap}
-nav.tabs button{border:0;background:none;padding:10px 12px;border-radius:0;min-height:44px;color:var(--soft);font-weight:600}
-nav.tabs button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 -5px var(--hl)}
-nav.tabs .n{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--rust);color:var(--onrust);font-size:12px;line-height:20px}
 .save{font-size:13px;color:var(--soft);display:flex;align-items:center;gap:6px}
 .save i{width:8px;height:8px;border-radius:50%;background:var(--olive);display:inline-block}
-.save.warn i{background:var(--soft)}.save.bad i{background:var(--gold)}
 main{padding-bottom:40px}
 section.view{display:none}section.view.on{display:block}
 .btn{border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:6px;padding:10px 18px;min-height:44px;font-weight:600}
@@ -65,10 +60,6 @@ textarea,input[type=text],input[type=date],select{width:100%;background:var(--pa
 textarea{resize:vertical;line-height:1.45}
 label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .muted{color:var(--soft)}.small{font-size:14px}
-/* start */
-.hero{padding:clamp(24px,4vw,44px) 0 10px}
-.hero p.lede{font-size:18px;color:var(--soft);max-width:62ch;margin:12px 0 0}
-.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:22px}
 .sheet{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:18px 20px;position:relative}
 .sheet h3{display:flex;align-items:center;gap:8px}
 .sheet h3 .num{width:26px;height:26px;border-radius:50%;background:var(--rust);color:var(--onrust);font:600 14px/26px var(--sans);text-align:center}
@@ -77,24 +68,17 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .sheet.drop{outline:3px dashed var(--rust);outline-offset:-6px}
 .chipfile{display:inline-flex;gap:6px;align-items:center;background:var(--olivebg);color:var(--olive);border-radius:999px;padding:4px 10px;font-size:14px}
 .chipfile button{border:0;background:none;color:inherit;min-height:28px}
-.go{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:18px 0 6px}
-.saved-note{background:var(--olivebg);border-radius:6px;padding:12px 14px;margin-top:10px}
-.more{margin-top:34px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chip{border:1px solid var(--rule);background:var(--paper);border-radius:999px;padding:8px 14px;min-height:40px;font-size:15px}
 .chip:hover{border-color:var(--rust)}
 .chip[aria-pressed=true]{background:var(--rust);color:var(--onrust);border-color:var(--rust)}
-.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:14px}
-.tile{text-align:left;border:1px solid var(--rule);background:var(--paper);border-radius:8px;padding:12px 14px;min-height:44px}
-.tile b{display:block;font-size:16px}.tile span{display:block;color:var(--soft);font-size:14px;line-height:1.35;margin-top:2px}
-.tile:hover{border-color:var(--rust)}
 /* chat */
-.thread{display:flex;flex-direction:column;gap:16px;padding:20px 0 240px}
+.thread{display:flex;flex-direction:column;gap:16px}
 .msg{max-width:780px}
 .msg.user{align-self:flex-end;background:var(--sunk);border-radius:8px 14px 4px 14px;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.user .cmd{display:inline-block;background:var(--rust);color:var(--onrust);border-radius:6px;padding:0 8px;font-size:13px;margin-right:6px;white-space:nowrap}
 .msg.user .att{display:block;font-size:13px;color:var(--soft);margin-top:4px}
-.msg.bot{align-self:stretch;max-width:860px;scroll-margin-top:96px}
+.msg.bot{align-self:stretch;max-width:860px;scroll-margin-top:12px}
 .msg.bot .who{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;color:var(--soft);margin-bottom:4px}
 .md>*:first-child{margin-top:0}.md p,.md ul,.md ol,.md table,.md pre,.md blockquote{margin:0 0 12px}
 .md h1,.md h2,.md h3,.md h4{margin:18px 0 8px;font-size:19px}
@@ -127,7 +111,7 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
 @keyframes b{0%,100%{opacity:.25}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-.composer{position:fixed;left:0;right:0;bottom:0;z-index:15;background:linear-gradient(transparent,var(--bg) 24px);padding:24px 0 12px}
+.composer{border-top:1px solid var(--rule);padding:12px 16px max(12px,env(safe-area-inset-bottom));background:var(--bg)}
 .composer .box{background:var(--paper);border:2px solid var(--ink);border-radius:8px;padding:8px;box-shadow:0 10px 30px -20px rgba(0,0,0,.5)}
 .composer textarea{border:0;background:transparent;min-height:52px;max-height:40vh;padding:8px}
 .composer .tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -136,31 +120,13 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .iconbtn.live{background:var(--rust);color:var(--onrust);border-color:var(--rust)}
 .pill{display:inline-flex;align-items:center;gap:4px;background:var(--rust);color:var(--onrust);border-radius:999px;padding:2px 4px 2px 10px;font-size:14px}
 .pill button{border:0;background:none;color:inherit;min-width:28px;min-height:28px}
-.minichips{display:flex;gap:6px;overflow-x:auto;padding:0 0 8px;scrollbar-width:thin}
-.minichips .chip{flex:none;font-size:14px;min-height:36px;padding:6px 12px}
-/* board */
-.boardhead{display:flex;gap:12px;align-items:end;justify-content:space-between;flex-wrap:wrap;padding:26px 0 14px}
-.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
-.col{background:var(--sunk);border-radius:8px;padding:10px;min-height:120px}
-.col h3{font-size:15px;font-family:var(--sans);display:flex;justify-content:space-between;margin:2px 4px 8px}
-.card{display:block;width:100%;text-align:left;background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:10px;margin-bottom:8px}
-.card b{display:block}.card span{display:block;font-size:14px;color:var(--soft)}
-.card .due{color:var(--rustink);font-weight:600}
-.badges{display:flex!important;flex-wrap:wrap;gap:4px;margin-top:6px}
-.badge{display:inline-block;font-size:13px;font-weight:600;line-height:1.3;border-radius:999px;padding:2px 8px;border:1px solid var(--rule);background:var(--paper);color:var(--ink)}
-.badge.due{background:var(--hl);border-color:#17181c;color:#17181c}
-.badge.soon{background:var(--rustbg);border-color:var(--rust);color:var(--ink)}
-.badge.quiet{background:var(--goldbg);border-color:var(--gold);color:var(--ink)}
+.minichips{display:grid;gap:8px}.minichips[hidden]{display:none}
+.minichips .chip{text-align:left;border-radius:6px;min-height:44px}
 .drawer h3:focus{outline:none}
 .drawer{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:16px;margin:14px 0}
 .drawer .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
 .drawer .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .empty{background:var(--paper);border:1px dashed var(--rule);border-radius:8px;padding:22px;text-align:center;color:var(--soft)}
-/* today */
-.today{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;padding-top:26px}
-.panel{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:18px}
-.stat{display:flex;justify-content:space-between;border-bottom:1px solid var(--rule);padding:8px 0}
-.stat b{font-variant-numeric:tabular-nums}
 /* history */
 .hist{display:grid;gap:12px;padding-top:22px}
 .hist details{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:12px 14px}
@@ -175,9 +141,6 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .cardsheet dt{font-weight:600;color:var(--soft)}.cardsheet dd{margin:0;overflow-wrap:anywhere}
 .cardsheet ul{margin:0;padding-left:18px}.cardsheet p{margin:4px 0 0}
 .cardview .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-/* reminders on Today */
-.remind{border-top:1px solid var(--rule);padding:10px 0}
-.remind .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 /* compare postings */
 .cmp{display:grid;gap:10px;margin-top:8px}
 .cmp .one{position:relative}
@@ -188,16 +151,13 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .modal .in.wide{max-width:720px}
 .modal h3{margin-bottom:6px}
 .needle{transform-origin:16px 16px;transition:transform .9s cubic-bezier(.3,1.6,.5,1)}
-@media (max-width:760px){.pair,.today{grid-template-columns:minmax(0,1fr)}.sheet textarea{min-height:150px}}
+@media (max-width:760px){.pair{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:480px){.cardsheet dl{grid-template-columns:minmax(0,1fr)}.cardsheet dt{margin-top:4px}.modal{padding:8px}.modal .in{padding:14px}}
-@media (max-width:600px){header.top{position:static}.minichips{display:none}nav.tabs button{padding:8px 10px}.brand small{display:none}.save span{display:none}.hero{padding-top:14px}.hero h1{font-size:30px}.hero p.lede{font-size:16px}.sheet textarea{min-height:108px}.go{position:sticky;bottom:0;z-index:5;background:var(--paper);padding:10px 0;margin:0;box-shadow:0 -8px 12px -8px rgba(0,0,0,.12)}}
 /* Phones: keep the pinned composer and the Keep ask from covering half the screen. */
 #keepAskInline .keepask{margin:4px 0 12px}
 .fitex{margin:14px 0 0}.fitex .row{margin-top:10px}
 @media (max-width:600px){.composer{padding:16px 0 max(8px,env(safe-area-inset-bottom))}.composer textarea{min-height:40px;max-height:28vh;padding:6px 8px}.keepask{font-size:13px;line-height:1.35;padding:8px 10px;margin-bottom:6px}.keepask .acts{width:100%}.keepask .acts .btn{flex:1}}
 .shop{margin:16px 0 4px;padding:18px 20px;border:1px solid var(--rule);border-radius:8px;background:var(--sunk)}.shop h2{font-size:24px}.shop p{max-width:70ch}.shop-sample{margin-top:12px;padding:12px 14px;border-radius:6px;background:var(--paper);border:1px solid var(--rule)}.shop-sample summary{cursor:pointer;font-weight:600}
-body.shopmode .go{position:static;box-shadow:none}
-.resume-chat{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 0;padding:10px 14px;border:1px solid var(--rule);border-radius:6px;background:var(--sunk)}
 /* privacy: link hosts, the keep-this-conversation ask, the privacy panel */
 .md .linkhost{color:var(--soft);font-size:.9em}
 .md a[data-long]{text-decoration-style:dotted}
@@ -223,19 +183,10 @@ body.shopmode .go{position:static;box-shadow:none}
 .hlh{background:linear-gradient(transparent 20%,var(--hl) 20%,var(--hl) 92%,transparent 92%);border-radius:0}
 :root[data-theme=dark] .hlh{background:var(--hl)}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .hlh{background:var(--hl)}}
 .gapt{color:var(--gap);text-decoration:underline dashed 1.5px;text-underline-offset:5px}
-/* first screen: headline beside a small marked sample */
-.hero.withproof{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:24px 56px;align-items:center}
 .proof{margin:0;font-size:16px}.proof ul{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--rule)}
 .proof li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:4px 20px;padding:10px 0;border-top:1px solid var(--rule);line-height:1.4}
 .proof li>:last-child{font-family:var(--read);font-size:17px}.proof li>.nap{font-family:inherit;font-size:15px}.proof b{font-weight:600}
 .proof figcaption{color:var(--soft);font-size:14px;margin-top:8px}
-/* the three moments, and the steps on a job's page: one shape */
-.moments,.steps{display:flex;gap:0;margin-top:14px;border-bottom:1px solid var(--rule)}
-.moments button,.steps button{flex:1 1 0;text-align:left;border:0;border-bottom:6px solid transparent;margin-bottom:-1px;background:none;border-radius:0;padding:10px 12px 8px;min-height:56px;color:var(--soft);line-height:1.25}
-.moments small,.steps small{display:block;font-size:14px;color:var(--soft)}.moments b,.steps b{font-size:18px;font-weight:600}
-.moments button:hover b,.steps button:hover b{color:var(--ink)}
-.moments button[aria-pressed=true],.steps [aria-current]{border-bottom-color:var(--hl);color:var(--ink)}
-.moments button[aria-pressed=true] b,.steps [aria-current] b{font-weight:800}
 :root .moments [data-moment][aria-pressed=true]{background:none}.steps button:disabled{opacity:.6;cursor:default}
 /* tools: form beside the live panel */
 .duo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;margin-top:22px;align-items:start}
@@ -277,9 +228,8 @@ body.shopmode .go{position:static;box-shadow:none}
 .tnotice{background:var(--sunk);border-radius:8px;padding:12px 14px;margin-top:12px}.tnotice.bad{background:var(--goldbg);color:var(--ink)}
 .setsum{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.log{display:grid;margin-top:10px}.log details{border-top:1px solid var(--rule);padding:10px 0}.log details[open]{display:grid;gap:8px}.log summary{cursor:pointer;font-weight:600;min-height:28px}
 .msg.bot .md blockquote{font-family:var(--read);font-size:18px}
-@media (max-width:860px){.duo,.hero.withproof{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:600px){.moments small{display:none}.moments button,.steps button{padding:8px 4px;min-height:48px}.moments b,.steps b{font-size:15px;line-height:1.15;display:block}.steps small{font-size:13px}.pairs,.checks{grid-template-columns:minmax(0,1fr)}.g2{gap:0 12px}.field.interview,.field.offer{margin-inline:calc(-1*max(4vw,14px));border-radius:0}.proof li{gap:2px;grid-template-columns:minmax(0,1fr)}.checks{gap:10px}}
-.hero.withproof .shop{grid-column:1/-1}.shop a{overflow-wrap:anywhere}
+@media (max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.steps>*{padding:8px 4px;min-height:48px}.steps b{font-size:15px;line-height:1.15;display:block}.steps small{font-size:13px}.pairs,.checks{grid-template-columns:minmax(0,1fr)}.g2{gap:0 12px}.field.interview,.field.offer{margin-inline:calc(-1*max(4vw,14px));border-radius:0}.proof li{gap:2px;grid-template-columns:minmax(0,1fr)}.checks{gap:10px}}
 /* the job's page: opens from a board card; the steps read the saved stage, they don't replace it */
 .jobhead{display:flex;gap:10px 24px;flex-wrap:wrap;align-items:end;justify-content:space-between;padding-top:28px}
 .jobhead h1{font-size:clamp(28px,4vw,44px)}.jobhead p{margin:8px 0 0;color:var(--soft)}
@@ -292,15 +242,9 @@ body.shopmode .go{position:static;box-shadow:none}
 .beside{display:grid;gap:18px;padding-top:124px}.beside .btn{width:100%}.beside p{margin:0}
 .checkone{border:2px solid var(--gap);border-radius:8px;padding:14px 16px;display:grid;gap:10px}.checkone h3{color:var(--gap)}.checkone .acts{display:flex;gap:8px;flex-wrap:wrap}.checkone .btn{width:auto}
 @media (max-width:860px){.arrived{grid-template-columns:minmax(0,1fr);margin-inline:0}.beside{padding-top:0}}
-@media (max-width:600px){nav.tabs{gap:0}nav.tabs button{padding:8px 7px;font-size:15px}.steps small{display:none}}
-/* on a phone, a live interview or call moves up to the headline */
-@media (max-width:860px){#m-interview:has(#ivForm[hidden]) .lede,#m-offer:has(#ofForm[hidden]) .lede{display:none}}
-/* the job's page takes the board's place while it's open */
-#v-board.jobopen>.boardhead,#v-board.jobopen>.cols,#v-board.jobopen>#addForm{display:none}
-#v-board>#drawer{background:none;border:0;border-radius:0;padding:14px 0 0;margin:0}#drawer .jobhead{padding-top:8px}#drawer h1:focus,#jobStep:focus,.arrive h2:focus,.wrote h2:focus{outline:none}
+@media (max-width:600px){.steps small{display:none}}
 .jobstep.field.fit{border-top:0;margin-top:0;padding-top:22px}.jobstep .arrive{margin-top:0}
-/* on Home the arriving résumé carries the yellow, so the verdict above it goes plain */
-.dial.v-strong:has(+#fitCv .arrive){background:none;color:inherit;padding:0}.dial.v-strong:has(+#fitCv .arrive) .asks i.meets{background:var(--hl)}
+
 .jobstep ul:not(.reqs){margin:6px 0 0;padding-left:20px}
 .jobstep .facts,.jobrec .facts{list-style:none;padding:0!important;max-width:420px}.facts li{display:flex;justify-content:space-between;gap:20px;padding:8px 0;border-top:1px solid var(--rule)}
 .jobrec{border-top:2px solid var(--ink);padding-top:20px;margin-top:30px}.jobrec h3{margin-top:18px}
@@ -308,85 +252,193 @@ body.shopmode .go{position:static;box-shadow:none}
 .paper .when{font-size:15px;color:#50545c}.paper .gapt,.paper h4.gapt{color:#b3340c}.said{font-family:var(--read);font-size:17px}.beside a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.beside .link{justify-self:start}
 @media (max-width:860px){.arrived.plain .beside{padding-top:0}}
 .v-strong .asks i.missing,.v-strong .asks i.unclear{border-color:var(--hlink)}
-@media (max-width:600px){.bar nav.tabs{order:1;width:100%}}
+/* ── Round 2: three places, two actions, one next step. Add after the existing style block. ── */
+/* shell */
+.topnav{display:flex;gap:2px;margin-right:auto;margin-left:20px}.topnav a{display:flex;align-items:center;min-height:44px;padding:0 14px;color:var(--soft);font-weight:600;text-decoration:none}
+.topnav a:hover{color:var(--ink)}.topnav a[aria-current]{color:var(--ink);box-shadow:inset 0 -5px var(--hl)}
+.bar .brand{margin-right:0}.bar .btn{min-height:44px;padding:8px 16px}
+.bar .btn,.bar .brand b{white-space:nowrap}.page a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none}
+.bottombar{display:none}
+.page{padding:clamp(28px,5vw,60px) 0 64px;outline:none}.page h1{outline:none}
+.crumb{display:inline-flex;align-items:center;min-height:44px;margin-top:-18px}
+/* the one next step: it is the headline */
+.lead{display:grid;gap:14px;max-width:820px}.lead h1{font-size:clamp(34px,5.4vw,62px);line-height:1.02}.lead p{margin:0;font-size:19px;line-height:1.45;color:var(--soft);max-width:56ch}
+.lead .acts,.loop .acts,.kept .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.lead .acts{margin-top:8px}
+/* on a job's page the same thing, one size down */
+.lead.onjob{background:var(--sunk);border-radius:8px;padding:18px 20px;max-width:none;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;align-items:center;margin-top:22px}
+.lead.onjob h2{font-size:20px}.lead.onjob p{font-size:16px;grid-column:1}.lead.onjob .acts{grid-column:2;grid-row:1/span 2;margin:0}
+.lead.quiet h2{font-weight:600}
+/* loops: a question and its answers, closed where it stands */
+.loops{margin-top:clamp(40px,6vw,72px)}.loops>h2,.easy>h2{font-size:22px;margin-bottom:6px}
+.loop{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 28px;align-items:center;padding:18px 0;border-top:1px solid var(--rule)}
+.loop h3{font-size:19px;font-weight:600;line-height:1.3;letter-spacing:0}.loop p{margin:3px 0 0;color:var(--soft)}.loop .btn{min-height:44px}
+.loop .draft{grid-column:1/-1;background:var(--sunk);border-radius:8px;padding:16px 18px;display:grid;gap:12px}.loop .draft p{font-family:var(--read);font-size:18px;line-height:1.5;color:var(--ink);margin:0;max-width:62ch;white-space:pre-wrap}
+.loop.closed h3{font-weight:400;color:var(--soft)}.loop.closed{padding:12px 0}
+.more-loops{margin-top:4px}
+.allclear{border-top:1px solid var(--rule);padding:26px 0 0}.allclear p{margin:0;font-size:22px;font-weight:600;line-height:1.35;max-width:34ch}
+/* what needs nothing: said once, quietly */
+.easy{margin-top:clamp(36px,5vw,60px)}.easy ul{list-style:none;margin:0;padding:0}.easy li{padding:12px 0;border-top:1px solid var(--rule);display:flex;gap:4px 20px;flex-wrap:wrap;justify-content:space-between}.easy li span{color:var(--soft)}.easy a{color:var(--ink);font-weight:600}
+.weekline{margin-top:40px;color:var(--soft);display:flex;gap:4px 22px;flex-wrap:wrap;align-items:center}.weekline p{margin:0}
+/* first run: three ways in */
+.doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:34px;border-top:2px solid var(--ink)}
+.doors a{display:grid;gap:8px;align-content:start;padding:22px 22px 28px;color:var(--ink);text-decoration:none;border-bottom:6px solid transparent}.doors a+a{border-left:1px solid var(--rule)}
+.doors a:hover,.doors a:focus-visible{border-bottom-color:var(--hl)}.doors b{font-size:clamp(21px,2.4vw,27px);font-weight:800;letter-spacing:-.015em;line-height:1.12}.doors span{color:var(--soft);line-height:1.45}
+.seeit{margin-top:clamp(36px,5vw,56px);max-width:760px}.seeit h2{font-size:19px;margin-bottom:12px}
+/* the pipeline: a row a job, a column a step */
+.pagehead{display:flex;justify-content:space-between;align-items:end;gap:12px 24px;flex-wrap:wrap;margin-bottom:26px}.pagehead h1{font-size:clamp(32px,4.4vw,48px)}.pagehead .acts{display:flex;gap:10px;flex-wrap:wrap}
+.pipe{display:grid;gap:34px}.pipe h2{font-size:17px;margin-bottom:8px;display:flex;gap:8px}.pipe h2 span{color:var(--soft);font-weight:400}
+.pipe .row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,2fr);gap:8px 28px;padding:16px 0;border-top:1px solid var(--rule);align-items:center}
+.pipe .job{color:var(--ink);text-decoration:none;display:block;min-height:44px}.pipe .job b{display:block;font-size:19px;line-height:1.25}.pipe .job span{color:var(--soft)}.pipe .job:hover b{text-decoration:underline;text-underline-offset:4px}
+.track{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0}
+.track a{display:block;min-height:48px;padding:6px 10px;border-radius:4px;background:var(--sunk);color:var(--soft);text-decoration:none;font-size:14px;line-height:1.3}
+.track small{display:block;font-size:13px}.track b{font-weight:600}
+.track .done a{background:var(--hl);color:var(--hlink)}.track .now a{background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.track a:hover b{text-decoration:underline;text-underline-offset:3px}
+.pipe .todo{grid-column:1/-1;margin:-2px 0 0;color:var(--soft)}.pipe .todo b{color:var(--ink);font-weight:600}
+.pipe details summary{cursor:pointer;min-height:44px;font-weight:600;padding-top:10px}
+/* a draft job: open, not saved */
+.kept{display:flex;gap:10px 20px;flex-wrap:wrap;align-items:center;justify-content:space-between;border:2px solid var(--ink);border-radius:8px;padding:12px 16px;margin-top:18px}.kept p{margin:0}
+.record{border-top:1px solid var(--rule);margin-top:44px}.record summary{cursor:pointer;font-weight:600;min-height:52px;padding-top:14px}.record .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 16px;max-width:860px}.record .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.alsohere{margin-top:36px}.alsohere h3{margin-bottom:6px}.alsohere ul{list-style:none;margin:0;padding:0}.alsohere button{width:100%;text-align:left;border:0;border-top:1px solid var(--rule);background:none;padding:14px 0;min-height:48px;display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:2px 20px}.alsohere b{font-weight:600}.alsohere span{color:var(--soft)}.alsohere button:hover b{text-decoration:underline;text-underline-offset:4px}
+.onebox{max-width:760px;display:grid;gap:18px;margin-top:24px}.onebox textarea{min-height:200px}.onebox .acts{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center}
+/* Ask: beside the work, not instead of it */
+.askpanel{position:fixed;inset:0 0 0 auto;width:min(440px,100vw);z-index:40;background:var(--bg);border-left:1px solid var(--rule);display:grid;grid-template-rows:auto minmax(0,1fr) auto;box-shadow:-24px 0 48px -36px rgba(10,11,14,.6)}
+.askhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px 10px 20px;border-bottom:1px solid var(--rule)}.askpanel h2{font-size:18px;outline:none}
+.askpanel .say{overflow:auto;padding:20px;display:grid;gap:12px;align-content:start}.askpanel .say p{margin:0}.askpanel .say .chip{text-align:left;border-radius:6px;min-height:44px}
+.undo{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:45;width:max-content;max-width:calc(100vw - 24px);background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 8px 8px 18px;display:flex;gap:16px;align-items:center}.undo button{border:0;background:none;color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:4px;min-height:44px;padding:0 12px}
+/* the one flourish: the marker is drawn once, when a verdict lands */
+@media (prefers-reduced-motion:no-preference){.fresh .reqs li:has(.st.meets) div span{background:linear-gradient(var(--hl),var(--hl)) no-repeat 0 0/0 100%;animation:mark .5s ease-out forwards;color:var(--ink)}.fresh .reqs li:nth-child(2) div span{animation-delay:.35s!important}.fresh .reqs li:nth-child(3) div span{animation-delay:.7s!important}.fresh .reqs li:nth-child(n+4) div span{animation-delay:1.05s!important}}
+@keyframes mark{to{background-size:100% 100%;color:var(--hlink)}}
+@media (max-width:860px){.pipe .row{grid-template-columns:minmax(0,1fr)}.lead.onjob{grid-template-columns:minmax(0,1fr)}.lead.onjob .acts{grid-column:1;grid-row:auto;margin-top:10px}.loop{grid-template-columns:minmax(0,1fr)}.loop .acts{margin-top:6px}}
+@media (max-width:600px){
+.topnav,.bar .askbtn,.brand small{display:none}.bar{flex-wrap:nowrap;justify-content:space-between}.brand b{font-size:18px}.bar{gap:8px}.bar .btn{padding:8px 13px}.loop .acts .btn{flex:1 1 auto;padding:8px 12px}
+body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+.bottombar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid var(--rule);padding-bottom:env(safe-area-inset-bottom)}
+.bottombar>*{display:grid;place-items:center;min-height:60px;border:0;background:none;color:var(--soft);font-weight:600;font-size:15px;text-decoration:none}.bottombar [aria-current]{color:var(--ink);box-shadow:inset 0 5px var(--hl)}
+.undo{bottom:calc(76px + env(safe-area-inset-bottom))}
+.doors{grid-template-columns:minmax(0,1fr)}.doors a{padding:18px 0 20px;border-bottom:1px solid var(--rule)}.doors a+a{border-left:0}
+.lead .acts .btn{flex:1 1 auto}.track a{padding:6px 7px}.record .g{grid-template-columns:minmax(0,1fr)}.alsohere button{grid-template-columns:minmax(0,1fr)}
+.askpanel{width:100vw;border-left:0}.steps b{font-size:16px}.steps>*{flex:1 1 auto!important}
+}
+/* the steps on a job, as links */
+.steps{display:flex;margin-top:22px;border-bottom:1px solid var(--rule)}.steps a{flex:1 1 0;border-bottom:6px solid transparent;margin-bottom:-1px;padding:10px 12px 8px;min-height:56px;color:var(--soft);line-height:1.25;text-decoration:none}
+.steps small{display:block;font-size:14px;color:var(--soft)}.steps b{font-size:18px;font-weight:600}.steps a:hover b{color:var(--ink)}.steps [aria-current]{border-bottom-color:var(--hl);color:var(--ink)}.steps [aria-current] b{font-weight:800}
+/* fitted to the working page */
+.skip{position:absolute;left:12px;top:-80px;z-index:60;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:6px}.skip:focus{top:8px}
+section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:focus,.loop h3:focus,.allclear:focus,.arrive h2:focus,.wrote h2:focus,#jobStep:focus,.askhead h2:focus{outline:none}
+.n[data-count]{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--hl);color:var(--hlink);font:600 13px/20px var(--sans);text-align:center}.n[data-count][hidden],.save[hidden],.askpanel[hidden],.undo[hidden]{display:none}
+.acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#v-jobs.jobopen>.pagehead,#v-jobs.jobopen>.pipe{display:none}#drawer .jobhead{padding-top:0}#jobNow .loop{background:var(--sunk);border:0;border-radius:8px;padding:18px 20px;margin-top:22px}#jobNow .loop .draft{background:var(--bg)}
+.onebox .paste textarea{margin-top:4px}#sheetResume textarea{min-height:110px}.onebox p{margin:0}.paste .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}.paste.drop{outline:3px dashed var(--ink);outline-offset:6px}
+.justtrack{display:flex;gap:4px 16px;flex-wrap:wrap;align-items:center;margin-top:34px}.justtrack p{margin:0}
+.shop{margin-top:28px}.yours{margin-top:44px;border-top:2px solid var(--ink);padding-top:18px}.yours .privacy{border-top:0;margin-top:8px}
+#jobLive .duo{margin-top:6px}.record ul{padding-left:20px}.record>summary{display:flex;align-items:center;padding-top:0}
+.askhead{padding:10px 12px 10px 20px}.askhead h2{margin-right:auto}.askpanel .say{overscroll-behavior:contain}.about{background:var(--sunk);color:var(--ink)}
+@media (min-width:901px){body.askopen>main,body.askopen>header .wrap{margin-right:440px;margin-left:max(0px,calc((100vw - 1540px)/2));max-width:min(1100px,calc(100vw - 440px))}body.askopen .pipe .row,body.askopen .duo,body.askopen .doors,body.askopen .arrived,body.askopen .loop,body.askopen .pairs{grid-template-columns:minmax(0,1fr)}body.askopen .beside{padding-top:0}}
+@media (max-width:900px){.askpanel{width:100vw;border-left:0}}
+@media (max-width:600px){.lead.onjob .acts .btn{flex:0 1 auto}.steps b{font-size:15px}.bottombar .n{position:absolute;margin:-26px 0 0 44px}.track small{font-size:13px}}
+.bar a.btn{text-decoration:none}.starthint{font-weight:600}.starthint:empty{display:none}
+@media (max-width:600px){.steps>*{flex:1 1 0!important;padding-inline:6px}.track small,.steps small{font-size:13px;line-height:1.3}.track a{padding-inline:6px}.bottombar .n{margin:-26px 0 0 68px}}
 </style>
 </head>
 <body>
+<a class="skip" href="#main" id="skip">Skip to the page</a>
 <header class="top"><div class="wrap bar">
-  <a class="brand" href="#home" aria-label="Career Compass home">
+  <a class="brand" href="#today" data-go="today" aria-label="Career Compass, go to Today">
     <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="#ffe45c" stroke="#17181c" stroke-width="2"/><g class="needle" id="needle"><path d="M16 4.5 L19.8 16 L16 27.5 L12.2 16Z" fill="#17181c"/></g></svg>
-    <b>Career Compass</b><small>v__CC_VERSION__</small>
+    <b>Career Compass</b>
   </a>
-  <nav class="tabs" role="tablist" aria-label="Sections">
-    <button role="tab" id="tab-home" aria-controls="v-home" data-v="home" aria-selected="true">Home</button>
-    <button role="tab" id="tab-ask" aria-controls="v-ask" data-v="ask" aria-selected="false" tabindex="-1">Ask</button>
-    <button role="tab" id="tab-today" aria-controls="v-today" data-v="today" aria-selected="false" tabindex="-1">Today<span class="n" id="todayN" hidden></span></button>
-    <button role="tab" id="tab-board" aria-controls="v-board" data-v="board" aria-selected="false" tabindex="-1">Board</button>
-    <button role="tab" id="tab-history" aria-controls="v-history" data-v="history" aria-selected="false" tabindex="-1">Your history</button>
+  <nav class="topnav" aria-label="Main">
+    <a href="#today" data-go="today">Today<span class="n" data-count hidden></span></a>
+    <a href="#jobs" data-go="jobs">Jobs</a>
+    <a href="#you" data-go="you">You</a>
   </nav>
-  <div class="save warn" id="saveState" title="Where your data is kept"><i></i><span>Loading</span></div>
+  <div class="save bad" id="saveState" role="status" hidden><i></i><span></span></div>
+  <button class="btn ghost askbtn" id="askBtn" aria-expanded="false" aria-controls="ask">Ask</button>
+  <a class="btn" href="#new" data-go="new">Add a job</a>
 </div></header>
 
-<main class="wrap">
-<div id="askNotice" class="err notice" role="alert" hidden></div>
-<section class="view on" id="v-home" role="tabpanel" aria-labelledby="tab-home">
-  <div class="resume-chat" id="resumeChat" hidden><span>Your last conversation is saved.</span><button class="btn ghost small" id="resumeChatBtn">Pick up where you left off</button></div>
-  <div class="moments" role="group" aria-label="Where are you with this job?">
-    <button data-moment="fit" aria-pressed="true"><small>Before you apply</small><b>Check my fit</b></button>
-    <button data-moment="interview" aria-pressed="false"><small>Before the interview</small><b>Practice it</b></button>
-    <button data-moment="offer" aria-pressed="false"><small>Before you say yes</small><b>Rehearse the offer</b></button>
-  </div>
-  <div class="shop" id="shop" hidden>
+<main class="wrap" id="main" tabindex="-1">
+<section class="view page on" id="v-today">
+  <div id="welcome">
+    <section class="lead"><h1 tabindex="-1">Where are you with your job search?</h1><p>Start with one job. Claude reads it against what you've really done, and stays with it until you have an answer.</p></section>
+    <nav class="doors" aria-label="Ways to start">
+      <a href="#new" data-go="new"><b>I found a job</b><span>Find out if you fit, and get the résumé if you do.</span></a>
+      <a href="#job/draft/interview" data-go="job/draft/interview" data-start="interviewing"><b>I have an interview</b><span>Practice it out loud, one question at a time.</span></a>
+      <a href="#job/draft/offer" data-go="job/draft/offer" data-start="offer"><b>I have an offer</b><span>Weigh it, then rehearse asking for more.</span></a>
+    </nav>
+    <div class="shop" id="shop" hidden>
     <h2>Make your own copy to use it with your Claude</h2>
     <p>This shared page can't ask Claude. Choose <b>Make your own</b> (or <b>Duplicate</b>) at the top of this page. Your copy is private to you, starts empty, and nobody else sees your résumé, including whoever shared this link. Until then, look around: every tool here shows a sample.</p>
     <p class="muted small">The original is <a href="https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM">claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM</a>. A copy someone else changed may not work the same way.</p>
   </div>
-
-  <div id="m-fit">
-    <div class="hero withproof">
-      <div><h1>Know <span class="hlh">if you fit</span> before you apply</h1>
-      <p class="lede">Paste your résumé and one job. In about half a minute you get an honest verdict, what your history proves, and the two gaps to fix first. Nothing is sent or applied for on your behalf.</p></div>
+    <section class="seeit"><h2>What a check looks like: what they ask for, beside what you've done</h2>
       <figure class="proof" id="proofSample"><ul>
         <li><b>Vendor and procurement management</b><span><span class="hl">Cut tool procurement from 9 months to 6 weeks</span></span></li>
         <li><b>Data-driven process improvement</b><span><span class="hl">Grew on-time delivery from 81% to 97.3%</span></span></li>
         <li><b class="gapt">Payer contracts</b><span class="nap">Not in the résumé, so Claude tells you how to handle it.</span></li></ul>
         <figcaption>Sample: what a posting asks for, beside the line that proves it.</figcaption></figure>
-    </div>
-    <div class="pair">
-      <div class="sheet" id="sheetResume">
-        <h3><span class="num">1</span> Your résumé</h3>
-        <div id="resumeSaved" class="saved-note" hidden></div>
-        <textarea id="resumeText" placeholder="Paste your résumé or LinkedIn experience here, or attach a PDF or Word file." aria-label="Your résumé"></textarea>
-        <div class="row"><button class="btn ghost small" data-attach="resume">Attach a file</button><span class="muted small">PDF, Word, text or a screenshot</span><span id="resumeFiles"></span></div>
-        <div id="resumeErr" class="fileerr" hidden></div>
-      </div>
-      <div class="sheet" id="sheetPosting">
-        <h3><span class="num">2</span> The job posting</h3>
-        <textarea id="postingText" placeholder="Paste the full job posting. A link alone won't work here, so copy the posting's text." aria-label="The job posting"></textarea>
+    </section>
+    <p class="muted small privline">Nothing is saved unless you say so. Nothing is ever sent or applied for on your behalf.</p>
+  </div>
+  <div id="day" hidden>
+    <div id="plan"></div>
+    <div class="weekline"><p id="weekLine"></p><button class="link" id="weekBtn">Review my week</button><button class="link" id="icsBtn">Add dates to my calendar</button><button class="link" id="sweepBtn">Check my inbox for replies</button></div>
+    <p class="muted small" id="icsNote" role="status"></p>
+  </div>
+</section>
+
+<section class="view page" id="v-new">
+  <section class="lead"><h1 tabindex="-1">Paste the job.</h1><p>Claude takes the company and title from it, and checks it against your history.</p></section>
+  <div class="onebox">
+      <div class="paste" id="sheetPosting">
+        <label class="f" for="postingText">The posting</label>
+        <textarea id="postingText" rows="8" placeholder="Paste the full job posting. A link alone won't work here, so copy the posting's text."></textarea>
         <div class="row"><button class="btn ghost small" data-attach="posting">Attach a file</button><span id="postingFiles"></span></div>
         <div id="postingErr" class="fileerr" hidden></div>
       </div>
-    </div>
-    <div class="go">
-      <button class="btn rust" id="checkFit">Check my fit</button>
-      <button class="btn ghost" id="compareBtn">Compare 2 to 5 postings</button>
-      <button class="link" id="sampleBtn" aria-expanded="false" aria-controls="fitOut">See an example</button>
-      <span class="muted small" id="startHint" role="status"></span>
-    </div>
-    <div id="fitNotice" class="tnotice" hidden></div>
-    <section id="fitOut" class="field fit" aria-labelledby="fitTitle" hidden></section>
-    <p class="muted small privline">Your résumé and the posting go only to Claude, to answer you. Nothing is saved unless you say so, and you can delete everything under Your history.</p>
+      <div class="paste" id="sheetResume">
+        <label class="f" for="resumeText">Your résumé</label>
+        <textarea id="resumeText" rows="5" placeholder="Paste your résumé or LinkedIn experience here, or attach a PDF or Word file."></textarea>
+        <div class="row"><button class="btn ghost small" data-attach="resume">Attach a file</button><span class="muted small">PDF, Word, text or a screenshot</span><span id="resumeFiles"></span></div>
+        <div id="resumeErr" class="fileerr" hidden></div>
+      </div>
+      <p class="muted" id="resumeSaved" hidden><span id="resumeWho"></span> <button class="link" id="otherCv">Use a different résumé</button></p>
+    <p class="starthint" id="startHint" role="status"></p>
+    <div class="acts"><button class="btn" id="checkFit">Check my fit</button><button class="btn ghost" id="compareBtn">Compare 2 to 5 postings</button><button class="link" id="sampleBtn" aria-expanded="false" aria-controls="sampleFit">See an example</button></div>
+    <p class="muted small">What you paste goes only to Claude, to answer you. Nothing is saved until you keep the job.</p>
   </div>
+  <section class="field fit" id="sampleFit" aria-label="Example" hidden></section>
+  <div class="justtrack"><p class="muted">Already applied, or just want it on the list?</p><button class="link" id="addRole" aria-expanded="false" aria-controls="addForm">Track a job without a check</button></div>
+  <div id="addForm" class="drawer" hidden></div>
+</section>
 
-  <div id="m-interview" hidden>
-    <div class="hero">
-      <h1>Practice the interview out loud.</h1>
-      <p class="lede">Claude plays the interviewer for your role and round: five questions, one at a time, honest feedback after each, and the follow-up a real interviewer would ask.</p>
-    </div>
+<section class="view page" id="v-jobs">
+  <div class="pagehead"><h1 tabindex="-1">Jobs</h1><div class="acts"><button class="btn ghost" id="rankBtn">Which first?</button><button class="btn ghost" data-act="find">Find roles</button></div></div>
+  <div class="pipe" id="cols"></div>
+  <div id="drawer" hidden role="region" aria-labelledby="drTitle">
+    <a class="crumb" href="#jobs" data-go="jobs" id="closeDr">Jobs</a>
+    <div class="jobhead"><div id="jobHead"></div></div>
+    <div id="jobNow"></div>
+    <nav class="steps" id="jobSteps" aria-label="Steps for this job"></nav>
+    <section class="field fit jobstep" id="jobStep" tabindex="-1"></section>
+    <div id="jobLive" hidden><button class="link" id="liveDone">Close practice</button></div>
+    <div id="jobRec"></div>
+  </div>
+</section>
+
+<section class="view page" id="v-you">
+  <div class="pagehead"><div><h1 tabindex="-1">You</h1><p class="muted">Everything Claude writes comes from here, or from what you tell it.</p></div></div>
+  <div class="hist"><div class="hist" id="hist"></div><div id="cardView"></div></div>
+  <div class="alsohere"><h3>From your history</h3><ul><li><button data-act="linkedin"><b>LinkedIn headline</b><span>A headline and About from your real work</span></button></li><li><button data-act="feedback"><b>Report a problem</b><span>With your details taken out. You choose whether to send it</span></button></li></ul></div>
+  <section class="yours" aria-labelledby="dataH"><h2 id="dataH">Privacy and your data</h2><p><span id="saveLine"></span>. <span class="muted">Career Compass v__CC_VERSION__</span></p><div class="acts"><button class="btn ghost small" id="exportBtn">Copy all as JSON</button><button class="btn ghost small" id="importBtn">Import</button><button class="btn ghost small" id="wipeBtn">Delete everything</button></div><div id="privacyPanel"></div></section>
+</section>
+
+<div id="toolHome" hidden>
+  <div id="m-interview">
     <div class="duo">
       <div class="sheet">
         <div id="ivForm">
-          <div id="ivJobs" hidden></div>
           <div class="g2"><div><label class="f" for="ivRole">Role</label><input type="text" id="ivRole" placeholder="Product Operations Manager"></div>
           <div><label class="f" for="ivCompany">Company (optional)</label><input type="text" id="ivCompany" placeholder="Company name"></div></div>
           <label class="f" for="ivRound">Round</label><select id="ivRound"><option>Recruiter screen</option><option selected>Hiring manager</option><option>Panel</option><option>Final round</option></select>
@@ -405,15 +457,10 @@ body.shopmode .go{position:static;box-shadow:none}
     </div>
   </div>
 
-  <div id="m-offer" hidden>
-    <div class="hero">
-      <h1>Rehearse the offer call.</h1>
-      <p class="lede">Make your counter out loud before the real call. Claude plays the recruiter with one pushback at a time, coaches each reply, and hands you the script you'll use.</p>
-    </div>
+  <div id="m-offer">
     <div class="duo">
       <div class="sheet">
         <div id="ofForm">
-          <div id="ofJobs" hidden></div>
           <div class="g2"><div><label class="f" for="ofCompany">Company and role</label><input type="text" id="ofCompany" placeholder="Company, role"></div>
           <div><label class="f" for="ofDeadline">Their deadline (optional)</label><input type="text" id="ofDeadline" placeholder="e.g. Friday"></div></div>
           <label class="f" for="ofOffer">The offer</label><textarea id="ofOffer" rows="3" placeholder="Base, bonus, equity, sign-on, start date: whatever they told you."></textarea>
@@ -431,60 +478,20 @@ body.shopmode .go{position:static;box-shadow:none}
       <section class="field offer" id="ofField" aria-label="Practice offer call"></section>
     </div>
   </div>
-
-  <div class="more">
-    <h2>Everything else Career Compass does</h2>
-    <div class="grid3" id="tiles"></div>
-  </div>
-</section>
-
-<section class="view" id="v-ask" role="tabpanel" aria-labelledby="tab-ask">
-  <div id="askEmpty" class="hero">
-    <h1>Ask anything about your job search.</h1>
-    <p class="lede">Type below, paste an email or a posting, or attach a file. Career Compass works from your saved history and your board.</p>
-  </div>
-  <div class="thread" id="thread"></div>
-  <div id="keepAskInline"></div>
-</section>
-
-<section class="view" id="v-today" role="tabpanel" aria-labelledby="tab-today">
-  <div class="today">
-    <div class="panel">
-      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2>Today</h2>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="todayTalk">Talk it through</button><button class="btn ghost small" id="weekBtn">Review my week</button></div></div>
-      <div class="md" id="digest" style="margin-top:12px"></div>
-    </div>
-    <div class="panel">
-      <div id="reminders"></div>
-      <h3>Your search so far</h3>
-      <div id="stats" style="margin-top:8px"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-        <button class="btn ghost small" id="icsBtn">Add dates to my calendar</button>
-        <button class="btn ghost small" id="sweepBtn">Sweep my inbox</button>
-      </div>
-      <p class="muted small" id="icsNote"></p>
-    </div>
-  </div>
-</section>
-
-<section class="view" id="v-board" role="tabpanel" aria-labelledby="tab-board">
-  <div class="boardhead"><div><h2>Your applications</h2><p class="muted small" style="margin:4px 0 0">Every role you're weighing or have applied to. Changes you make here save right away.</p></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="addRole">Add a role</button><button class="btn ghost small" id="rankBtn">Which first?</button></div></div>
-  <div id="addForm" class="drawer" hidden></div>
-  <div id="drawer" class="drawer" hidden></div>
-  <div class="cols" id="cols"></div>
-</section>
-
-<section class="view" id="v-history" role="tabpanel" aria-labelledby="tab-history">
-  <div class="boardhead"><div><h2>Your history</h2><p class="muted small" style="margin:4px 0 0">What Career Compass knows about you. Everything it writes is drawn from here or from what you tell it.</p></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost small" id="exportBtn">Copy all as JSON</button><button class="btn ghost small" id="importBtn">Import</button><button class="btn ghost small" id="wipeBtn">Delete everything</button></div></div>
-  <div class="hist"><div id="cardView"></div><div class="hist" id="hist" style="padding-top:0"></div><div id="privacyPanel"></div></div>
-</section>
+</div>
 </main>
 
-<div class="composer" id="composer" hidden><div class="wrap">
+<aside class="askpanel" id="ask" aria-labelledby="askH" hidden>
+  <div class="askhead"><h2 id="askH" tabindex="-1">Ask Claude</h2><button class="link small" id="newChat" hidden>Start over</button><button class="btn ghost small" id="askClose">Close</button></div>
+  <div class="say" id="askScroll">
+    <div id="askNotice" class="err notice" role="alert" hidden></div>
+    <p id="askEmpty">Ask about your search, or paste an email you got.</p>
+    <div class="minichips" id="minichips"></div>
+    <div class="thread" id="thread"></div>
+    <div id="keepAskInline"></div>
+  </div>
+  <div class="composer" id="composer">
   <div id="keepAsk"></div>
-  <div class="minichips" id="minichips"></div>
   <div class="box">
     <div id="composerTop" style="display:flex;gap:6px;flex-wrap:wrap;padding:2px 4px"></div>
     <div id="chatErr" class="fileerr" hidden style="margin:4px"></div>
@@ -492,13 +499,18 @@ body.shopmode .go{position:static;box-shadow:none}
     <div class="tools">
       <button class="iconbtn" id="attachBtn" title="Attach a file" aria-label="Attach a file"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M21 12.5l-8.5 8.5a6 6 0 01-8.5-8.5l9-9a4 4 0 015.7 5.7l-9 9a2 2 0 01-2.8-2.8l8.3-8.3"/></svg></button>
       <button class="iconbtn" id="micBtn" title="Dictate" aria-label="Dictate" aria-pressed="false" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
-      <button class="link small" id="newChat">New conversation</button>
       <span class="sp"></span>
       <button class="btn small" id="stopBtn" aria-label="Stop the reply" hidden>Stop</button>
       <button class="btn rust small" id="sendBtn" aria-label="Send message">Send</button>
     </div>
   </div>
-</div></div>
+</div>
+</aside>
+
+<nav class="bottombar" aria-label="Main">
+  <a href="#today" data-go="today">Today<span class="n" data-count hidden></span></a><a href="#jobs" data-go="jobs">Jobs</a><button id="askTab" aria-controls="ask">Ask</button><a href="#you" data-go="you">You</a>
+</nav>
+<div class="undo" id="undo" hidden><span id="undoText" role="status"></span><button id="undoBtn">Undo</button></div>
 <input type="file" id="fileIn" hidden multiple accept=".pdf,.docx,.txt,.md,.rtf,.csv,.json,image/png,image/jpeg,image/webp,image/gif">
 <div id="modalRoot"></div>
 <div id="live" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
