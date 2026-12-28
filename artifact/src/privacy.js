@@ -263,15 +263,16 @@ window.CCPrivacy = (() => {
   // ─── Saved-data summary for the privacy panel ────────────────────────────
   const size = (v) => { try { return new TextEncoder().encode(JSON.stringify(v ?? null)).length; } catch { return 0; } };
   const kb = (n) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`);
-  function inventory({ store, chat, card }) {
+  function inventory({ store, chat, card, work }) {
     const c = store?.career || {};
     const secs = Object.entries(c).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length));
     const apps = store?.pipeline?.applications || [];
     const backups = store?.backups ? Object.values(store.backups).reduce((n, v) => n + (Array.isArray(v) ? v.length : 0), 0) : 0;
-    const saved = savedChat(chat || []);
+    const saved = savedChat(chat || []), jobs = Object.keys(work || {});
     return [
       ["Your history", secs.length ? `${secs.length} section${secs.length > 1 ? "s" : ""} (${secs.map(([k]) => k).join(", ")})` : "nothing saved", size(c)],
       ["Your board", apps.length ? `${apps.length} role${apps.length > 1 ? "s" : ""}` : "nothing tracked", size(store?.pipeline)],
+      ["With your jobs", jobs.length ? `fit checks, résumés and postings for ${jobs.length} job${jobs.length > 1 ? "s" : ""}` : "none", size(work)],
       ["Journal", (store?.journal || []).length ? `${store.journal.length} note${store.journal.length > 1 ? "s" : ""}` : "empty", size(store?.journal)],
       ["Earlier versions", backups ? `${backups} kept, so a delete or overwrite can be undone` : "none", size(store?.backups)],
       ["Your card", card ? "kept" : "none", size(card)],
@@ -292,7 +293,7 @@ window.CCPrivacy = (() => {
   function renderPanel(el, ctx) {
     if (!el) return;
     const p = prefs; const where = ctx.where();
-    const rows = inventory({ store: ctx.store(), chat: ctx.chat(), card: ctx.card() });
+    const rows = inventory({ store: ctx.store(), chat: ctx.chat(), card: ctx.card(), work: ctx.work?.() });
     const always = Object.keys(ctx.allowAlways || {}).filter((k) => ctx.allowAlways[k]);
     const place = p.privateMode ? "Private mode is on: nothing you do here is saved, only this setting."
       : where === "account" ? "Saved privately to your Claude account, under your own id. Other visitors can't see it, and this app's code never sends it anywhere."

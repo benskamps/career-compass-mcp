@@ -17,7 +17,7 @@ const longDate = (d = new Date()) => d.toLocaleDateString("en-US", { weekday: "l
 // Node and every résumé download threw. The .ics folding now measures with TextEncoder.
 let srv = null;
 const cap = { sample: null, db: null, user: null, mcp: null, downloads: null, dictation: null };
-const state = { chat: [], card: null, loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [], ivResume: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false, rev: 0, chatRev: 0, wroteData: false, wroteChat: false };
+const state = { chat: [], card: null, work: {}, loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [], ivResume: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false, rev: 0, chatRev: 0, wroteData: false, wroteChat: false };
 const REDUCED = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const scrollMode = () => (REDUCED?.matches ? "auto" : "smooth");
 /** One polite live region for the page: the finished reply, Allow prompts, copies and saves. */
@@ -63,7 +63,24 @@ function cardToSave() {
   if (pick === c) state.storedCard = c;
   return PV.get().redact ? { ...pick, text: PV.redact(pick.text) } : pick;
 }
-function packData(s) { return { v: { career: s.career, pipeline: s.pipeline, journal: s.journal, visits: keptVisits(s.visits), backups: s.backups, card: cardToSave(), privacy: PV.get() } }; }
+/** What each job on the board keeps from the tools: { posting, fit, cv }. Entries for removed jobs go. */
+function keptWork() {
+  const ids = new Set((srv?.getStore().pipeline.applications || []).map((a) => a.id));
+  state.work = Object.fromEntries(Object.entries(state.work).filter(([k]) => ids.has(k)));
+  return state.work;
+}
+/** Saved or imported work, with anything that isn't in the shape the page draws left out. */
+function loadedWork(w) {
+  const obj = (x) => !!x && typeof x === "object" && !Array.isArray(x), out = {};
+  const lines = (b) => obj(b) && Array.isArray(b.lines) && b.lines.every((l) => obj(l) && typeof l.t === "string");
+  if (obj(w)) for (const [id, x] of Object.entries(w)) {
+    if (!obj(x)) continue;
+    const cv = obj(x.cv) && Array.isArray(x.cv.jobs) && x.cv.jobs.every(lines) && Array.isArray(x.cv.more) && x.cv.more.every(lines) && (!x.cv.summary || typeof x.cv.summary.t === "string") ? x.cv : undefined;
+    out[id] = { ...(typeof x.posting === "string" ? { posting: x.posting } : {}), ...(obj(x.fit) ? { fit: x.fit } : {}), ...(cv ? { cv } : {}) };
+  }
+  return out;
+}
+function packData(s) { return { v: { work: keptWork(), career: s.career, pipeline: s.pipeline, journal: s.journal, visits: keptVisits(s.visits), backups: s.backups, card: cardToSave(), privacy: PV.get() } }; }
 function unpackData(v) { return { career: v?.career ?? {}, pipeline: v?.pipeline, journal: v?.journal ?? [], visits: v?.visits, backups: v?.backups }; }
 function joinLegacy(p) { return { career: p.career?.v ?? {}, pipeline: p.pipeline?.v, journal: p.journal?.v ?? [], visits: p.meta?.v?.visits, backups: p.meta?.v?.backups }; }
 function setSaveState(kind, text) {
@@ -113,7 +130,8 @@ function watchAccount(col) {
 }
 function adoptData(x) {
   const v = x.exists ? x.data().v || {} : {}; state.rev = x.exists ? x.data().rev ?? 0 : 0;
-  srv.setStore(x.exists ? unpackData(v) : null); state.card = loadedCard(v.card); if (v.privacy) PV.load(v.privacy);
+  srv.setStore(x.exists ? unpackData(v) : null); state.card = loadedCard(v.card); state.work = loadedWork(v.work); if (v.privacy) PV.load(v.privacy);
+  const open = $("#drawer").dataset.app; if (open) { closeDrawer(); openApp(open); }
   renderAllData();
 }
 function conflict() {
@@ -139,7 +157,7 @@ async function loadAll() {
       chat = cs.exists ? cs.data().v ?? null : null; state.chatRev = cs.exists ? cs.data().rev ?? 0 : 0;
       if (ds.exists) {
         const v = ds.data().v || {}; state.rev = ds.data().rev ?? 0;
-        data = unpackData(v); state.card = loadedCard(v.card); PV.load(v.privacy);
+        data = unpackData(v); state.card = loadedCard(v.card); state.work = loadedWork(v.work); PV.load(v.privacy);
         if (cs.exists && !v.privacy) state.legacyChat = true;
       } else {
         // Earlier builds kept one doc per section: fold them into cc-data, then remove them.
@@ -160,7 +178,7 @@ async function loadAll() {
     }
   }
   if (!state.hold && (!cap.db || !uid)) {
-    try { const raw = JSON.parse(localStorage.getItem(LS) || "null"); if (raw) { data = raw.store; chat = raw.chat; state.card = loadedCard(raw.card); PV.load(raw.privacy); } } catch { /* no storage */ }
+    try { const raw = JSON.parse(localStorage.getItem(LS) || "null"); if (raw) { data = raw.store; chat = raw.chat; state.card = loadedCard(raw.card); state.work = loadedWork(raw.work); PV.load(raw.privacy); } } catch { /* no storage */ }
     setSaveState("local", "Saved in this browser only");
   }
   srv.setStore(data);
@@ -217,7 +235,7 @@ function keptChat(chat) {
 }
 function localSave() {
   const priv = PV.get().privateMode;
-  const out = priv ? { privacy: PV.get() } : { store: { ...srv.getStore(), visits: keptVisits(srv.getStore().visits) }, chat: PV.savedChat(keptChat(state.chat)) || [], card: cardToSave(), privacy: PV.get() };
+  const out = priv ? { privacy: PV.get() } : { store: { ...srv.getStore(), visits: keptVisits(srv.getStore().visits) }, chat: PV.savedChat(keptChat(state.chat)) || [], card: cardToSave(), work: keptWork(), privacy: PV.get() };
   try { localStorage.setItem(LS, JSON.stringify(out)); } catch { /* full or blocked */ }
 }
 /** The card is a copy of text already in the conversation (Claude's or the user's paste), kept beside it. */
@@ -1018,52 +1036,71 @@ async function renderBoard() {
   $$("[data-app]", cols).forEach((b) => b.onclick = () => openApp(b.dataset.app));
   if (focused) $(`#cols [data-app="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
+/** The first line of a tool's answer, without its tick, bold marks or the role's board id. */
+const plainLine = (r) => (r.content?.[0]?.text || "").split("\n")[0].replace(/\*\*|✅\s*|\s*\([0-9a-f]{8}\)/g, "").trim();
+/** Back to the board from a job's page. */
 function closeDrawer() {
-  const dr = $("#drawer"); const id = dr.dataset.app; dr.hidden = true; dr.dataset.app = "";
+  const dr = $("#drawer"); const id = dr.dataset.app; dr.hidden = true; dr.dataset.app = ""; dr.innerHTML = "";
+  $("#v-board").classList.remove("jobopen");
   $$("#cols [data-app]").forEach((b) => b.setAttribute("aria-expanded", "false"));
   if (id) $(`#cols [data-app="${CSS.escape(id)}"]`)?.focus();
 }
+/** A job's page: the steps (job.js), then the saved record. The board waits behind it. */
 function openApp(id) {
   const a = srv.getStore().pipeline.applications.find((x) => x.id === id); if (!a) return;
   const dr = $("#drawer"); const wasOpen = !dr.hidden && dr.dataset.app === id; dr.hidden = false; dr.dataset.app = id;
+  // Typed but not saved yet: a redraw keeps it.
+  const typed = wasOpen ? Object.fromEntries(["dNote", "dRoundType", "dRoundDate", "dFollow"].map((k) => [k, $("#" + k)?.value])) : {};
+  $("#v-board").classList.add("jobopen"); $("#addForm").hidden = true;
   dr.setAttribute("role", "region"); dr.setAttribute("aria-labelledby", "drTitle");
   $$("#cols [data-app]").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.app === id)));
-  const rounds = (a.interviewRounds || []).map((r) => `<li>${esc(r.type.replace(/_/g, " "))}${r.date ? " · " + esc(r.date) : ""}${r.interviewers?.length ? " · " + esc(r.interviewers.join(", ")) : ""}${r.outcome ? " · " + esc(r.outcome) : ""}</li>`).join("");
   const notes = (a.notes || []).slice(-6).map((n) => `<li>${esc(n)}</li>`).join("");
-  dr.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h3 id="drTitle" tabindex="-1">${esc(a.role)} at ${esc(a.company)}</h3><p class="muted small" style="margin:4px 0 0">${a.dateApplied ? "Applied " + esc(a.dateApplied) + " · " : ""}Updated ${esc(dayOf(a.dateUpdated))}${a.postingUrl && /^https:\/\//.test(a.postingUrl) ? ` · <a href="${esc(a.postingUrl)}" target="_blank" rel="noopener">Posting</a>` : ""}</p><div id="drBadges"></div></div><button class="btn ghost small" id="closeDr" aria-label="Close ${esc(a.company)} details">Close</button></div>
-  <div class="g" style="margin-top:10px">
-    <div><label class="f" for="dStatus">Stage</label><select id="dStatus">${["discovered", "applied", "screening", "interviewing", "offer", "negotiating", "accepted", "rejected", "withdrawn", "ghosted"].map((s) => `<option value="${s}" ${s === a.status ? "selected" : ""}>${stageLabel(s)}</option>`).join("")}</select></div>
+  dr.innerHTML = `<button class="link" id="closeDr">Back to your board</button>
+  <div class="jobhead"><div><h1 id="drTitle" tabindex="-1">${esc(a.role)}</h1><p>${esc([a.company, a.location].filter(Boolean).join(", "))}${a.dateApplied ? " · Applied " + esc(fmtDate(a.dateApplied)) : ""}${a.postingUrl && /^https:\/\//.test(a.postingUrl) ? ` · <a href="${esc(a.postingUrl)}" target="_blank" rel="noopener">Posting</a>` : ""}</p><div id="drBadges"></div></div>
+    <div><label class="f" for="dStatus">Stage</label><select id="dStatus">${["discovered", "applied", "screening", "interviewing", "offer", "negotiating", "accepted", "rejected", "withdrawn", "ghosted"].map((s) => `<option value="${s}" ${s === a.status ? "selected" : ""}>${stageLabel(s)}</option>`).join("")}</select></div></div>
+  <nav class="steps" id="jobSteps" aria-label="Steps for this job"></nav>
+  <section class="field fit jobstep" id="jobStep" tabindex="-1"></section>
+  <section class="jobrec" aria-labelledby="recH"><h2 id="recH">Keep track</h2>
+  <div class="g">
     <div><label class="f" for="dFollow">Follow up on</label><input type="date" id="dFollow" value="${esc(a.followUpDue || "")}"></div>
     <div><label class="f" for="dRoundType">Log an interview</label><select id="dRoundType"><option value="">Type…</option>${["phone_screen", "behavioral", "technical", "panel", "final", "offer_call", "other"].map((t) => `<option value="${t}">${t.replace(/_/g, " ")}</option>`).join("")}</select></div>
     <div><label class="f" for="dRoundDate">Interview date</label><input type="date" id="dRoundDate"></div>
   </div>
   <label class="f" for="dNote">Add a note</label><input type="text" id="dNote" placeholder="e.g. Recruiter said they'd decide by Friday">
-  ${rounds ? `<p class="small" style="margin:10px 0 0"><b>Rounds</b></p><ul class="small">${rounds}</ul>` : ""}${notes ? `<p class="small" style="margin:6px 0 0"><b>Notes</b></p><ul class="small">${notes}</ul>` : ""}
-  <div class="acts"><button class="btn small" id="dSave">Save changes</button><button class="btn ghost small" data-q="fit">Fit check</button><button class="btn ghost small" data-q="prep">Prep the interview</button><button class="btn ghost small" data-q="practice">Practice the interview</button>${["offer", "negotiating"].includes(a.status) ? `<button class="btn ghost small" data-q="offer">Rehearse the offer call</button>` : ""}<button class="btn ghost small" data-q="debrief">Debrief</button><button class="btn ghost small" data-q="nudge">Draft a follow-up</button><button class="btn ghost small" id="dIcs">Add follow-up to calendar</button><button class="btn ghost small" id="dRemove">Remove from board</button></div>`;
+  <div class="acts"><button class="btn small" id="dSave">Save changes</button><button class="btn ghost small" data-q="nudge">Draft a follow-up</button><button class="btn ghost small" id="dIcs">Add follow-up to calendar</button><button class="btn ghost small" id="dRemove">Remove from board</button></div>
+  ${notes ? `<h3>Notes</h3><ul>${notes}</ul>` : ""}<p class="muted small">Updated ${esc(fmtDate(dayOf(a.dateUpdated)))}</p></section>`;
+  for (const [k, v] of Object.entries(typed)) if (v) $("#" + k).value = v;
+  job.draw(id);
   $("#closeDr").onclick = closeDrawer;
   $("#dIcs").onclick = (e) => followUpICS(id, e.target);
   digestBadges().then((b) => { const el = $("#drBadges"); if (el && dr.dataset.app === id) el.innerHTML = badgeHTML(b[id]); });
   $("#dSave").onclick = async () => {
     const args = { id };
-    const st = $("#dStatus").value; if (st !== a.status) args.status = st;
     const fu = $("#dFollow").value; if (fu && fu !== a.followUpDue) args.followUpDue = fu;
     const rt = $("#dRoundType").value; if (rt) { args.interviewType = rt; const rd = $("#dRoundDate").value; if (rd) args.interviewDate = rd; }
     const n = $("#dNote").value.trim(); if (n) args.notes = n;
     if (Object.keys(args).length === 1) { toast("Nothing changed."); return; }
     const r = await srv.call("pipeline_update", args);
-    toast((r.content?.[0]?.text || "").split("\n")[0].replace(/\*\*/g, "") || "Saved."); persist(); renderAllData(); openApp(id);
+    toast(plainLine(r) || "Saved."); persist(); for (const k of ["dNote", "dRoundType", "dRoundDate", "dFollow"]) $("#" + k).value = ""; renderAllData(); openApp(id);
   };
-  $("#dRemove").onclick = () => confirmBox(`Remove ${a.role} at ${a.company} from your board? This can't be undone.`, "Remove", async () => { await srv.remove(id); persist(); dr.hidden = true; dr.dataset.app = ""; renderAllData(); $("#addRole").focus(); });
-  const q = { fit: `Run a fit check on my ${a.role} application at ${a.company}${a.postingText ? " (the posting is saved with it)" : ""}.`, prep: `Prep me for my next ${a.company} interview for the ${a.role} role.`, debrief: `I want to debrief my ${a.company} interview for ${a.role}. `, nudge: `Draft a short follow-up for my ${a.role} application at ${a.company}.` };
-  $$("[data-q]", dr).forEach((b) => b.onclick = () => {
+  // The stage saves as it's picked, like the rest of the board.
+  $("#dStatus").onchange = async (e) => {
+    const r = await srv.call("pipeline_update", { id, status: e.target.value });
+    toast(plainLine(r) || "Saved."); persist(); renderAllData();
+    if (dr.dataset.app === id) { openApp(id); $("#dStatus").focus({ preventScroll: true }); }
+  };
+  $("#dRemove").onclick = () => confirmBox(`Remove ${a.role} at ${a.company} from your board? This can't be undone.`, "Remove", async () => { await srv.remove(id); delete state.work[id]; persist(); closeDrawer(); renderAllData(); $("#addRole").focus(); });
+  const q = { prep: `Prep me for my next ${a.company} interview for the ${a.role} role.`, debrief: `I want to debrief my ${a.company} interview for ${a.role}. `, nudge: `Draft a short follow-up for my ${a.role} application at ${a.company}.`, weigh: `Help me weigh my ${a.company} offer for the ${a.role} role.` };
+  dr.onclick = async (e) => {
+    if (await job.click(e, id)) return;
+    const b = e.target.closest("[data-q]"); if (!b) return;
     if (b.dataset.q === "practice") { closeDrawer(); tools.openInterview(tools.fromApp(a)); return; }
     if (b.dataset.q === "offer") { closeDrawer(); tools.openOffer(a); return; }
-    setView("ask"); dr.hidden = true; dr.dataset.app = "";
+    setView("ask"); closeDrawer();
     if (b.dataset.q === "debrief") { state.cmd = "debrief"; $("#input").value = `${a.company}, ${a.role}. My notes: `; renderComposerTop(); if (!state.chat.length) pickAction("debrief"); $("#input").focus(); return; }
     send({ text: q[b.dataset.q] });
-  });
-  dr.scrollIntoView({ behavior: scrollMode(), block: "nearest" });
-  if (!wasOpen) $("#drTitle").focus({ preventScroll: true });
+  };
+  if (!wasOpen) { window.scrollTo({ top: 0 }); $("#drTitle").focus({ preventScroll: true }); }
 }
 function addRoleForm(pre = null) {
   const f = $("#addForm"); f.hidden = pre ? false : !f.hidden; if (f.hidden) return;
@@ -1125,11 +1162,11 @@ function summarize(sec, x) {
 // ─── Privacy: the panel, the keep-this-conversation ask, delete everything ──
 function renderPrivacy() {
   PV.renderPanel($("#privacyPanel"), {
-    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => cardToSave(), where: () => state.storage,
-    leavePrivate: () => { srv.setStore(null); state.card = null; state.storedCard = null; renderAllData(); },
+    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => cardToSave(), work: () => keptWork(), where: () => state.storage,
+    leavePrivate: () => { srv.setStore(null); state.work = {}; state.card = null; state.storedCard = null; renderAllData(); },
     allowAlways: state.allowAlways,
     changed: () => { persist(); persistChat(); saveLabel(); renderAllData(); renderKeepAsk(); },
-    exportText: () => JSON.stringify({ exported: new Date().toISOString(), app: "Career Compass " + D.version, data: srv.getStore(), card: state.card, conversation: keptChat(state.chat).map(({ role, text, at }) => ({ role, text, at })), privacy: PV.get() }, null, 2),
+    exportText: () => JSON.stringify({ exported: new Date().toISOString(), app: "Career Compass " + D.version, data: { ...srv.getStore(), work: keptWork() }, card: state.card, conversation: keptChat(state.chat).map(({ role, text, at }) => ({ role, text, at })), privacy: PV.get() }, null, 2),
     download: (f, btn) => doDownload(f, btn),
     wipe: wipeAll, confirm: confirmBox,
   });
@@ -1164,7 +1201,7 @@ async function wipeAll() {
   if (state.busy) state.abort?.abort(); // a running turn could write roles back afterwards
   clearTimeout(saveTimer); clearTimeout(chatTimer); state.dirty = false; state.conflict = false;
   state.loaded = false; // nothing may write while this runs
-  srv.setStore(null); state.chat = []; state.card = null; state.storedCard = null; PV.load(null); tools.forget(); state.files = { resume: [], posting: [], ivResume: [] };
+  srv.setStore(null); state.chat = []; state.card = null; state.storedCard = null; PV.load(null); state.work = {}; tools.forget(); job.forget(); closeDrawer(); state.files = { resume: [], posting: [], ivResume: [] };
   for (const k of Object.keys(state.allowAlways)) delete state.allowAlways[k];
   const left = [];
   try { localStorage.removeItem(LS); if (localStorage.getItem(LS) !== null) left.push("this browser's copy"); } catch { /* no storage here */ }
@@ -1430,7 +1467,11 @@ const tools = window.CCTools({
   sample: async () => (cap.sample ||= await withTimeout(samplePromise, 20000).catch(() => null)),
   noSample: () => [NO_SAMPLE, PHONE_UA ? NO_SAMPLE_NEXT_PHONE : NO_SAMPLE_NEXT],
   srv: () => srv, saved: () => { persist(); renderAllData(); }, liveSample: () => startFit(true),
+  download: (f, b) => doDownload(f, b), work: (id) => state.work[id], setWork: (id, w) => { state.work[id] = w; persist(); },
 });
+const job = window.CCJob({
+  $, esc, announce, talkFit, fmtDate, srv: () => srv, work: (id) => state.work[id], setWork: (id, w) => { state.work[id] = w; persist(); },
+}, tools);
 
 // ─── Wiring ─────────────────────────────────────────────────────────────────
 $$("nav.tabs button").forEach((b) => b.onclick = () => setView(b.dataset.v));
@@ -1474,15 +1515,15 @@ $("#todayTalk").onclick = () => { setView("ask"); send({ cmd: "today", text: "" 
 $("#weekBtn").onclick = () => { setView("ask"); send({ cmd: "week", text: "" }); };
 $("#sweepBtn").onclick = () => pickAction("sweep");
 $("#icsBtn").onclick = async (e) => { const c = await srv.calendar(); if (!c.events) { $("#icsNote").textContent = "No upcoming interviews, follow-ups or offer deadlines on your board yet."; return; } doDownload({ kind: "calendar", filename: "career-compass.ics" }, e.target); $("#icsNote").textContent = `${c.events} date${c.events > 1 ? "s" : ""}: open the file to add them to your calendar.`; };
-$("#exportBtn").onclick = async (e) => { const t = JSON.stringify(srv.getStore(), null, 2); try { await navigator.clipboard.writeText(t); e.target.textContent = "Copied"; } catch { textBox("Your data", "Select all and copy.", "Close", () => {}); $("#mText").value = t; } setTimeout(() => (e.target.textContent = "Copy all as JSON"), 1600); };
+$("#exportBtn").onclick = async (e) => { const t = JSON.stringify({ ...srv.getStore(), work: keptWork() }, null, 2); try { await navigator.clipboard.writeText(t); e.target.textContent = "Copied"; } catch { textBox("Your data", "Select all and copy.", "Close", () => {}); $("#mText").value = t; } setTimeout(() => (e.target.textContent = "Copy all as JSON"), 1600); };
 $("#importBtn").onclick = () => textBox("Import", "Paste data copied with “Copy all as JSON”. It replaces what's saved now. To bring in a Career Compass card instead, use Paste a card under Your card.", "Replace with this", async (v) => {
   let d; try { d = JSON.parse(v); } catch { toast("That isn't valid JSON. Nothing changed."); return; }
   const bad = srv.validateStore(d);
   if (bad) { toast(`That isn't Career Compass data (${bad} doesn't fit). Nothing changed.`, 8000); return; }
-  const prev = srv.getStore(); clearTimeout(saveTimer);
-  srv.setStore(d); state.dirty = true;
+  const prev = srv.getStore(), prevWork = state.work; clearTimeout(saveTimer);
+  srv.setStore(d); state.work = loadedWork(d.work); state.dirty = true;
   if (await saveData()) { renderAllData(); toast("Imported and saved."); }
-  else { srv.setStore(prev); state.dirty = false; renderAllData(); toast("Couldn't save the import, so nothing changed.", 6000); }
+  else { srv.setStore(prev); state.work = prevWork; state.dirty = false; renderAllData(); toast("Couldn't save the import, so nothing changed.", 6000); }
 });
 $("#resumeChatBtn").onclick = () => { state.fresh = false; setView("ask"); renderThread(); scrollEnd(); };
 $("#wipeBtn").onclick = () => confirmBox("Delete everything Career Compass has saved for you: your history, board, journal, earlier versions, card, conversation and privacy settings? This can't be undone.", "Delete everything", async () => {

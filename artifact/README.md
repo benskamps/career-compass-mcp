@@ -24,6 +24,13 @@ tab.
 
 App-only features (all in `src/app.js` and `template.html`):
 
+- **A job's page** (`src/job.js`): opens from a board card. Fit, Résumé, Interview and
+  Offer sit above the saved stage; they read the stage and never change it. What a job
+  keeps (posting, fit check, résumé) is saved as `work` beside the board in `cc-data`.
+- **The résumé** (`src/resume.js`): written unasked only for a strong fit with every
+  must-have met and every knockout cleared. The page checks what comes back: a number,
+  employer or job title the source text lacks is held in red, asked about, and left out of the file.
+  Saved contact details never go to Claude; the page adds them.
 - **Home's three tools** (`src/tools.js`): the fit check, the mock interview and
   the offer call that began as `mini-apps/`. Each step is one `sample.json` call
   with no tools. They share the résumé, the posting and the board: a fit check

@@ -1,0 +1,113 @@
+// The finished résumé: the prompt, the page's own checks on what came back, and how it is drawn.
+// Used by the fit check on Home (tools.js) and by a job's page (job.js).
+//
+// Yellow marks a line only when it answers a must-have the fit check found proven.
+// A line with a number or an employer the source doesn't have is held: it is shown in red,
+// asked about, and left out of the file until the person says it is true.
+window.CCResume = ({ esc, str, isObj, objs, fence, TRUTH, AFTER }) => {
+const prompt = (resume, posting, f) => `You are Career Compass writing the person's résumé for one job, from their real history only.
+
+${TRUTH}
+
+How to write it:
+- Reword and reorder what the history says so the lines that answer this posting come first. Copy every number, employer, job title and date exactly. Never add scope, tools, outcomes, audiences or reasons the history doesn't state.
+- Use the posting's words only where the history says the same thing. Skills list only skills the history names.
+- Each bullet is one plain sentence, at most 28 words. At most 5 bullets a job, fewer for older ones. Leave a line out rather than writing a [confirm: …] note.
+- "answers": the numbers of the must-haves below that this bullet proves. Use [] when it proves none.
+- "check": at most one line of yours whose wording claims something the history leaves unclear, such as who led the work. Copy that bullet exactly into "line" and ask about it in "question". Leave both "" when nothing is unclear.
+- contact: only what the history states. Leave out anything it doesn't.
+
+Must-haves:
+${fence(f.ms.map((m, i) => `${i + 1}. ${m.req} (${m.status === "meets" ? "proven" : m.status === "unclear" ? "unclear in the history" : "not in the history, so never claim it"})`).join("\n")) || "(none listed)"}
+
+The JSON shape (you reply with it after reading the blocks below):
+{"name":"","contact":"","summary":"","jobs":[{"role":"","company":"","dates":"","bullets":[{"text":"","answers":[1]}]}],"more":[{"heading":"Skills","lines":[""]}],"check":{"line":"","question":""}}
+
+<resume>
+${resume}
+</resume>
+
+<job_posting>
+${posting}
+</job_posting>
+
+${AFTER}`;
+
+const nums = (t) => (String(t).match(/\d[\d,.]*/g) || []).map((n) => n.replace(/,/g, "").replace(/\.+$/, "")).filter(Boolean);
+const flat = (t) => String(t).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
+/** Claude's answer held against the text it was written from. Null when it isn't a résumé. */
+function read(r, source, f, profile) {
+  if (!isObj(r)) return null;
+  const known = new Set(nums(source)), text = ` ${flat(source)} `;
+  const newNum = (t) => nums(t).find((n) => !known.has(n));
+  const line = (t, m) => {
+    const n = newNum(t);
+    return { t, ...(n ? { x: `Your history doesn't show the number ${n}. Keep this line only if it's true.` } : m ? { m: true } : {}) };
+  };
+  const proven = (a) => (Array.isArray(a) ? a : []).some((i) => f.ms[Number(i) - 1]?.status === "meets");
+  const jobs = objs(r.jobs).slice(0, 10).map((j) => {
+    const company = str(j.company, 100), role = str(j.role, 120), dates = str(j.dates, 60);
+    const lines = objs(j.bullets).slice(0, 8).map((b) => ({ t: str(b.text, 400), m: proven(b.answers) })).filter((b) => b.t).map((b) => line(b.t, b.m));
+    const made = [company, role].find((x) => x && !text.includes(` ${flat(x)} `));
+    return { company, role, dates: newNum(dates) ? "" : dates, lines, ...(made ? { x: `Your history doesn't say “${made}” in those words. Keep this job only if it's right.` } : {}) };
+  }).filter((j) => (j.company || j.role) && (j.lines.length || j.dates));
+  if (!jobs.length) return null;
+  const more = objs(r.more).slice(0, 5).map((s) => ({ h: str(s.heading, 60), lines: (Array.isArray(s.lines) ? s.lines : []).slice(0, 14).map((l) => str(l, 300)).filter(Boolean).map((l) => line(l)) })).filter((s) => s.h && s.lines.length);
+  const summary = str(r.summary, 700);
+  const p = profile || {};
+  // Saved contact details never go to Claude: the page adds them here.
+  const contact = profile ? [p.location, p.email, p.phone, p.linkedIn].map((x) => str(x, 120)).filter(Boolean).join(" · ") : (newNum(str(r.contact, 240)) ? "" : str(r.contact, 240));
+  const cv = { name: str(p.name || r.name, 100), contact, summary: summary ? line(summary) : null, jobs, more };
+  const c = isObj(r.check) ? r.check : {}, q = str(c.question, 300), at = str(c.line, 400);
+  if (q && at && lines(cv).some((l) => l.t === at && !l.x)) cv.q = { t: at, q };
+  return cv;
+}
+const lines = (cv) => [...(cv.summary ? [cv.summary] : []), ...cv.jobs.flatMap((j) => j.lines), ...cv.more.flatMap((s) => s.lines)];
+/** The one thing to ask now: held jobs and lines first, then Claude's own question. */
+function nextCheck(cv) {
+  const j = cv.jobs.find((x) => x.x); if (j) return { q: j.x, t: [j.role, j.company].filter(Boolean).join(", ") };
+  const l = lines(cv).find((x) => x.x); if (l) return { q: l.x, t: l.t };
+  return cv.q ? { q: cv.q.q, t: cv.q.t } : null;
+}
+/** Keep or cut what nextCheck asked about. */
+function settle(cv, keep) {
+  const drop = (l) => {
+    if (cv.summary === l) cv.summary = null;
+    for (const b of [...cv.jobs, ...cv.more]) b.lines = b.lines.filter((x) => x !== l);
+    cv.more = cv.more.filter((s) => s.lines.length);
+  };
+  const j = cv.jobs.find((x) => x.x);
+  if (j) { if (keep) delete j.x; else cv.jobs = cv.jobs.filter((x) => x !== j); }
+  else {
+    const held = lines(cv).find((x) => x.x);
+    const l = held || lines(cv).find((x) => x.t === cv.q?.t);
+    if (!held) delete cv.q;
+    if (l) { if (keep) delete l.x; else drop(l); }
+  }
+  if (cv.q && !lines(cv).some((l) => l.t === cv.q.t)) delete cv.q;
+  return cv;
+}
+/** The file's text, in the shape makeDocx reads. Held lines stay out. */
+function text(cv) {
+  const ls = (xs) => xs.filter((l) => !l.x).map((l) => `- ${l.t}`);
+  return [`# ${cv.name || "Résumé"}`, cv.contact, "", ...(cv.summary && !cv.summary.x ? [cv.summary.t, ""] : []),
+    ...cv.jobs.filter((j) => !j.x).flatMap((j) => [`## ${[j.role, j.company].filter(Boolean).join(", ")}`, j.dates, ...ls(j.lines), ""]),
+    ...cv.more.filter((s) => s.lines.some((l) => !l.x)).flatMap((s) => [`## ${s.h}`, ...ls(s.lines), ""])].filter((l) => l !== undefined && l !== null).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+const slug = (s) => String(s || "").normalize("NFKD").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+const file = (cv, company) => ({ kind: "docx", filename: `${[slug(cv.name), "Resume", slug(company)].filter(Boolean).join("-")}.docx`, content: text(cv) });
+function html(cv, { company, arrive, sample, url } = {}) {
+  const li = (l, held) => `<li>${l.x || held === true ? `<span class="gapt">${esc(l.t)}</span>` : l.m ? `<span class="hl">${esc(l.t)}</span>` : esc(l.t)}</li>`;
+  const c = nextCheck(cv), held = cv.jobs.some((j) => j.x) || lines(cv).some((l) => l.x), marked = lines(cv).some((l) => l.m);
+  const mark = marked ? " Marked lines answer a must-have." : "";
+  return `${arrive ? `<section class="arrive"><h2 id="cvTitle" tabindex="-1">This one's yours. Here's the résumé.</h2><p>Your history proves everything they ask for, so Claude wrote it without waiting.${mark}</p></section>`
+    : `<section class="wrote"><h2 id="cvTitle" tabindex="-1">Your résumé${company ? ` for ${esc(company)}` : ""}</h2><p>Written from your own history.${mark}</p></section>`}
+  <div class="arrived${arrive ? "" : " plain"}"><article class="paper" aria-label="Résumé"><h3>${esc(cv.name || "Résumé")}</h3>${cv.contact ? `<p>${esc(cv.contact)}</p>` : ""}${cv.summary ? `<p${cv.summary.x ? ` class="gapt"` : ""}>${esc(cv.summary.t)}</p>` : ""}
+    ${cv.jobs.map((j) => `<h4${j.x ? ` class="gapt"` : ""}>${esc([j.role, j.company].filter(Boolean).join(", "))}</h4>${j.dates ? `<p class="when">${esc(j.dates)}</p>` : ""}${j.lines.length ? `<ul>${j.lines.map((l) => li(l, !!j.x)).join("")}</ul>` : ""}`).join("")}
+    ${cv.more.map((s) => `<h4>${esc(s.h)}</h4><ul>${s.lines.map((l) => li(l)).join("")}</ul>`).join("")}</article>
+  <aside class="beside" aria-label="What to do with it">${c ? `<div class="checkone"><h3>One thing to check</h3><p class="said">“${esc(c.t)}”</p><p>${esc(c.q)}</p><div class="acts"><button class="btn small" data-cv="keep">Yes, keep it</button><button class="btn ghost small" data-cv="cut">Cut it</button></div></div>` : ""}
+    <button class="btn go" data-cv="word">Download for Word</button><button class="btn ghost" data-cv="copy">Copy as text</button>${url ? `<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open the posting to apply</a>` : ""}
+    ${held ? `<p class="small">Lines in red stay out of the file until you say they're true.</p>` : ""}<p class="muted small">Read it through before you send it. You send it: Claude never applies for you.</p>${sample ? "" : `<button class="link small" data-cv="again">Write it again</button>`}</aside></div>`;
+}
+return { prompt, read, nextCheck, settle, text, file, html };
+};

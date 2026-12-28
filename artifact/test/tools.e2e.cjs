@@ -55,7 +55,7 @@ async function journey(b, name, ctx) {
   await p.click('[data-i="end"]'); await p.waitForSelector('[data-i="journal"]'); await p.click('[data-i="journal"]'); await p.waitForTimeout(1200);
   ok(/Say I, not we/.test(JSON.stringify((await saved(p)).journal)), t("the takeaway is saved only when asked, to the journal"));
   // From the board, at the offer stage.
-  await p.click("#tab-board"); await p.waitForSelector("#cols [data-app]"); await p.click("#cols [data-app]"); await p.selectOption("#dStatus", "offer"); await p.click("#dSave"); await p.waitForSelector('[data-q="offer"]'); await p.click('[data-q="offer"]');
+  await p.click("#tab-board"); await p.waitForSelector("#cols [data-app]"); await p.click("#cols [data-app]"); await p.waitForSelector("#jobStep .vword"); ok(/strong/i.test(await p.innerText("#jobStep .vword")) && await p.isHidden("#cols"), t("the job's page opens on its kept fit check")); await shot(p, name + "-job-fit"); ok(await wide(p) <= 0, t("job page fits")); await p.selectOption("#dStatus", "offer"); await p.waitForSelector('[data-q="offer"]'); ok(await p.getAttribute('[data-step="offer"]', "aria-current") === "step" && (await saved(p)) !== null, t("picking the Offer stage opens the Offer step")); await p.click('[data-q="offer"]');
   ok(/Northwind Care, Director/.test(await p.inputValue("#ofCompany")), t("the offer call opens from the board"));
   await p.fill("#ofBase", "$140,000"); await p.fill("#ofAsk", "155k"); await shot(p, name + "-offer"); ok(await wide(p) <= 0, t("offer form fits"));
   await p.click("#ofStart"); await p.waitForSelector("#ofReply"); ok(/\$155,000 \(\+10\.7%\)/.test(await p.innerText("#ofField")) && /^Hello there/.test(await p.innerText("#ofField .qtext")), t("numbers read as typed; the recruiter opens"));
