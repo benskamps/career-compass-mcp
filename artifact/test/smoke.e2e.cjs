@@ -22,7 +22,7 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) process
   await p.screenshot({ path: require("os").tmpdir() + "/cc-board.png" });
   await p.click("#tab-today"); await p.waitForTimeout(800);
   ok((await p.textContent("#digest")).length > 10, "today digest drawn");
-  await p.click("#tab-ask"); await p.click("#compareBtn"); await p.waitForTimeout(200);
+  await p.click("#tab-home"); await p.click("#compareBtn"); await p.waitForTimeout(200);
   ok(await p.$$eval("#cmpList textarea", (x) => x.length) === 2, "compare dialog textareas");
   await p.keyboard.press("Escape");
   await p.click("#tab-history"); await p.waitForTimeout(300);

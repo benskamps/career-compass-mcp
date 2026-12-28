@@ -26,13 +26,13 @@ const file = process.argv[2] || "/tmp/cch/index.html";
       return out;
     }, view);
     const res = [];
-    res.push(await audit("start")); await p.screenshot({ path: `/tmp/ccw/shots/ph-${name}-start.png` });
+    res.push(await audit("start")); await p.screenshot({ path: `/tmp/s/ph-${name}-start.png` });
     if (!nosample) {
       await p.fill("textarea >> nth=0", "Jordan Lee. Operations Manager.").catch(() => {});
       const ta = await p.$$("textarea"); if (ta[1]) await ta[1].fill("Carrier Operations Lead. 5+ years.");
       await p.click("text=Check my fit").catch(() => {}); await p.waitForTimeout(1500);
-      res.push(await audit("reply")); await p.screenshot({ path: `/tmp/ccw/shots/ph-${name}-reply.png` });
-      for (const v of ["today", "board", "history"]) { await p.click(`nav.tabs [data-v="${v}"]`).catch(() => {}); await p.waitForTimeout(400); res.push(await audit(v)); await p.screenshot({ path: `/tmp/ccw/shots/ph-${name}-${v}.png`, fullPage: v === "history" }); }
+      res.push(await audit("reply")); await p.screenshot({ path: `/tmp/s/ph-${name}-reply.png` });
+      for (const v of ["today", "board", "history"]) { await p.click(`nav.tabs [data-v="${v}"]`).catch(() => {}); await p.waitForTimeout(400); res.push(await audit(v)); await p.screenshot({ path: `/tmp/s/ph-${name}-${v}.png`, fullPage: v === "history" }); }
     }
     for (const r of res) console.log(name, r.view, "overflow:", r.overflow, "tiny text:", r.tinyText, "\n   small targets:", r.small.slice(0, 40).join(" | "));
     if (errs.length) console.log(name, "ERRORS", errs);

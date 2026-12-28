@@ -66,7 +66,7 @@ html = html.replace("/*__CC_DATA__*/", () => `window.CC_DATA=${json};`)
            // CC_TT=off builds without Trusted Types enforcement (the sanitizer still runs on every reply).
            .replace("__CC_CSP__", () => (process.env.CC_TT === "off" ? "" : "require-trusted-types-for 'script'; trusted-types default cc-raw; ") + "object-src 'none'; base-uri 'none'; form-action 'none'")
            .replace("/*__CC_PRIVACY__*/", () => readFileSync(join(here, "src/privacy.js"), "utf8").replace(/<\/script/gi, "<\\/script"))
-           .replace("/*__CC_APP__*/", () => ["src/markdown.js", "src/app.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n").replace(/<\/script/gi, "<\\/script"))
+           .replace("/*__CC_APP__*/", () => ["src/markdown.js", "src/tools.js", "src/app.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n").replace(/<\/script/gi, "<\\/script"))
            .replaceAll("__CC_VERSION__", pkg.version);
 mkdirSync(join(here, "dist"), { recursive: true });
 // claude.ai reads the thumbnail and search tags only in the first 8 KB of the page.

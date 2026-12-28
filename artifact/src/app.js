@@ -17,7 +17,7 @@ const longDate = (d = new Date()) => d.toLocaleDateString("en-US", { weekday: "l
 // Node and every résumé download threw. The .ics folding now measures with TextEncoder.
 let srv = null;
 const cap = { sample: null, db: null, user: null, mcp: null, downloads: null, dictation: null };
-const state = { chat: [], card: null, loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false, rev: 0, chatRev: 0, wroteData: false, wroteChat: false };
+const state = { chat: [], card: null, loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [], ivResume: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false, rev: 0, chatRev: 0, wroteData: false, wroteChat: false };
 const REDUCED = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const scrollMode = () => (REDUCED?.matches ? "auto" : "smooth");
 /** One polite live region for the page: the finished reply, Allow prompts, copies and saves. */
@@ -572,7 +572,7 @@ function showNotice(msg, next) {
 async function canAsk() {
   if (!cap.sample) cap.sample = await withTimeout(samplePromise, 8000).catch(() => null);
   if (cap.sample) return true;
-  setView("ask"); showNotice(NO_SAMPLE, PHONE_UA ? NO_SAMPLE_NEXT_PHONE : NO_SAMPLE_NEXT);
+  showNotice(NO_SAMPLE, PHONE_UA ? NO_SAMPLE_NEXT_PHONE : NO_SAMPLE_NEXT);
   $("#askNotice").scrollIntoView?.({ block: "nearest", behavior: scrollMode() });
   announce(NO_SAMPLE + " " + (PHONE_UA ? NO_SAMPLE_NEXT_PHONE : NO_SAMPLE_NEXT));
   return false;
@@ -598,7 +598,7 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
   display = display ?? null;
   if (state.busy) return false;
   if (!(await canAsk())) return false;
-  state.fresh = false;
+  state.fresh = false; if (currentView() !== "ask") setView("ask");
   showNotice(null);
   const images = [...(retryImages || []), ...files.filter((f) => f.kind === "image").map((f) => f.blob)];
   const attachText = files.filter((f) => f.kind === "text").map((f) => `\n\nAttached file "${f.name}":\n${PV.untrusted("attached file", f.text)}`).join("");
@@ -758,9 +758,9 @@ if (window.ResizeObserver && $("#composer")) new ResizeObserver(() => {
   $("#thread").style.paddingBottom = pad ? "16px" : ""; $("#keepAskInline").style.paddingBottom = pad;
 }).observe($("#composer"));
 function showChat() {
-  const has = state.chat.length > 0 && !state.fresh;
-  $("#resumeChat").hidden = !(state.fresh && state.chat.length);
-  $("#startPanel").hidden = has; $("#composer").hidden = !has || currentView() !== "ask";
+  const has = state.chat.length > 0;
+  $("#resumeChat").hidden = !(state.fresh && has);
+  $("#askEmpty").hidden = has; $("#composer").hidden = currentView() !== "ask";
   document.body.style.paddingBottom = has ? "0" : "";
   renderKeepAsk();
 }
@@ -797,16 +797,16 @@ async function doDownload(f, btn) {
 
 // ─── Composer and commands ──────────────────────────────────────────────────
 const ACTIONS = [
-  { id: "fit-check", label: "Fit check", d: "Paste a posting; get a verdict, your strongest evidence and the gaps.", cmd: "fit-check", hint: "Paste the job posting" },
+  { id: "fit-check", label: "Fit check", d: "Paste a posting; get a verdict, your strongest evidence and the gaps.", open: () => goHome("fit") },
   { id: "which", label: "Which posting first", d: "Paste 2 to 5 postings; get your fit on each and where to apply first.", open: () => compareBox() },
   { id: "tailor", label: "Tailor my résumé", d: "Reword your real bullets toward a posting, nothing invented.", text: "Tailor my résumé for this posting:\n\n" },
   { id: "letter", label: "Cover letter", d: "A short letter built from two real achievements.", text: "Write a cover letter for this posting:\n\n" },
   { id: "answer", label: "Answer a form", d: "Application questions answered within their limits, no guessed eligibility.", cmd: "answer", hint: "Paste the form's questions, with any character limits" },
   { id: "interview-prep", label: "Interview prep", d: "Likely questions, STAR stories from your work, questions to ask.", cmd: "interview-prep", hint: "Company, role, round and date" },
-  { id: "mock", label: "Mock interview", d: "One question at a time, honest checks, a tighter version in your words.", text: "Run a mock interview with me for " },
+  { id: "mock", label: "Mock interview", d: "One question at a time, honest checks, a tighter version in your words.", open: () => goHome("interview") },
   { id: "debrief", label: "Debrief", d: "What landed, what to sharpen, thank-you notes from your notes.", cmd: "debrief", hint: "Company, role, round, and your rough notes" },
   { id: "offer", label: "Weigh an offer", d: "Total pay, what to negotiate, and wording for the counter.", text: "Help me weigh this offer:\n\n" },
-  { id: "offercall", label: "Rehearse the offer call", d: "Practice your ask against one pushback at a time.", text: "Let's rehearse my offer call. " },
+  { id: "offercall", label: "Rehearse the offer call", d: "Practice your ask against one pushback at a time.", open: () => goHome("offer") },
   { id: "email", label: "Recruiter email", d: "What it is, what to do next, and a reply draft.", text: "What should I do with this email?\n\n" },
   { id: "rejection", label: "Reply to a rejection", d: "A gracious reply that keeps the door open.", text: "Help me reply to this rejection:\n\n" },
   { id: "find", label: "Find roles", d: "Ready-to-run searches for roles your history supports.", cmd: "find", hint: "Role, level, location, or leave blank" },
@@ -835,6 +835,7 @@ function renderComposerTop() {
   $$("[data-rm]", top).forEach((b) => b.onclick = () => { state.pending.splice(+b.dataset.rm, 1); renderComposerTop(); });
 }
 async function submit() {
+  dict.stop();
   const inp = $("#input"); const text = inp.value;
   if (!text.trim() && !state.cmd && !state.pending.length) return;
   if (state.busy || !(await canAsk())) return;
@@ -847,6 +848,26 @@ async function submit() {
 function autosize() { const t = $("#input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, window.innerHeight * 0.4) + "px"; }
 
 // Start screen
+const LINK_ONLY = /^\s*(https?:\/\/|www\.)\S+\s*$/i;
+/** The quick check: a verdict on the page in one call. Screenshots need the conversation, so those go to Ask. */
+async function quickFit() {
+  const rf = state.files.resume, pf = state.files.posting;
+  if ([...rf, ...pf].some((f) => f.kind === "image")) return startFit(false);
+  const join = (sel, fs) => [$(sel).value.trim(), ...fs.map((f) => f.text)].filter(Boolean).join("\n\n");
+  const resume = join("#resumeText", rf), posting = join("#postingText", pf);
+  if (!resume && !srv?.getStore().career.profile) { hint("Add your résumé first: paste it or attach a file."); $("#resumeText").focus(); return; }
+  if (!posting) { hint("Now paste the job posting you're considering."); $("#postingText").focus(); return; }
+  if (LINK_ONLY.test(posting)) { hint("That's a link. Career Compass can't open links here, so open the posting and paste its text instead."); $("#postingText").focus(); return; }
+  hint(""); await tools.checkFit({ resume, posting }); tools.render();
+}
+/** The full fit check in the conversation, with the quick verdict for reference. */
+async function talkFit({ resume, posting, check }) {
+  const parts = [];
+  if (resume) parts.push(`My résumé:\n${PV.untrusted("pasted résumé", resume)}`);
+  if (posting) parts.push(`The job posting:\n${PV.untrusted("pasted job posting", posting)}`);
+  parts.push(`The quick check on this app's Home tab said this. Build on it, correct it where the résumé says otherwise, and don't repeat it line by line:\n${PV.untrusted("quick fit check", check)}`);
+  await send({ cmd: resume ? "start" : "fit-check", text: parts.join("\n\n"), display: "Talk me through this fit check", label: "Fit check" });
+}
 async function startFit(sample) {
   const resume = $("#resumeText").value.trim(); const posting = $("#postingText").value.trim();
   const rf = state.files.resume, pf = state.files.posting;
@@ -854,7 +875,7 @@ async function startFit(sample) {
   if (sample) { send({ cmd: "start", text: "show me a sample first", label: "Sample" }); return; }
   if (!resume && !rf.length && !haveKB) { hint("Add your résumé first: paste it or attach a file."); $("#resumeText").focus(); return; }
   if (!posting && !pf.length) { hint("Now paste the job posting you're considering."); $("#postingText").focus(); return; }
-  if (/^\s*(https?:\/\/|www\.)\S+\s*$/i.test(posting) && !pf.length) { hint("That's a link. Career Compass can't open links here, so open the posting and paste its text instead."); $("#postingText").focus(); return; }
+  if (LINK_ONLY.test(posting) && !pf.length) { hint("That's a link. Career Compass can't open links here, so open the posting and paste its text instead."); $("#postingText").focus(); return; }
   const parts = [];
   if (resume) parts.push(`My résumé:\n${PV.untrusted("pasted résumé", resume)}`);
   if (rf.length) parts.push(`My résumé is the attached file ${rf.map((f) => `"${f.name}"`).join(", ")}.`);
@@ -864,7 +885,7 @@ async function startFit(sample) {
   const usingSaved = haveKB && !resume && !rf.length;
   const shown = (usingSaved ? "My saved history" : "My résumé") + (posting || pf.length ? " and a job posting" : "");
   if (!(await send({ cmd: usingSaved ? "fit-check" : "start", text: parts.join("\n\n"), display: shown, files, label: "Fit check" }))) return;
-  $("#resumeText").value = ""; $("#postingText").value = ""; state.files = { resume: [], posting: [] }; renderStartFiles();
+  $("#resumeText").value = ""; $("#postingText").value = ""; state.files.resume = []; state.files.posting = []; renderStartFiles();
 }
 function hint(t) { $("#startHint").textContent = t; }
 function renderStartFiles() {
@@ -883,7 +904,9 @@ async function takeFiles(list, target) {
     try {
       hint(`Reading ${f.name}…`); toast(`Reading ${f.name}…`, 1200);
       const r = await readFile(f); fileError(target, null);
-      if (target === "chat") { state.pending.push(r); renderComposerTop(); }
+      if (target === "ivResume" && r.kind !== "text") throw new FileProblem(`${f.name} is a picture, and the practice interview needs text.`, "Attach a PDF or Word file, or paste the text.");
+      if (target === "ivResume") $("#ivResumeText").value = r.text;
+      else if (target === "chat") { state.pending.push(r); renderComposerTop(); }
       else if (r.kind === "text" && !$(`#${target}Text`).value.trim()) { $(`#${target}Text`).value = r.text; }
       else { state.files[target].push(r); renderStartFiles(); }
       hint("");
@@ -892,21 +915,23 @@ async function takeFiles(list, target) {
 }
 
 // ─── Views ──────────────────────────────────────────────────────────────────
-const VIEWS = ["ask", "today", "board", "history"];
-function currentView() { return VIEWS.find((v) => $("#v-" + v).classList.contains("on")) || "ask"; }
+const VIEWS = ["home", "ask", "today", "board", "history"];
+function currentView() { return VIEWS.find((v) => $("#v-" + v).classList.contains("on")) || "home"; }
 function setView(v) {
-  if (!VIEWS.includes(v)) v = "ask";
+  if (!VIEWS.includes(v)) v = "home";
   VIEWS.forEach((x) => { $("#v-" + x).classList.toggle("on", x === v); const t = $(`nav.tabs [data-v="${x}"]`); t.setAttribute("aria-selected", x === v); t.tabIndex = x === v ? 0 : -1; });
   if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v);
   showChat(); if (v !== "ask") $("#composer").hidden = true;
-  $("#needle").style.transform = `rotate(${VIEWS.indexOf(v) * 90}deg)`;
+  $("#needle").style.transform = `rotate(${VIEWS.indexOf(v) * 72}deg)`;
   if (v !== "ask") renderAllData();
 }
+/** Home, on one of its three tools: fit, interview or offer. */
+function goHome(m) { tools.show(m); if (currentView() !== "home") setView("home"); window.scrollTo({ top: 0 }); }
 const STAGE_LABEL = { discovered: "Considering", applied: "Applied", screening: "Screening", interviewing: "Interviewing", offer: "Offer", negotiating: "Negotiating", accepted: "Accepted", rejected: "Rejected", withdrawn: "Withdrawn", ghosted: "No reply (ghosted)" };
 const stageLabel = (s) => STAGE_LABEL[s] || s;
 const STAGES = [["discovered", "Considering"], ["applied", "Applied"], ["screening", "Screening"], ["interviewing", "Interviewing"], ["offer", "Offer"], ["negotiating", "Negotiating"], ["accepted", "Accepted"], ["closed", "Closed"]];
 const CLOSED = ["rejected", "withdrawn", "ghosted"];
-function renderAllData() { if (!srv) return; renderBoard(); renderToday(); renderHistory(); renderStartFiles(); }
+function renderAllData() { if (!srv) return; renderBoard(); renderToday(); renderHistory(); renderStartFiles(); tools.render(); }
 
 // ─── Reminders: read off the server's own digest, never recomputed here ─────
 /** Badges per application id, from the digest's items. The server decides what is due or quiet. */
@@ -1014,7 +1039,7 @@ function openApp(id) {
   </div>
   <label class="f" for="dNote">Add a note</label><input type="text" id="dNote" placeholder="e.g. Recruiter said they'd decide by Friday">
   ${rounds ? `<p class="small" style="margin:10px 0 0"><b>Rounds</b></p><ul class="small">${rounds}</ul>` : ""}${notes ? `<p class="small" style="margin:6px 0 0"><b>Notes</b></p><ul class="small">${notes}</ul>` : ""}
-  <div class="acts"><button class="btn small" id="dSave">Save changes</button><button class="btn ghost small" data-q="fit">Fit check</button><button class="btn ghost small" data-q="prep">Prep the interview</button><button class="btn ghost small" data-q="debrief">Debrief</button><button class="btn ghost small" data-q="nudge">Draft a follow-up</button><button class="btn ghost small" id="dIcs">Add follow-up to calendar</button><button class="btn ghost small" id="dRemove">Remove from board</button></div>`;
+  <div class="acts"><button class="btn small" id="dSave">Save changes</button><button class="btn ghost small" data-q="fit">Fit check</button><button class="btn ghost small" data-q="prep">Prep the interview</button><button class="btn ghost small" data-q="practice">Practice the interview</button>${["offer", "negotiating"].includes(a.status) ? `<button class="btn ghost small" data-q="offer">Rehearse the offer call</button>` : ""}<button class="btn ghost small" data-q="debrief">Debrief</button><button class="btn ghost small" data-q="nudge">Draft a follow-up</button><button class="btn ghost small" id="dIcs">Add follow-up to calendar</button><button class="btn ghost small" id="dRemove">Remove from board</button></div>`;
   $("#closeDr").onclick = closeDrawer;
   $("#dIcs").onclick = (e) => followUpICS(id, e.target);
   digestBadges().then((b) => { const el = $("#drBadges"); if (el && dr.dataset.app === id) el.innerHTML = badgeHTML(b[id]); });
@@ -1031,6 +1056,8 @@ function openApp(id) {
   $("#dRemove").onclick = () => confirmBox(`Remove ${a.role} at ${a.company} from your board? This can't be undone.`, "Remove", async () => { await srv.remove(id); persist(); dr.hidden = true; dr.dataset.app = ""; renderAllData(); $("#addRole").focus(); });
   const q = { fit: `Run a fit check on my ${a.role} application at ${a.company}${a.postingText ? " (the posting is saved with it)" : ""}.`, prep: `Prep me for my next ${a.company} interview for the ${a.role} role.`, debrief: `I want to debrief my ${a.company} interview for ${a.role}. `, nudge: `Draft a short follow-up for my ${a.role} application at ${a.company}.` };
   $$("[data-q]", dr).forEach((b) => b.onclick = () => {
+    if (b.dataset.q === "practice") { closeDrawer(); tools.openInterview(tools.fromApp(a)); return; }
+    if (b.dataset.q === "offer") { closeDrawer(); tools.openOffer(a); return; }
     setView("ask"); dr.hidden = true; dr.dataset.app = "";
     if (b.dataset.q === "debrief") { state.cmd = "debrief"; $("#input").value = `${a.company}, ${a.role}. My notes: `; renderComposerTop(); if (!state.chat.length) pickAction("debrief"); $("#input").focus(); return; }
     send({ text: q[b.dataset.q] });
@@ -1038,14 +1065,15 @@ function openApp(id) {
   dr.scrollIntoView({ behavior: scrollMode(), block: "nearest" });
   if (!wasOpen) $("#drTitle").focus({ preventScroll: true });
 }
-function addRoleForm() {
-  const f = $("#addForm"); f.hidden = !f.hidden; if (f.hidden) return;
+function addRoleForm(pre = null) {
+  const f = $("#addForm"); f.hidden = pre ? false : !f.hidden; if (f.hidden) return;
   f.innerHTML = `<h3>Add a role</h3><div class="g"><div><label class="f" for="aCo">Company</label><input type="text" id="aCo"></div><div><label class="f" for="aRole">Role</label><input type="text" id="aRole"></div><div><label class="f" for="aStatus">Stage</label><select id="aStatus"><option value="discovered">considering</option><option value="applied">applied</option><option>screening</option><option>interviewing</option><option>offer</option></select></div><div><label class="f" for="aDate">Date found (optional)</label><input type="date" id="aDate"></div></div><label class="f" for="aUrl">Posting link (optional)</label><input type="text" id="aUrl" placeholder="https://"><label class="f" for="aText">Posting text (optional, helps interview prep later)</label><textarea id="aText" rows="3"></textarea><div class="acts"><button class="btn small" id="aGo">Add to board</button><button class="btn ghost small" id="aCancel">Cancel</button></div>`;
   $("#aStatus").onchange = () => {
     const discovered = $("#aStatus").value === "discovered";
     $('label[for="aDate"]').textContent = discovered ? "Date found (optional)" : "Date applied (optional)";
     $("#aDate").value = "";
   };
+  if (pre) { $("#aCo").value = pre.company || ""; $("#aRole").value = pre.role || ""; $("#aText").value = pre.postingText || ""; }
   $("#aCancel").onclick = () => (f.hidden = true);
   $("#aGo").onclick = async () => {
     const company = $("#aCo").value.trim(), role = $("#aRole").value.trim();
@@ -1118,7 +1146,7 @@ function renderKeepAsk() {
   const el = $(phone ? "#keepAskInline" : "#keepAsk"), other = $(phone ? "#keepAsk" : "#keepAskInline");
   if (other) other.innerHTML = ""; if (!el) return;
   const answered = state.chat.some((m) => m.role === "bot" && m.text && !m.local && !m.error && !m.pending);
-  el.innerHTML = answered && !state.fresh ? PV.keepAskHTML() : "";
+  el.innerHTML = answered ? PV.keepAskHTML() : "";
 }
 matchMedia("(max-width:600px)").addEventListener?.("change", () => renderKeepAsk());
 const onKeepClick = (e) => {
@@ -1136,7 +1164,7 @@ async function wipeAll() {
   if (state.busy) state.abort?.abort(); // a running turn could write roles back afterwards
   clearTimeout(saveTimer); clearTimeout(chatTimer); state.dirty = false; state.conflict = false;
   state.loaded = false; // nothing may write while this runs
-  srv.setStore(null); state.chat = []; state.card = null; state.storedCard = null; PV.load(null);
+  srv.setStore(null); state.chat = []; state.card = null; state.storedCard = null; PV.load(null); tools.forget(); state.files = { resume: [], posting: [], ivResume: [] };
   for (const k of Object.keys(state.allowAlways)) delete state.allowAlways[k];
   const left = [];
   try { localStorage.removeItem(LS); if (localStorage.getItem(LS) !== null) left.push("this browser's copy"); } catch { /* no storage here */ }
@@ -1365,6 +1393,45 @@ function toast(t, ms = 3800) {
   el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), ms);
 }
 
+// ─── Dictation: one microphone, writing into whichever box asked for it ─────
+const dict = (() => {
+  let d = null, on = false, accept = false, base = "", cur = null; const mics = [];
+  const sync = () => { for (const m of mics) { if (!m.btn.isConnected) continue; const live = on && m === cur; m.btn.hidden = !d; m.btn.classList.toggle("live", live); m.btn.setAttribute("aria-pressed", String(live)); if (m.btn.classList.contains("iconbtn")) m.btn.setAttribute("aria-label", live ? "Stop dictating" : "Dictate"); } };
+  const put = (t) => { const box = accept && cur && $(cur.sel); if (box) { box.value = t; if (cur.sel === "#input") autosize(); } };
+  return {
+    start(ns) {
+      d = ns;
+      d.onPartial(({ text }) => put(base + text));
+      d.onFinal(({ text }) => { if (!accept) return; base = base + text + " "; put(base); });
+      d.onState(({ state: s }) => { on = s === "listening"; sync(); });
+      sync();
+    },
+    bind(btn, sel) {
+      const m = { btn, sel }; for (let i = mics.length - 1; i >= 0; i--) if (!mics[i].btn.isConnected) mics.splice(i, 1);
+      mics.push(m);
+      btn.onclick = () => {
+        if (!d) return;
+        if (on && cur === m) { d.stop().catch(() => {}); return; }
+        cur = m; accept = true; const v = $(sel).value; base = v ? v.replace(/\s*$/, " ") : "";
+        d.start().catch((e) => { if (e?.code === "not_granted") { d = null; sync(); } });
+      };
+      sync();
+    },
+    /** Stops listening and drops late results, so nothing said after Send lands in the next box. */
+    stop() { accept = false; if (on) d?.stop().catch(() => {}); on = false; sync(); },
+  };
+})();
+dict.bind($("#micBtn"), "#input");
+
+// ─── Home's three tools (tools.js) ──────────────────────────────────────────
+const tools = window.CCTools({
+  $, esc, dict, toast, announce, scrollMode, goHome, talkFit, addRole: (x) => { setView("board"); addRoleForm(x); $("#aCo").focus(); },
+  use: (n) => Promise.resolve(CL.use(n)).catch(() => null),
+  sample: async () => (cap.sample ||= await withTimeout(samplePromise, 20000).catch(() => null)),
+  noSample: () => [NO_SAMPLE, PHONE_UA ? NO_SAMPLE_NEXT_PHONE : NO_SAMPLE_NEXT],
+  srv: () => srv, saved: () => { persist(); renderAllData(); }, liveSample: () => startFit(true),
+});
+
 // ─── Wiring ─────────────────────────────────────────────────────────────────
 $$("nav.tabs button").forEach((b) => b.onclick = () => setView(b.dataset.v));
 // Tabs: arrow keys move between them, as for any tab list.
@@ -1375,21 +1442,16 @@ $("nav.tabs").addEventListener("keydown", (e) => {
   setView(v); $("#tab-" + v).focus();
 });
 window.addEventListener("hashchange", () => setView(location.hash.slice(1)));
-$("#tiles").innerHTML = ACTIONS.map((a) => `<button class="tile" data-act="${a.id}"><b>${esc(a.label)}</b><span>${esc(a.d)}</span></button>`).join("");
+$("#tiles").innerHTML = ACTIONS.filter((a) => !["fit-check", "mock", "offercall"].includes(a.id)).map((a) => `<button class="tile" data-act="${a.id}"><b>${esc(a.label)}</b><span>${esc(a.d)}</span></button>`).join("");
 $("#minichips").innerHTML = ACTIONS.map((a) => `<button class="chip" data-act="${a.id}">${esc(a.label)}</button>`).join("");
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b) pickAction(b.dataset.act); });
-$("#checkFit").onclick = () => startFit(false);
+$("#checkFit").onclick = quickFit;
+$$("[data-moment]").forEach((b) => b.onclick = () => tools.show(b.dataset.moment));
+$("#ofWeigh").onclick = () => { const t = $("#ofOffer").value.trim(); pickAction("offer"); $("#input").value = "Help me weigh this offer:\n\n" + [$("#ofCompany").value.trim(), t].filter(Boolean).join("\n"); autosize(); };
 $("#compareBtn").onclick = () => compareBox();
-// "See an example" shows the built-in sample (the one the shared-link screen shows) with no
-// Claude call, so it works signed out, on a phone and on a visitor's view. The live sample run
-// is one press further.
-{ const src = $("#shop .shop-sample .md"), dst = $("#fitExampleBody"); if (src && dst) dst.append(...[...src.childNodes].map((n) => n.cloneNode(true))); }
-$("#sampleBtn").onclick = (e) => {
-  const ex = $("#fitExample"); ex.hidden = !ex.hidden;
-  e.currentTarget.setAttribute("aria-expanded", String(!ex.hidden));
-  if (!ex.hidden) ex.scrollIntoView({ block: "nearest", behavior: scrollMode() });
-};
-$("#sampleLiveBtn").onclick = () => startFit(true);
+// "See an example" shows the built-in sample with no Claude call, so it works signed out,
+// on a phone and on a visitor's view. The live sample run is one press further.
+$("#sampleBtn").onclick = (e) => { const on = tools.toggleSample(); e.currentTarget.setAttribute("aria-expanded", String(on)); if (on) $("#fitOut").scrollIntoView({ block: "nearest", behavior: scrollMode() }); };
 $("#sendBtn").onclick = submit;
 $("#stopBtn").onclick = () => state.abort?.abort();
 $("#input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });
@@ -1406,7 +1468,7 @@ for (const [id, target] of [["#sheetResume", "resume"], ["#sheetPosting", "posti
 }
 document.addEventListener("dragover", (e) => { if (state.chat.length && currentView() === "ask") e.preventDefault(); });
 document.addEventListener("drop", (e) => { if (state.chat.length && currentView() === "ask" && !e.target.closest(".sheet")) { e.preventDefault(); takeFiles([...e.dataTransfer.files], "chat"); } });
-$("#addRole").onclick = addRoleForm;
+$("#addRole").onclick = () => addRoleForm();
 $("#rankBtn").onclick = () => { setView("ask"); send({ text: "Which of the roles on my board should I apply to or push on first?" }); };
 $("#todayTalk").onclick = () => { setView("ask"); send({ cmd: "today", text: "" }); };
 $("#weekBtn").onclick = () => { setView("ask"); send({ cmd: "week", text: "" }); };
@@ -1422,7 +1484,7 @@ $("#importBtn").onclick = () => textBox("Import", "Paste data copied with “Cop
   if (await saveData()) { renderAllData(); toast("Imported and saved."); }
   else { srv.setStore(prev); state.dirty = false; renderAllData(); toast("Couldn't save the import, so nothing changed.", 6000); }
 });
-$("#resumeChatBtn").onclick = () => { state.fresh = false; showChat(); renderThread(); scrollEnd(); };
+$("#resumeChatBtn").onclick = () => { state.fresh = false; setView("ask"); renderThread(); scrollEnd(); };
 $("#wipeBtn").onclick = () => confirmBox("Delete everything Career Compass has saved for you: your history, board, journal, earlier versions, card, conversation and privacy settings? This can't be undone.", "Delete everything", async () => {
   const r = await wipeAll();
   toast(r.left.length ? `Deleted, but a check found ${r.left.join(", ")} still stored. Try again.` : "Deleted. Checked afterwards: nothing of yours is left.", 6000);
@@ -1445,6 +1507,8 @@ $("#wipeBtn").onclick = () => confirmBox("Delete everything Career Compass has s
   const last = state.chat[state.chat.length - 1];
   if (last && Date.now() - (last.at || 0) > 6 * 3600 * 1000) state.fresh = true;
   renderThread(); showChat(); renderAllData();
+  // A conversation from the last few hours opens where it was; otherwise Home.
+  if (state.chat.length && !state.fresh && currentView() === "home" && !location.hash) setView("ask");
   if (state.chat.length && currentView() === "ask") scrollEnd();
   samplePromise.then((s) => {
     cap.sample = s;
@@ -1454,23 +1518,17 @@ $("#wipeBtn").onclick = () => confirmBox("Delete everything Career Compass has s
       if (PHONE_UA) {
         $("#shop h2").textContent = "Asking Claude doesn't work here on this phone yet";
         $("#shop p").textContent = IN_APP
-          ? "Claude's Android and iPhone apps can show this page but can't let it ask Claude or save anything yet. Open this link in Chrome or Safari, signed in to claude.ai, or on a computer. If someone shared it with you, choose Make your own there. The sample below shows what you'll get."
-          : "Asking Claude from a page is still rolling out to phone browsers, so it may not work here yet. Open this link on a computer for now. If someone shared it with you, choose Make your own at the top of the page. The sample below shows what you'll get.";
+          ? "Claude's Android and iPhone apps can show this page but can't let it ask Claude or save anything yet. Open this link in Chrome or Safari, signed in to claude.ai, or on a computer. If someone shared it with you, choose Make your own there. Each tool here shows a sample of what you'll get."
+          : "Asking Claude from a page is still rolling out to phone browsers, so it may not work here yet. Open this link on a computer for now. If someone shared it with you, choose Make your own at the top of the page. Each tool here shows a sample of what you'll get.";
       }
-      $("#shop").hidden = false; document.body.classList.add("shopmode"); showNotice(null); return;
+      $("#shop").hidden = false; document.body.classList.add("shopmode"); showNotice(null);
+      if ($("#fitOut").hidden) $("#sampleBtn").click(); return;
     }
     // A click that timed out waiting may have shown the not-available notice; take it down.
     if ($("#askNotice").textContent.startsWith(NO_SAMPLE)) showNotice(null);
   });
   CL.use("mcp").then((m) => (cap.mcp = m)).catch(() => {});
   CL.use("downloads").then((d) => (cap.downloads = d)).catch(() => {});
-  CL.use("dictation").then((d) => {
-    cap.dictation = d; if (!d) return;
-    const mic = $("#micBtn"); mic.hidden = false; let base = "";
-    d.onPartial(({ text }) => { $("#input").value = base + text; autosize(); });
-    d.onFinal(({ text }) => { base = base + text + " "; $("#input").value = base; autosize(); });
-    d.onState(({ state: s }) => { const on = s === "listening"; mic.classList.toggle("live", on); mic.setAttribute("aria-pressed", String(on)); mic.setAttribute("aria-label", on ? "Stop dictating" : "Dictate"); });
-    mic.onclick = () => { if (mic.classList.contains("live")) { d.stop().catch(() => {}); return; } base = $("#input").value ? $("#input").value + " " : ""; d.start().catch((e) => { if (e?.code === "not_granted") mic.hidden = true; }); };
-  }).catch(() => {});
+  CL.use("dictation").then((d) => { if (d) { cap.dictation = d; dict.start(d); } }).catch(() => {});
 })();
 }

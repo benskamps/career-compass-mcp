@@ -24,6 +24,14 @@ tab.
 
 App-only features (all in `src/app.js` and `template.html`):
 
+- **Home's three tools** (`src/tools.js`): the fit check, the mock interview and
+  the offer call that began as `mini-apps/`. Each step is one `sample.json` call
+  with no tools. They share the résumé, the posting and the board: a fit check
+  opens the interview with its gaps, and a role on the board opens the interview
+  or the offer call. Nothing is saved unless the person presses Add to my board
+  or Save to my journal. Voice needs the `dictation` and `tts` capabilities.
+  Their prompts and rules match `mini-apps/src/`; change both together.
+
 - **Your card** (top of Your history): the latest Career Compass card from the
   conversation (one Claude made, or one the user pasted) in readable form, or
   one built from the saved history and board when there is none. Copy card,

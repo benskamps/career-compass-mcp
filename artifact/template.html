@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Career Compass</title>
-<meta name="claude:search" content="Career Compass is a job search app and application tracker: paste a résumé and a job posting to get a fit check with an honest verdict, the top gaps and what to fix first. It writes cover letters and tailored résumés from your real history, runs interview prep and mock interviews, weighs offers and answers application forms. A paper-notebook look with a compass mark, a chat, a Today list and a board of applications.">
+<meta name="claude:search" content="Career Compass is a job search app and application tracker with a 30-second fit check, a mock interviewer and an offer call rehearsal in one place. Paste a résumé and a job posting to get a verdict, the must-haves you meet and the top two gaps; practice the interview out loud with feedback; rehearse a salary negotiation. It also writes cover letters and tailored résumés from your real history, answers application forms, and keeps a Today list and a board of applications.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="artifact-thumbnail" href="thumb-dark.png" media="(prefers-color-scheme: dark)">
 <!-- The thumbnail and search tags above must sit in the first 8 KB of the file, so the policy and privacy.js come after them
@@ -219,16 +219,53 @@ body.shopmode .go{position:static;box-shadow:none}
 .privacy .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 /* Phones: fingers, not pointers. Small buttons get a 44px target; checkboxes a larger box. */
 @media (pointer:coarse){.btn.small{min-height:44px}input[type=checkbox],.pvopts input{width:24px;height:24px;vertical-align:-6px}.pvopts label{min-height:44px;align-items:center}.link.small{min-height:44px;padding:0 6px}}
+/* ── Home: the three tools (tools.js). One block, so a new look can replace it. ── */
+:root{--f-fit:#46562c;--f-interview:#9a4125;--f-offer:#2f4860;--f-ink:#fffdf8}
+.moments{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:20px}
+.moments button{text-align:left;border:1px solid var(--rule);background:var(--paper);border-radius:12px;padding:10px 14px;min-height:56px}
+.moments small{display:block;color:var(--soft);font-size:13px}.moments b{font-family:Fraunces,Georgia,serif;font-size:18px;font-weight:650}
+.moments button[aria-pressed=true]{color:var(--f-ink);border-color:transparent}.moments button[aria-pressed=true] small{color:inherit}
+.moments [data-moment=fit][aria-pressed=true]{background:var(--f-fit)}.moments [data-moment=interview][aria-pressed=true]{background:var(--f-interview)}.moments [data-moment=offer][aria-pressed=true]{background:var(--f-offer)}
+.duo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;margin-top:22px;align-items:start}
+.duo .sheet textarea{min-height:0;background:var(--paper);line-height:1.45;padding-top:10px;margin-top:0}.duo .sheet>p{margin:14px 0 0}
+.g2,.pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.field{color:var(--f-ink);border-radius:14px;padding:clamp(16px,3vw,28px);display:grid;gap:16px;scroll-margin-top:84px}.field[hidden]{display:none}
+.field p,.fcard p,.log p{margin:0}.field.fit{background:var(--f-fit);margin-top:18px}.field.interview{background:var(--f-interview)}.field.offer{background:var(--f-offer)}
+.field .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}.field div>.acts{margin-top:10px}
+.field .btn{background:transparent;color:inherit;border-color:currentColor}.field .btn.go{display:inline-block;margin:0;position:static;padding:10px 18px;box-shadow:none;background:var(--f-ink);color:#17130e;border-color:var(--f-ink)}
+.field .btn[aria-pressed=true]{background:#17130e;color:var(--f-ink);border-color:var(--f-ink)}
+.field :focus-visible{outline-color:var(--f-ink)}
+.ftag{justify-self:start;font-size:13px;font-weight:600;border:1px solid currentColor;border-radius:999px;padding:2px 10px}
+.fcard{background:var(--paper);color:var(--ink);border-radius:12px;padding:14px 16px;display:grid;gap:8px;align-content:start}.fcard :focus-visible{outline-color:var(--rust)}
+.dial{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:20px;align-items:center}.dial svg{display:block;width:100%;height:auto}
+.dialneedle{transform-origin:100px 100px;transition:transform 1s cubic-bezier(.3,1.5,.5,1)}
+.zones{display:flex;justify-content:space-between;font-size:13px;font-weight:600}
+.field .vword{font:650 clamp(40px,6vw,60px)/1 Fraunces,Georgia,serif;text-transform:capitalize}.field .why{font-size:17px;max-width:46ch;margin:8px 0}
+.reqs{list-style:none;margin:0;padding:0}.reqs li{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 10px;padding:8px 0;border-top:1px solid var(--rule)}.reqs div span{display:block;font-size:14px;color:var(--soft)}
+.st{align-self:start;font-size:13px;font-weight:600;border:1px solid currentColor;border-radius:999px;padding:1px 8px}.st.meets,.st.clears{color:var(--olive)}.st.unclear,.st.unknown{color:var(--gold)}.st.missing,.st.fails{color:var(--rustink)}
+.qcard{background:#17130e;color:#fffdf8;border-radius:14px;padding:clamp(16px,2.6vw,24px);display:grid;gap:12px;scroll-margin-top:84px}
+.who{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;font-size:14px;color:#d8cdbb}.qtext{font:650 clamp(21px,2.4vw,27px)/1.25 Fraunces,Georgia,serif}.who .btn{margin-left:auto}
+.pips{display:flex;gap:10px;align-items:center}.pips span{display:flex;gap:5px}.pips i{width:26px;height:7px;border-radius:4px;background:currentColor;opacity:.35}.pips i.on{opacity:1}
+.checks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.checks div{border:1px solid var(--rule);border-radius:10px;padding:8px 10px;font-size:14px}.checks b{display:block}.checks .y b{color:var(--olive)}.checks .n b{color:var(--rustink)}
+.tight{border-left:3px solid var(--rust);padding-left:12px;white-space:pre-wrap}.script{white-space:pre-wrap;font-size:17px}
+.bars{display:grid;gap:8px}.obar{display:grid;grid-template-columns:6.5em minmax(0,1fr) max-content;gap:10px;align-items:center;font-size:14px}.obar .tr{height:12px;border-radius:6px;background:rgba(255,255,255,.14)}.obar .tr i{display:block;height:100%;border-radius:6px;background:#d8cdbb}.obar:last-child .tr i{background:#f0a27e}
+.think{display:flex;gap:10px;align-items:center;font-weight:600;min-height:72px}.think i{width:18px;height:18px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+[data-stop]{justify-self:start}.field textarea{color:var(--ink)}.field label.f{margin-top:0}
+.tnotice{border:1px solid var(--gold);background:var(--goldbg);border-radius:10px;padding:10px 12px;margin-top:12px}.tnotice.bad{border-color:var(--rust);background:var(--rustbg)}
+.setsum{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.log{display:grid;gap:8px;margin-top:10px}.log details{border:1px solid var(--rule);border-radius:10px;padding:10px 12px}.log details[open]{display:grid;gap:8px}.log summary{cursor:pointer;font-weight:600}
+@media (max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.moments button{padding:8px 10px;min-height:48px}.moments small{display:none}.moments b{font-size:15px;line-height:1.15;display:block}.dial,.pairs,.checks{grid-template-columns:minmax(0,1fr)}.dial svg{max-width:16em}.g2{gap:0 12px}}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap bar">
-  <a class="brand" href="#ask" aria-label="Career Compass home">
+  <a class="brand" href="#home" aria-label="Career Compass home">
     <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><circle cx="16" cy="16" r="10" fill="none" stroke="var(--rule)" stroke-width="1"/><g class="needle" id="needle"><path d="M16 4.5 L19.2 16 L16 27.5 L12.8 16Z" fill="var(--ink)"/><path d="M16 4.5 L19.2 16 L12.8 16Z" fill="var(--rust)"/></g><circle cx="16" cy="16" r="1.8" fill="var(--paper)"/></svg>
     <b>Career Compass</b><small>v__CC_VERSION__</small>
   </a>
   <nav class="tabs" role="tablist" aria-label="Sections">
-    <button role="tab" id="tab-ask" aria-controls="v-ask" data-v="ask" aria-selected="true">Ask</button>
+    <button role="tab" id="tab-home" aria-controls="v-home" data-v="home" aria-selected="true">Home</button>
+    <button role="tab" id="tab-ask" aria-controls="v-ask" data-v="ask" aria-selected="false" tabindex="-1">Ask</button>
     <button role="tab" id="tab-today" aria-controls="v-today" data-v="today" aria-selected="false" tabindex="-1">Today<span class="n" id="todayN" hidden></span></button>
     <button role="tab" id="tab-board" aria-controls="v-board" data-v="board" aria-selected="false" tabindex="-1">Board</button>
     <button role="tab" id="tab-history" aria-controls="v-history" data-v="history" aria-selected="false" tabindex="-1">Your history</button>
@@ -237,30 +274,24 @@ body.shopmode .go{position:static;box-shadow:none}
 </div></header>
 
 <main class="wrap">
-<section class="view on" id="v-ask" role="tabpanel" aria-labelledby="tab-ask">
-  <div id="askNotice" class="err notice" role="alert" hidden></div>
-  <div id="startPanel">
-    <div class="resume-chat" id="resumeChat" hidden><span>Your last conversation is saved.</span><button class="btn ghost small" id="resumeChatBtn">Pick up where you left off</button></div>
-    <div class="shop" id="shop" hidden>
-      <h2>Make your own copy to use it with your Claude</h2>
-      <p>This shared page can't ask Claude or save anything for you. Choose <b>Make your own</b> (or <b>Duplicate</b>) at the top of this page. Your copy is private to you, starts empty, and runs with your own Claude. Nobody else sees your résumé or your board, including whoever shared this link.</p>
-      <p class="muted small">The original Career Compass app is <a href="https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM">claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM</a>. A copy someone else changed may not work the same way.</p>
-      <details class="shop-sample" open>
-        <summary>What a fit check looks like (sample data: Alex Rivera and Northwind Care are fictional)</summary>
-        <div class="md">
-          <p><b>Director of Operations, Northwind Care</b> (healthcare software, remote)</p>
-          <p><b>Verdict: stretch, worth applying.</b> Most of what the posting asks for is in Alex's record with numbers attached, but it also wants P&amp;L ownership and payer contracts, and the record shows neither.</p>
-          <p><b>Strongest evidence</b></p>
-          <ul><li>Cut patient onboarding from 47 days to 11 across 3 acquired health systems (the posting's first listed outcome).</li><li>Rebuilt vendor evaluation: procurement from 9 months to 6 weeks, vendor overruns down 22%.</li><li>Ran operations for a team of 42 at a logistics firm, and leads 6 program managers today.</li></ul>
-          <p><b>Top two gaps</b></p>
-          <ul><li>The posting wants P&amp;L ownership. Alex has managed an $8M budget, which is close but not the same. Say it that way rather than claiming a P&amp;L.</li><li>It asks for experience with payer contracts. Nothing in Alex's record covers that, so it stays a gap to ask about.</li></ul>
-          <p><b>Fix first:</b> open the résumé with the onboarding result, and name the $8M budget plainly in the summary.</p>
-        </div>
-      </details>
-    </div>
+<div id="askNotice" class="err notice" role="alert" hidden></div>
+<section class="view on" id="v-home" role="tabpanel" aria-labelledby="tab-home">
+  <div class="resume-chat" id="resumeChat" hidden><span>Your last conversation is saved.</span><button class="btn ghost small" id="resumeChatBtn">Pick up where you left off</button></div>
+  <div class="moments" role="group" aria-label="Where are you with this job?">
+    <button data-moment="fit" aria-pressed="true"><small>Before you apply</small><b>Check my fit</b></button>
+    <button data-moment="interview" aria-pressed="false"><small>Before the interview</small><b>Practice it</b></button>
+    <button data-moment="offer" aria-pressed="false"><small>Before you say yes</small><b>Rehearse the offer</b></button>
+  </div>
+  <div class="shop" id="shop" hidden>
+    <h2>Make your own copy to use it with your Claude</h2>
+    <p>This shared page can't ask Claude. Choose <b>Make your own</b> (or <b>Duplicate</b>) at the top of this page. Your copy is private to you, starts empty, and nobody else sees your résumé, including whoever shared this link. Until then, look around: every tool here shows a sample.</p>
+    <p class="muted small">The original is <a href="https://claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM">claude.ai/artifact/Hb7n1y5mGbPC7kFw4x8GVM</a>. A copy someone else changed may not work the same way.</p>
+  </div>
+
+  <div id="m-fit">
     <div class="hero">
       <h1>Know if you fit before you apply.</h1>
-      <p class="lede">Paste your résumé and one job you're considering. You'll get an honest verdict, your top two gaps, and what to fix first. Nothing is sent or applied for on your behalf.</p>
+      <p class="lede">Paste your résumé and one job you're considering. In about half a minute you get an honest verdict, the must-haves you meet, and the two gaps to fix first. Nothing is sent or applied for on your behalf.</p>
     </div>
     <div class="pair">
       <div class="sheet" id="sheetResume">
@@ -280,24 +311,81 @@ body.shopmode .go{position:static;box-shadow:none}
     <div class="go">
       <button class="btn rust" id="checkFit">Check my fit</button>
       <button class="btn ghost" id="compareBtn">Compare 2 to 5 postings</button>
-      <button class="link" id="sampleBtn" aria-expanded="false" aria-controls="fitExample">See an example</button>
-      <span class="muted small" id="startHint"></span>
+      <button class="link" id="sampleBtn" aria-expanded="false" aria-controls="fitOut">See an example</button>
+      <span class="muted small" id="startHint" role="status"></span>
     </div>
-    <section id="fitExample" class="sheet fitex" aria-labelledby="fitExampleTitle" hidden>
-      <h3 id="fitExampleTitle">Example fit check</h3>
-      <p class="muted small">Fictional candidate and posting: Alex Rivera and Northwind Care aren't real. This example is built in, so it shows without asking Claude.</p>
-      <div class="md" id="fitExampleBody"></div>
-      <div class="row"><button class="btn ghost small" id="sampleLiveBtn">Run a live check on this sample résumé</button></div>
-    </section>
+    <div id="fitNotice" class="tnotice" hidden></div>
+    <section id="fitOut" class="field fit" aria-labelledby="fitTitle" hidden></section>
     <p class="muted small privline">Your résumé and the posting go only to Claude, to answer you. Nothing is saved unless you say so, and you can delete everything under Your history.</p>
-    <div class="more">
-      <h2>Or start with something else</h2>
-      <div class="grid3" id="tiles"></div>
+  </div>
+
+  <div id="m-interview" hidden>
+    <div class="hero">
+      <h1>Practice the interview out loud.</h1>
+      <p class="lede">Claude plays the interviewer for your role and round: five questions, one at a time, honest feedback after each, and the follow-up a real interviewer would ask.</p>
     </div>
+    <div class="duo">
+      <div class="sheet">
+        <div id="ivForm">
+          <div id="ivJobs" hidden></div>
+          <div class="g2"><div><label class="f" for="ivRole">Role</label><input type="text" id="ivRole" placeholder="Product Operations Manager"></div>
+          <div><label class="f" for="ivCompany">Company (optional)</label><input type="text" id="ivCompany" placeholder="Company name"></div></div>
+          <label class="f" for="ivRound">Round</label><select id="ivRound"><option>Recruiter screen</option><option selected>Hiring manager</option><option>Panel</option><option>Final round</option></select>
+          <label class="f" for="ivPosting">The job posting (optional, sharper questions)</label><textarea id="ivPosting" rows="4" placeholder="Paste the posting's text."></textarea>
+          <label class="f" for="ivResumeText">Your résumé</label><textarea id="ivResumeText" rows="3" placeholder="Paste a résumé, or attach a file." aria-describedby="ivResumeNote"></textarea>
+          <div class="row"><button class="btn ghost small" data-attach="ivResume">Attach a file</button><span class="muted small" id="ivResumeNote"></span></div>
+          <div id="ivResumeErr" class="fileerr" hidden></div>
+          <div class="row"><button class="btn rust" id="ivStart">Start the interview</button></div>
+        </div>
+        <div id="ivSum" class="setsum" hidden></div>
+        <div id="ivNotice" class="tnotice" hidden></div>
+        <div class="log" id="ivLog"></div>
+        <p class="muted small">What you say goes only to Claude. If you use Speak, claude.ai turns your speech into text; this page keeps no audio. The session isn't saved, so copy it before you close the page.</p>
+      </div>
+      <section class="field interview" id="ivField" aria-label="Practice interview"></section>
+    </div>
+  </div>
+
+  <div id="m-offer" hidden>
+    <div class="hero">
+      <h1>Rehearse the offer call.</h1>
+      <p class="lede">Make your counter out loud before the real call. Claude plays the recruiter with one pushback at a time, coaches each reply, and hands you the script you'll use.</p>
+    </div>
+    <div class="duo">
+      <div class="sheet">
+        <div id="ofForm">
+          <div id="ofJobs" hidden></div>
+          <div class="g2"><div><label class="f" for="ofCompany">Company and role</label><input type="text" id="ofCompany" placeholder="Company, role"></div>
+          <div><label class="f" for="ofDeadline">Their deadline (optional)</label><input type="text" id="ofDeadline" placeholder="e.g. Friday"></div></div>
+          <label class="f" for="ofOffer">The offer</label><textarea id="ofOffer" rows="3" placeholder="Base, bonus, equity, sign-on, start date: whatever they told you."></textarea>
+          <div class="g2"><div><label class="f" for="ofBase">Offered base</label><input type="text" id="ofBase" inputmode="decimal" placeholder="140,000"></div>
+          <div><label class="f" for="ofAsk">Your number (optional)</label><input type="text" id="ofAsk" inputmode="decimal" placeholder="155,000"></div></div>
+          <label class="f" for="ofWhy">Your real reasons</label><textarea id="ofWhy" rows="3" placeholder="Only what's true for you: your current pay, your target, the role's scope, another offer you actually have."></textarea>
+          <label class="f" for="ofElse">What else matters to you (optional)</label><input type="text" id="ofElse" placeholder="Sign-on, start date, title, an early review…">
+          <div class="row"><button class="btn rust" id="ofStart">Start the call</button><button class="link" id="ofWeigh">Weigh the whole offer first</button></div>
+        </div>
+        <div id="ofSum" class="setsum" hidden></div>
+        <div id="ofNotice" class="tnotice" hidden></div>
+        <div class="log" id="ofLog"></div>
+        <p class="muted small">Practice only: the recruiter's lines are made up to rehearse against, not a prediction of what this employer will say. What you type goes only to Claude, and the call isn't saved.</p>
+      </div>
+      <section class="field offer" id="ofField" aria-label="Practice offer call"></section>
+    </div>
+  </div>
+
+  <div class="more">
+    <h2>Everything else Career Compass does</h2>
+    <div class="grid3" id="tiles"></div>
+  </div>
+</section>
+
+<section class="view" id="v-ask" role="tabpanel" aria-labelledby="tab-ask">
+  <div id="askEmpty" class="hero">
+    <h1>Ask anything about your job search.</h1>
+    <p class="lede">Type below, paste an email or a posting, or attach a file. Career Compass works from your saved history and your board.</p>
   </div>
   <div class="thread" id="thread"></div>
   <div id="keepAskInline"></div>
-  <div id="live" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
 </section>
 
 <section class="view" id="v-today" role="tabpanel" aria-labelledby="tab-today">
@@ -354,6 +442,7 @@ body.shopmode .go{position:static;box-shadow:none}
 </div></div>
 <input type="file" id="fileIn" hidden multiple accept=".pdf,.docx,.txt,.md,.rtf,.csv,.json,image/png,image/jpeg,image/webp,image/gif">
 <div id="modalRoot"></div>
+<div id="live" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script>/*__CC_DATA__*/</script>
 <script>/*__CC_SERVER__*/</script>
