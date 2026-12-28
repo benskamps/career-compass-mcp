@@ -49,6 +49,7 @@ async function journey(b, name, ctx) {
   await p.click('[data-f="practice"]');
   ok(await p.inputValue("#ivRole") === "Director of Operations" && (await p.inputValue("#ivPosting")).length > 100 && /fit check/.test(await p.innerText("#ivResumeNote")), t("the interview starts from the fit check")); ok(await wide(p) <= 0, t("interview form fits")); await shot(p, name + "-interview");
   await p.click("#ivStart"); await p.waitForSelector("#ivAnswer");
+  if (name === "phone") ok(await p.isHidden("#m-interview .lede"), t("a live interview hides the intro"));
   const pr = await p.evaluate(() => window.__prompts.at(-1)); ok(/47 days to 11/.test(pr) && /<known_gaps>\s*- P&L ownership/.test(pr), t("the interviewer has the résumé and the gaps"));
   await p.fill("#ivAnswer", "We cut onboarding a lot."); await p.click('[data-i="send"]'); await p.waitForSelector("#ivFb .checks"); ok(/Who pushed back/.test(await p.innerText("#ivField .qtext")), t("feedback, then the follow-up")); ok(await wide(p) <= 0, t("live interview fits")); await shot(p, name + "-interview-live");
   await p.fill("#ivAnswer", "half typed"); await p.evaluate(() => { window.__failNext = "refused"; }); await p.click('[data-i="send"]'); await p.waitForSelector("#ivNotice.bad"); ok(await p.inputValue("#ivAnswer") === "half typed", t("a failed answer is kept"));

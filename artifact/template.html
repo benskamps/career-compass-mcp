@@ -52,7 +52,7 @@ nav.tabs button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 -5px var
 nav.tabs .n{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--rust);color:var(--onrust);font-size:12px;line-height:20px}
 .save{font-size:13px;color:var(--soft);display:flex;align-items:center;gap:6px}
 .save i{width:8px;height:8px;border-radius:50%;background:var(--olive);display:inline-block}
-.save.warn i{background:var(--gold)}
+.save.warn i{background:var(--soft)}.save.bad i{background:var(--gold)}
 main{padding-bottom:40px}
 section.view{display:none}section.view.on{display:block}
 .btn{border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:6px;padding:10px 18px;min-height:44px;font-weight:600}
@@ -293,6 +293,8 @@ body.shopmode .go{position:static;box-shadow:none}
 .checkone{border:2px solid var(--gap);border-radius:8px;padding:14px 16px;display:grid;gap:10px}.checkone h3{color:var(--gap)}.checkone .acts{display:flex;gap:8px;flex-wrap:wrap}.checkone .btn{width:auto}
 @media (max-width:860px){.arrived{grid-template-columns:minmax(0,1fr);margin-inline:0}.beside{padding-top:0}}
 @media (max-width:600px){nav.tabs{gap:0}nav.tabs button{padding:8px 7px;font-size:15px}.steps small{display:none}}
+/* on a phone, a live interview or call moves up to the headline */
+@media (max-width:860px){#m-interview:has(#ivForm[hidden]) .lede,#m-offer:has(#ofForm[hidden]) .lede{display:none}}
 /* the job's page takes the board's place while it's open */
 #v-board.jobopen>.boardhead,#v-board.jobopen>.cols,#v-board.jobopen>#addForm{display:none}
 #v-board>#drawer{background:none;border:0;border-radius:0;padding:14px 0 0;margin:0}#drawer .jobhead{padding-top:8px}#drawer h1:focus,#jobStep:focus,.arrive h2:focus,.wrote h2:focus{outline:none}

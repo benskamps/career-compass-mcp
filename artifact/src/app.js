@@ -86,6 +86,7 @@ function joinLegacy(p) { return { career: p.career?.v ?? {}, pipeline: p.pipelin
 function setSaveState(kind, text) {
   state.storage = kind; const el = $("#saveState");
   el.classList.toggle("warn", kind !== "account");
+  el.classList.toggle("bad", kind === "hold" || kind === "conflict" || /^Couldn't/.test(text)); // only a real problem is red
   el.querySelector("span").textContent = text; el.title = text;
 }
 function withTimeout(p, ms) { return Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error("timeout")), ms))]); }

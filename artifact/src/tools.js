@@ -146,7 +146,7 @@ function fitBody(f, { sample = false, head = "", cv = "" } = {}) {
     <div class="dial v-${f.v.replace(" ", "-")}">
       <div><p class="vword">${esc(f.v)}</p><p class="why">${esc(f.why)}</p>${f.rule ? `<p><b>${esc(f.rule)}</b></p>` : ""}</div>${f.ms.length ? `<div class="asks" aria-hidden="true">${f.ms.map((m) => `<i class="${m.status}"></i>`).join("")}</div>` : ""}${f.counts ? `<p><b>${esc(f.counts)}</b></p>` : ""}</div>
     ${cv}
-    ${f.gs.length ? `<h3>The two gaps to fix</h3><div class="pairs">${f.gs.map((g) => `<div class="fcard"><b>${esc(g.gap)}</b><p>${esc(g.fix)}</p></div>`).join("")}</div>` : ""}
+    ${f.gs.length ? `<h3>${f.gs.length > 1 ? "The two gaps" : "The gap"} to fix</h3><div class="pairs">${f.gs.map((g) => `<div class="fcard"><b>${esc(g.gap)}</b><p>${esc(g.fix)}</p></div>`).join("")}</div>` : ""}
     <div class="pairs">${f.ms.length ? `<div class="fcard"><h3>Must-haves</h3>${list(f.ms, "proof")}</div>` : ""}
     ${f.ks.length ? `<div class="fcard"><h3>Knockouts</h3><p class="muted small">Requirements a screening question can reject on before anyone reads your résumé.</p>${list(f.ks, "note")}</div>` : ""}</div>
     ${f.next ? `<p><b>Next:</b> ${esc(f.next)}</p>` : ""}
