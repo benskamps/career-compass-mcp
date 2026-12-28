@@ -1,0 +1,144 @@
+/* ═══ CHARTED. Load last, after every Marked up rule. The chart itself is drawn by chart.js.
+   ONE RULE: a solid line is proven or done, a dashed line is still to come.
+   Magenta is your course: what to press, where you are, where you've been.
+   Blue wash with a solid line: your history proves it. Sand with a dashed line: it doesn't yet.
+   TYPE: Barlow for reading, Barlow Semi Condensed for headings and names on the chart. ═══ */
+:root{--sans:Barlow,"Segoe UI",Arial,sans-serif;--head:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;--read:Barlow,"Segoe UI",Arial,sans-serif;
+--bg:light-dark(#fff,#0b1722);--paper:light-dark(#fff,#0f1f2d);--sunk:light-dark(#e8f4f8,#122a3a);
+--ink:light-dark(#10263b,#e8f1f6);--soft:light-dark(#3f566b,#a8bfcd);--rule:light-dark(#b9cfd9,#2d4a5d);
+--rust:light-dark(#a3145f,#ff8fc8);--rustbg:light-dark(#fbeaf3,#35152a);--onrust:light-dark(#fff,#2b0519);--rustink:light-dark(#0b5a84,#8ed0f2);
+--olive:light-dark(#10263b,#e8f1f6);--olivebg:light-dark(#e8f4f8,#122a3a);--gold:light-dark(#8a3f00,#f2c063);--goldbg:light-dark(#fbeecb,#3a3018);
+--hl:light-dark(#c9e6ef,#1c4a60);--hlink:light-dark(#10263b,#f1f8fb);--gap:light-dark(#8a3f00,#f2c063);
+--water:light-dark(#dceef4,#10293a);--shoal:light-dark(#bfe0ea,#1a4256);--land:light-dark(#f5dfa0,#4a3f21);--onland:light-dark(#10263b,#fbf1d6)}
+body{font-size:17px;line-height:1.5}
+h1,h2,h3,.brand b,.field .vword,.qtext,.obar b,.port b,.fog b,.doors b,.pipe .job b,.steps b,.track b{font-family:var(--head)}
+h1,h2,h3{font-weight:700;letter-spacing:-.005em;line-height:1.08}h1{letter-spacing:-.012em}
+.field .vword,.qtext,.obar b,.doors b,.steps [aria-current] b,.brand b{font-weight:700}
+
+/* shell */
+header.top{border-bottom:2px solid var(--ink)}
+.brand svg{width:36px;height:36px}.brand .ring{fill:var(--bg);stroke:var(--rust);stroke-width:2}.brand .ticks{stroke:var(--rust);stroke-width:1.6}.brand .point{fill:var(--rust)}.brand .tail{fill:var(--bg);stroke:var(--rust);stroke-width:1.4}
+.topnav a[aria-current]{box-shadow:inset 0 -4px var(--rust)}
+.n[data-count]{background:var(--rust);color:var(--onrust)}
+.btn,.bar .btn,.field .btn,.field .btn.go{border:2px solid var(--rust);border-radius:999px;background:var(--rust);color:var(--onrust);padding-inline:20px}
+.btn.rust{background:var(--rust);border-color:var(--rust);color:var(--onrust)}
+.btn.ghost,.bar .btn.ghost,.field .btn:not(.go):not([aria-pressed=true]){background:var(--bg);color:var(--rust);border-color:var(--rust)}
+.btn.small{padding-inline:15px}.btn:hover:not(:disabled){box-shadow:0 0 0 3px var(--rustbg)}
+.field .btn[aria-pressed=true]{background:var(--rust);color:var(--onrust)}
+.undo{border-radius:14px}.composer .box{border-radius:14px}
+textarea,input[type=text],input[type=date],select{border-color:light-dark(#5d7689,#6f8b9c);border-radius:8px}
+.composer textarea{border:0}
+
+/* proven, and not yet */
+.hl,.hlh,:root[data-theme=dark] .hlh{background:var(--hl);color:var(--hlink);box-shadow:inset 0 -2px var(--rust);padding:.08em .22em .12em;border-radius:0}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .hlh{background:var(--hl)}}
+.gapt,.field.fit .fcard>b,.reqs li:has(.st.missing) b,.reqs li:has(.st.fails) b{color:var(--onland);background:var(--land);text-decoration:none;border-bottom:2px dashed var(--gap);padding:.02em .22em;margin-left:-.1em}
+.gapt,.reqs li:has(.st.missing) b,.reqs li:has(.st.fails) b{justify-self:start;width:fit-content}
+.reqs li:has(.st.meets) div span{background:var(--hl);color:var(--hlink);box-shadow:inset 0 -2px var(--rust);font-size:17px;border-radius:0;padding:2px 5px 3px}
+.paper{color-scheme:light;background:#fff;color:#10263b}.paper .gapt,.paper h4.gapt{color:#10263b}.paper h4{border-color:#b9cfd9}.paper h3,.paper h4{font-family:var(--head);font-weight:700}
+
+/* ── the chart ── */
+.hero{container-type:inline-size;margin-top:calc(-1*clamp(0px,2vw,24px))}
+.herobox{position:relative;border:2px solid var(--ink);background:var(--water)}
+.chart{position:relative}.sheetmap{position:relative;display:none}.sheetmap svg{display:block;width:100%;height:auto}
+.water{fill:var(--water)}.shoal{fill:var(--shoal);stroke:var(--shoal);stroke-width:56;stroke-linejoin:round}.land{fill:var(--land);stroke:var(--ink);stroke-width:2}
+.rings circle{fill:none;stroke:var(--soft);stroke-width:1.5;stroke-dasharray:1.5 7;stroke-linecap:round}
+.scale{fill:none;stroke:var(--ink);stroke-width:5;stroke-dasharray:28 28}
+.ringname text{font:600 15px var(--head);fill:var(--soft);text-anchor:middle;paint-order:stroke;stroke:var(--water);stroke-width:8px;stroke-linejoin:round}.ringname .you{font-size:18px;font-weight:700;fill:var(--ink)}
+.rose circle{fill:var(--water);stroke:var(--rust);stroke-width:1.6}.rose path{stroke:var(--rust);stroke-width:1.5}.rose .point{fill:var(--rust)}.rose .tail{fill:var(--bg)}
+.course{fill:none;stroke:var(--rust);stroke-width:4;stroke-dasharray:13 8}
+.dots circle{fill:var(--bg);stroke:var(--soft);stroke-width:2}
+.port{position:absolute;display:grid;align-content:center;min-height:44px;transform:translateY(-50%);padding-left:16px;max-width:216px;color:var(--ink);text-decoration:none;line-height:1.15;white-space:nowrap;width:max-content}
+.port.left{transform:translate(-100%,-50%);padding:0 16px 0 0;text-align:right}
+.port i{position:absolute;left:-8px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--bg);border:3px solid var(--ink)}.port.left i{left:auto;right:-8px}
+.port b,.port>span:not(.sr){overflow:hidden;text-overflow:ellipsis;padding-block:1px;background:var(--water);justify-self:start;max-width:100%}.port.left b,.port.left>span:not(.sr){justify-self:end}
+.port b{font-size:18px;font-weight:700}.port span{font-size:15px;color:var(--soft)}
+.port.ready i{background:var(--rust);border-color:var(--rust)}
+.port.lead-port i{width:24px;height:24px;margin-top:-12px;left:-12px;border-color:var(--rust);box-shadow:0 0 0 4px var(--water)}.port.lead-port.left i{left:auto;right:-12px}.port.lead-port b{font-size:21px;color:var(--rust)}
+.port.lead-port{padding-left:22px}.port.lead-port.left{padding:0 22px 0 0}
+.port.unchecked i{border-style:dashed;border-width:2px}
+a.port:hover b,.fog:hover b{text-decoration:underline;text-underline-offset:3px}
+.fog{position:absolute;right:20px;top:18px;display:grid;justify-items:end;align-content:center;min-height:44px;color:var(--onland);text-decoration:none;line-height:1.2;text-align:right}.fog b{font-size:18px}.fog span{font-size:14px}
+.chartkey{margin:10px 0 0;font-size:15px;color:var(--soft)}
+/* the headline sits on the chart like a chart's title block */
+.herobox>.lead{background:var(--bg);padding:26px 28px 28px;max-width:none;border-bottom:2px solid var(--ink)}
+.herobox .lead h1{font-size:clamp(34px,5.6cqw,50px)}.herobox .lead p{font-size:18px}
+.sheetmap.small{display:block}
+@container (min-width:560px){.sheetmap.small{display:none}.sheetmap.mid{display:block}}
+@container (min-width:960px){.sheetmap.mid{display:none}.sheetmap.wide{display:block}
+.herobox>.lead{position:absolute;z-index:2;left:26px;top:50%;transform:translateY(-50%);width:392px;border:2px solid var(--ink);padding:28px 28px 30px}.herobox .lead h1{font-size:44px}}
+@media (max-width:600px){.herobox>.lead{padding:20px 18px 22px}.port{max-width:150px}.port b{font-size:16px}.port span{font-size:14px}.port.lead-port b{font-size:18px}.ringname text{font-size:14px}.fog{right:14px;top:14px}.fog b{font-size:16px}.fog span{display:none}.scale{stroke-dasharray:18 18}}
+
+/* Today under the chart: questions on the left, what Claude noticed on the right */
+.below{display:grid;grid-template-columns:minmax(0,1fr);gap:0 56px;margin-top:clamp(32px,4vw,48px)}.below .loops{margin-top:0}
+.noticed{border-top:2px solid var(--rust);padding:14px 0 0;align-self:start;margin-top:0}
+.noticed>h2{font:600 16px/1.3 var(--sans);color:var(--rust);letter-spacing:0;margin:0}.noticed p{margin:0}
+.noticed>h2{padding:0;border:0}.pattern{display:block;border:0;padding:10px 0 20px}.pattern+.pattern{border-top:1px solid var(--rule);padding-top:16px}
+.pattern h3{font:700 24px/1.18 var(--head);margin:0 0 8px;text-wrap:pretty}.pattern+.pattern h3{font-size:20px}.pattern p+p{margin-top:8px}.pattern .seen{color:var(--soft);font-size:16px}.pattern .seen a{color:var(--rustink)}.pattern .acts{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:14px}
+.noticed .ntfoot{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;border-top:1px solid var(--rule);padding-top:4px;font-size:15px;color:var(--soft)}
+.memo{border-left:0;background:var(--sunk);border-radius:0;padding:14px 18px;margin-top:12px}.memo p{margin:0}
+@media (min-width:901px){.below:has(.noticed){grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)}body.askopen .below{grid-template-columns:minmax(0,1fr)}.below:has(.noticed) .loop{grid-template-columns:minmax(0,1fr)}.below:has(.noticed) .loop .acts{margin-top:8px}}
+@media (max-width:900px){.noticed{margin-top:40px}}
+.loop h3{font-family:var(--sans)}.loop .draft{border-radius:0;border-left:0;background:var(--sunk)}
+
+/* first visit */
+.doors{border-top:2px solid var(--ink)}.doors a:hover,.doors a:focus-visible{border-bottom-color:var(--rust)}.doors b{color:var(--rust)}
+#welcome .doors{margin-top:12px}.startwhere{margin-top:34px}
+.shop{border-radius:0}
+
+/* steps on a job, and the pipeline: a course line. Solid behind you, dashed ahead. */
+.steps{border-bottom:0;margin-top:26px;gap:0}
+.steps a,.steps a[aria-current]{position:relative;border-bottom:0;margin:0;padding:30px 12px 8px 0;color:var(--ink)}
+.steps a::after,.track a::after{content:"";position:absolute;left:0;right:0;top:12px;border-top:3px dashed light-dark(#7a93a4,#5f7f92)}
+.steps a:last-child::after,.track li:last-child a::after{display:none}
+.steps a::before,.track a::before{content:"";position:absolute;z-index:1;left:0;top:5px;width:17px;height:17px;border-radius:50%;background:var(--bg);border:3px solid light-dark(#5d7689,#7b98a9);box-sizing:border-box}
+.steps a.done::after,.track li.done a::after{border-top:3px solid var(--rust)}.steps a.done::before,.track li.done a::before{background:var(--rust);border-color:var(--rust)}
+.steps a[aria-current]::before{width:25px;height:25px;top:1px;border:3px solid var(--rust);box-shadow:inset 0 0 0 4px var(--bg);background:var(--rust)}
+.steps a[aria-current] b{color:var(--rust)}
+.track{gap:0}.track a{position:relative;padding:28px 8px 4px 0}.track li a,.track li.done a,.track li.now a{background:none;border:0;color:var(--ink);box-shadow:none}.track li b,.track li.now b{background:none}
+.track li.now a::before{border-color:var(--rust);width:23px;height:23px;top:2px}.track li.now b{color:var(--rust)}.track li small{color:var(--soft)}
+.track a:hover b,.steps a:hover b{text-decoration:underline;text-underline-offset:4px}
+
+/* blocks: square like the sheet, colored like the water */
+.lead.onjob,.field,.sheet,.kept,#jobNow .loop,.tnotice,.checkone,.drawer,.cardview,.hist details,.arrive,.field.interview .fcard,.field.offer .fcard{border-radius:0}
+.lead.onjob,.field.interview,.field.offer{background:var(--sunk)}.kept{border-color:var(--rust)}
+.sheet,.hist details,.cardview{border-color:var(--rule)}
+
+/* the verdict: a passage, one mark for each must-have, ending at the job */
+.dial,.dial.v-strong{border-radius:0;background:var(--water);color:var(--ink);padding:clamp(20px,3.4vw,36px);border:2px solid var(--ink);gap:18px}
+.dial.v-strong .vword{color:var(--rust)}.field.fit{border-top:0;padding-top:6px}
+.asks,.v-strong .asks{gap:0;flex-wrap:nowrap;align-items:center;padding:8px 0 4px;max-width:720px}
+.asks i,.v-strong .asks i,.asks i.meets,.v-strong .asks i.meets,.asks i.missing,.asks i.unclear{position:relative;flex:1 1 0;width:auto;height:24px;background:none;border:0;border-radius:0}
+.asks i::before{content:"";position:absolute;left:0;right:0;top:10.5px;border-top:3px dashed var(--gap)}.asks i.meets::before{border-top:3px solid var(--rust)}
+.asks i::after{content:"";position:absolute;right:-9px;top:3px;width:18px;height:18px;box-sizing:border-box;border-radius:50%;background:var(--rust);z-index:1}
+.asks i.missing::after{border-radius:0;background:var(--gap);clip-path:polygon(50% 0,100% 100%,0 100%);width:24px;height:22px;top:0;right:-12px}.asks i.unclear::after{background:var(--water);border:3px solid var(--soft)}
+.asks{padding-right:14px}
+
+/* a finished résumé arrives: landfall */
+.arrive{position:relative;overflow:hidden;background:var(--water);color:var(--ink);border:2px solid var(--ink)}
+.arrive::before,.arrive::after{content:"";position:absolute;inset:0}
+.arrive::before{background:var(--shoal);clip-path:polygon(62.3% 0.0%,62.2% 2.1%,61.7% 4.2%,61.1% 6.2%,60.5% 8.3%,59.9% 10.4%,59.6% 12.5%,59.5% 14.6%,59.7% 16.7%,60.0% 18.8%,60.5% 20.8%,60.9% 22.9%,61.1% 25.0%,61.1% 27.1%,60.8% 29.2%,60.2% 31.2%,59.4% 33.3%,58.6% 35.4%,57.9% 37.5%,57.5% 39.6%,57.5% 41.7%,57.9% 43.8%,58.8% 45.8%,60.0% 47.9%,61.6% 50.0%,63.2% 52.1%,64.8% 54.2%,66.2% 56.2%,67.3% 58.3%,68.1% 60.4%,68.5% 62.5%,68.8% 64.6%,69.0% 66.7%,69.2% 68.8%,69.6% 70.8%,70.1% 72.9%,70.9% 75.0%,72.0% 77.1%,73.1% 79.2%,74.2% 81.2%,75.1% 83.3%,75.7% 85.4%,76.0% 87.5%,75.9% 89.6%,75.4% 91.7%,74.7% 93.8%,73.9% 95.8%,73.2% 97.9%,72.7% 100.0%,100% 100%,100% 0)}
+.arrive::after{background:var(--land);clip-path:polygon(69.3% 0.0%,68.9% 2.1%,68.3% 4.2%,67.6% 6.2%,67.0% 8.3%,66.5% 10.4%,66.4% 12.5%,66.4% 14.6%,66.8% 16.7%,67.2% 18.8%,67.6% 20.8%,67.9% 22.9%,68.0% 25.0%,67.8% 27.1%,67.3% 29.2%,66.6% 31.2%,65.8% 33.3%,65.1% 35.4%,64.6% 37.5%,64.4% 39.6%,64.7% 41.7%,65.5% 43.8%,66.7% 45.8%,68.1% 47.9%,69.8% 50.0%,71.4% 52.1%,72.9% 54.2%,74.1% 56.2%,75.0% 58.3%,75.6% 60.4%,76.0% 62.5%,76.2% 64.6%,76.4% 66.7%,76.7% 68.8%,77.2% 70.8%,77.9% 72.9%,78.9% 75.0%,80.0% 77.1%,81.1% 79.2%,82.1% 81.2%,82.9% 83.3%,83.3% 85.4%,83.3% 87.5%,83.0% 89.6%,82.4% 91.7%,81.6% 93.8%,80.9% 95.8%,80.4% 97.9%,80.1% 100.0%,100% 100%,100% 0)}
+.arrive>*{position:relative;z-index:1}.arrive h2{color:var(--rust);max-width:12em}.arrive p{max-width:38ch}
+.arrived{position:relative;z-index:2}.paper{border:2px solid #10263b;border-radius:0;box-shadow:8px 8px 0 light-dark(#10263b,#2d4a5d)}.arrived.plain .paper{border:2px solid #10263b}
+.checkone{border:2px dashed var(--gap);background:var(--goldbg)}.checkone h3{color:var(--ink)}
+
+/* interview and offer */
+.pips{gap:14px}.pips span{gap:0}.pips i,.pips i.on{position:relative;width:30px;height:16px;border:0;background:none}
+.pips i::before{content:"";position:absolute;left:0;right:0;top:6.5px;border-top:3px dashed var(--soft)}.pips i.on::before{border-top:3px solid var(--rust)}
+.pips i::after{content:"";position:absolute;right:0;top:1px;width:14px;height:14px;box-sizing:border-box;border-radius:50%;background:var(--sunk);border:3px solid var(--soft)}.pips i.on::after{background:var(--rust);border-color:var(--rust)}
+.who .ftag{background:none;color:var(--ink);padding:0}
+.checks .y b{background:var(--hl);color:var(--hlink);box-shadow:inset 0 -2px var(--rust);border-radius:0;padding:0 5px 2px}.checks .n b{background:var(--land);color:var(--onland);border-bottom:2px dashed var(--gap);padding:0 5px;margin-left:-4px}
+/* the offer as a tide: their number is the water, yours is the mark above it */
+.bars{display:grid;gap:0;max-width:460px;border:2px solid var(--ink);background:var(--bg)}
+.obar{padding:12px 18px 14px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}.obar:first-child:not(:only-child){order:2;background:var(--shoal);color:var(--ink);border-top:3px solid var(--ink)}
+.obar b{font-size:clamp(28px,3.4vw,38px)}.obar+.obar{border-bottom:22px solid var(--bg);padding-bottom:0}.obar+.obar b{background:none;color:var(--rust);padding:0;margin:0;border-bottom:3px dashed var(--rust);border-radius:0}
+
+/* the one flourish: a verdict plots itself, once */
+@media (prefers-reduced-motion:no-preference){
+.fresh .reqs li:has(.st.meets) div span{background:var(--hl);animation:none;color:var(--hlink)}
+.fresh .asks i::before{animation:plot .28s linear backwards}.fresh .asks i::after{animation:mark-in .2s ease-out backwards}
+.fresh .asks i:nth-child(1)::after,.fresh .asks i:nth-child(2)::before{animation-delay:.28s}.fresh .asks i:nth-child(2)::after,.fresh .asks i:nth-child(3)::before{animation-delay:.56s}.fresh .asks i:nth-child(3)::after,.fresh .asks i:nth-child(4)::before{animation-delay:.84s}.fresh .asks i:nth-child(4)::after,.fresh .asks i:nth-child(n+5)::before{animation-delay:1.12s}.fresh .asks i:nth-child(n+5)::after{animation-delay:1.4s}}
+@keyframes plot{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}@keyframes mark-in{from{opacity:0;transform:scale(.3)}}
+@media (max-width:600px){.steps a,.steps a[aria-current]{padding:30px 2px 6px 0!important}.bottombar [aria-current]{box-shadow:inset 0 4px var(--rust);color:var(--rust)}.bottombar{border-top:2px solid var(--ink)}.track a{padding:28px 3px 4px 0}.pips i{width:24px}.paper{box-shadow:5px 5px 0 light-dark(#10263b,#2d4a5d)}.arrive::before{left:24%}.arrive::after{left:36%}.arrive{padding-bottom:120px}.arrive p{max-width:15em;padding-right:12%}}
+@media (max-width:600px){.track li:not(.now) small{display:none}.track a{min-height:48px}.pipe .row{gap:4px 28px;padding:12px 0}.pipe .todo{margin:0}}

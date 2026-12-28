@@ -95,7 +95,7 @@ function panel(a) {
 function draw(id) {
   const a = app(id), box = $("#jobStep"); if (!a || $("#drawer").dataset.app !== id) return;
   const s = stepOf(a), small = labels(a), typed = ["jPosting", "jResume"].map((k) => [k, $("#" + k)?.value]);
-  $("#jobSteps").innerHTML = STEPS.map(([k, name]) => `<a href="#job/${esc(id)}/${k}" data-go="job/${esc(id)}/${k}" data-step="${k}"${k === s ? ` aria-current="step"` : ""}><b>${name}</b><small>${esc(small[k] || blank(a, k))}</small></a>`).join("");
+  $("#jobSteps").innerHTML = STEPS.map(([k, name]) => `<a href="#job/${esc(id)}/${k}" data-go="job/${esc(id)}/${k}" data-step="${k}"${small[k] ? ` class="done"` : ""}${k === s ? ` aria-current="step"` : ""}><b>${name}</b><small>${esc(small[k] || blank(a, k))}</small></a>`).join("");
   if (box.dataset.of === id) for (const [k, v] of typed) if (v !== undefined) (drafts[id] ||= {})[k] = v;
   box.dataset.of = id; box.innerHTML = panel(a); for (const [k, v] of Object.entries(drafts[id] || {})) if ($("#" + k)) $("#" + k).value = v;
   box.classList.toggle("fresh", fresh === id && s === "fit" && !!work(id).fit); if (s === "fit" && work(id).fit && !running[id]) fresh = "";
