@@ -1,6 +1,6 @@
 // Builds the Career Compass artifact: one HTML page that runs the real tool
 // handlers in the browser and the real skills as Claude's instructions.
-//   node artifact/build.mjs   ->  artifact/dist/index.html (Marked up), and the same app in dist/charted/ and dist/briefing/
+//   node artifact/build.mjs   ->  artifact/dist/index.html
 import { build } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -61,17 +61,19 @@ const data = { version: pkg.version, skills, evidence, sample };
 const json = JSON.stringify(data).replace(/</g, "\\u003c");
 const template = readFileSync(join(here, "template.html"), "utf8");
 /**
- * One app, three looks. Each is a folder in looks/: its embedded fonts, a stylesheet that loads last, the first visit,
- * thumbnails, and its mark if it has one. The picture on Today is chart.js for Charted, and signs/ for the other two.
+ * One app, three themes (src/theme.js picks one). Each is a folder in looks/: its embedded fonts, a stylesheet that loads
+ * last, the first visit, its mark and its thumbnails. The picture on Today is chart.js for Charted, and signs/ for the other two.
  */
-function dressed(look) {
-  const read = (f) => readFileSync(join(here, "looks", f), "utf8").trim(), signs = look !== "charted";
+const LOOKS = ["charted", "marked", "briefing"]; // the first is what a new visitor sees, here and in theme.js
+function dressed() {
+  const read = (f) => readFileSync(join(here, "looks", f), "utf8").trim(), each = (f) => LOOKS.map(f).join("\n");
   let t = template;
   const put = (at, by) => { if (t.split(at).length !== 2) throw new Error(`${at} must be in template.html once`); t = t.replace(at, () => by); };
-  put("<!--__CC_LOOK__-->", `<script>window.CC_LOOK="${look}"</script>\n<style>${read(look + "/fonts.css")}</style>\n<style>${signs ? read("signs/signs.css") + "\n" : ""}${read(look + "/look.css")}</style>`);
-  put("<!--__CC_WELCOME__-->", read(look + "/welcome.html"));
-  put("<!--__CC_PICTURE__-->", `<script>${read(signs ? "signs/signs.js" : "charted/chart.js")}</script>`);
-  if (existsSync(join(here, "looks", look, "brand.svg.html"))) t = t.replace(/<svg width="32" height="32" viewBox="0 0 32 32"[\s\S]*?<\/svg>/, () => read(look + "/brand.svg.html"));
+  const style = (looks, ...files) => `<style data-look="${looks}" media="not all">${files.map(read).join("\n")}</style>`;
+  put("<!--__CC_LOOKS__-->", `${style("marked briefing", "signs/signs.css")}\n${each((k) => style(k, k + "/fonts.css", k + "/look.css"))}\n<script>${readFileSync(join(here, "src/theme.js"), "utf8")}</script>`);
+  put("<!--__CC_WELCOMES__-->", each((k) => `<template data-hello="${k}">${read(k + "/welcome.html")}</template>`));
+  put("<!--__CC_MARKS__-->", each((k) => `<span data-only="${k}">${read(k + "/brand.svg.html")}</span>`));
+  put("<!--__CC_PICTURES__-->", `<script>${read("charted/chart.js")}\n${read("signs/signs.js")}</script>`);
   return t;
 }
 function page(html, dir, thumbs) {
@@ -90,8 +92,8 @@ for (const tag of ['<link rel="artifact-thumbnail"', '<meta name="claude:search"
   if (at < 0 || at > 8192 - 300) throw new Error(`${tag} must sit in the first 8 KB of index.html (found at ${at}); keep it above any inlined script.`);
 }
 writeFileSync(join(here, dir, "index.html"), html);
-// Gallery thumbnails (pages that use db get no automatic screenshot). Each look brings its own.
+// Gallery thumbnails (pages that use db get no automatic screenshot): the first theme's.
 for (const f of ["thumb.png", "thumb-dark.png"]) copyFileSync(join(here, thumbs, f), join(here, dir, f));
 console.log(`artifact/${dir}/index.html  ${(html.length / 1024).toFixed(0)} KB  (server ${(serverJs.length / 1024).toFixed(0)} KB, v${pkg.version})`);
 }
-for (const [look, dir] of [["marked", "dist"], ["charted", "dist/charted"], ["briefing", "dist/briefing"]]) page(dressed(look), dir, "looks/" + look);
+page(dressed(), "dist", "looks/" + LOOKS[0]);

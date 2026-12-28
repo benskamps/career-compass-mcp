@@ -86,5 +86,5 @@ function draw(jobs, opts = {}) {
   return `<div class="chart" role="group" aria-label="${opts.sample ? "Sample chart" : "Your jobs"}, closest first where your history proves the most">${Object.keys(SHAPES).map((k) => sheet(k, jobs, opts)).join("")}</div>`;
 }
 const api = { draw, SHAPES };
-if (typeof module !== "undefined" && module.exports) module.exports = api; else root.CCChart = api;
+if (typeof module !== "undefined" && module.exports) module.exports = api; else (root.CCPictures ||= {}).charted = api;
 })(typeof window !== "undefined" ? window : globalThis);

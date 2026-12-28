@@ -355,14 +355,25 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 .bottombar .n{margin:-14px 0 0 66px}
 .loop .draft .btn{flex:0 0 auto}
 }
+/* themes: src/theme.js sets data-look, and only that look's marks and styles show */
+#hello{display:contents}[data-only]{display:none}:root[data-look=charted] [data-only=charted],:root[data-look=marked] [data-only=marked],:root[data-look=briefing] [data-only=briefing]{display:contents}
+.themes{border:0;margin:44px 0 0;padding:0}.themes legend{padding:0}.themeset{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px}
+.themeset label{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;padding:12px 12px 14px;border:1px solid var(--rule);border-radius:6px;cursor:pointer;background:var(--paper)}
+.themeset label:hover{border-color:var(--ink)}.themeset label:has(:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.themeset label:has(:focus-visible){outline:3px solid var(--rust);outline-offset:2px}
+.themeset input{grid-row:2;width:20px;height:20px;margin:0;accent-color:var(--ink)}.themeset span{grid-column:1/-1;color:var(--soft);font-size:15px;line-height:1.4}
+.sw{grid-column:1/-1;height:72px;border-radius:3px;border:1px solid #c4cad1;margin-bottom:6px;background:#fff}
+.sw-marked{background:linear-gradient(#ffe45c,#ffe45c) 14px 14px/58% 12px,linear-gradient(#ffe45c,#ffe45c) 14px 32px/44% 12px,linear-gradient(#17181c,#17181c) 14px 53px/50% 3px,#fff;background-repeat:no-repeat}
+.sw-charted{background:radial-gradient(circle at 24px 72px,#a3145f 0 7px,transparent 8px),repeating-radial-gradient(circle at 24px 72px,transparent 0 27px,#5d93ab 28px 29px),#dceef4}
+.sw-briefing{background:radial-gradient(circle,transparent 0 32px,#f4f7f5 33px),repeating-radial-gradient(circle at 50% 50%,transparent 0 6px,#0a8f62 7px 8px,transparent 9px) center/68px 68px no-repeat,#f4f7f5}
+.themeline{margin-top:36px}
 </style>
-<!--__CC_LOOK__-->
+<!--__CC_LOOKS__-->
 </head>
 <body>
 <a class="skip" href="#main" id="skip">Skip to the page</a>
 <header class="top"><div class="wrap bar">
   <a class="brand" href="#today" data-go="today" aria-label="Career Compass, go to Today">
-    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="#ffe45c" stroke="#17181c" stroke-width="2"/><g class="needle" id="needle"><path d="M16 4.5 L19.8 16 L16 27.5 L12.2 16Z" fill="#17181c"/></g></svg>
+    <!--__CC_MARKS__-->
     <b>Career Compass</b>
   </a>
   <nav class="topnav" aria-label="Main">
@@ -378,7 +389,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 <main class="wrap" id="main" tabindex="-1">
 <section class="view page on" id="v-today">
   <div id="welcome">
-    <!--__CC_WELCOME__-->
+    <div id="hello"></div>
     <nav class="doors" aria-label="Ways to start">
       <a href="#new" data-go="new"><b>I found a job</b><span>Find out if you fit, and get the résumé if you do.</span></a>
       <a href="#job/draft/interview" data-go="job/draft/interview" data-start="interviewing"><b>I have an interview</b><span>Practice it out loud, one question at a time.</span></a>
@@ -403,6 +414,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
     <div class="weekline"><p id="weekLine"></p><button class="link" id="weekBtn">Review my week</button><button class="link" id="icsBtn">Add dates to my calendar</button><button class="link" id="sweepBtn">Check my inbox for replies</button></div>
     <p class="muted small" id="icsNote" role="status"></p>
   </div>
+  <p class="muted small themeline">Theme: <button class="link" id="themeName" title="Change the theme"></button></p>
 </section>
 
 <section class="view page" id="v-new">
@@ -450,6 +462,10 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
   <div class="pagehead"><div><h1 tabindex="-1">You</h1><p class="muted">Everything Claude writes comes from here, or from what you tell it.</p></div></div>
   <div class="hist"><div class="hist" id="hist"></div><div id="cardView"></div></div>
   <div class="alsohere"><h3>From your history</h3><ul><li><button data-act="linkedin"><b>LinkedIn headline</b><span>A headline and About from your real work</span></button></li><li><button data-act="feedback"><b>Report a problem</b><span>With your details taken out. You choose whether to send it</span></button></li></ul></div>
+  <fieldset class="themes" id="themes"><legend><h2>Theme</h2></legend><p class="muted">Same jobs, same tools. Pick the one you like to look at.</p><div class="themeset">
+    <label><input type="radio" name="look" value="charted"><i class="sw sw-charted" aria-hidden="true"></i><b>Charted</b><span>Your jobs on a chart. The closer one is, the more of it you've proven.</span></label>
+    <label><input type="radio" name="look" value="marked"><i class="sw sw-marked" aria-hidden="true"></i><b>Marked up</b><span>The posting itself, with everything you've proven highlighted.</span></label>
+    <label><input type="radio" name="look" value="briefing"><i class="sw sw-briefing" aria-hidden="true"></i><b>Briefing</b><span>A quiet morning note, with a tree ring for each must-have.</span></label></div></fieldset>
   <section class="yours" aria-labelledby="dataH"><h2 id="dataH">Privacy and your data</h2><p><span id="saveLine"></span>. <span class="muted">Career Compass v__CC_VERSION__</span></p><div id="privacyPanel"></div></section>
 </section>
 
@@ -537,7 +553,8 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 
 <script>/*__CC_DATA__*/</script>
 <script>/*__CC_SERVER__*/</script>
-<!--__CC_PICTURE__-->
+<!--__CC_PICTURES__-->
+<!--__CC_WELCOMES__-->
 <script>/*__CC_APP__*/</script>
 </body>
 </html>

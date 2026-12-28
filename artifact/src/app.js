@@ -17,7 +17,7 @@ const longDate = (d = new Date()) => d.toLocaleDateString("en-US", { weekday: "l
 // Node and every résumé download threw. The .ics folding now measures with TextEncoder.
 let srv = null;
 const cap = { sample: null, db: null, user: null, mcp: null, downloads: null, dictation: null };
-const state = { chat: [], card: null, work: {}, draft: null, draftWork: undefined, closed: [], picking: [], allOf: {}, noticed: null, looking: null, lookErr: "", memo: null, notAbout: "", loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [], ivResume: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false, rev: 0, chatRev: 0, wroteData: false, wroteChat: false };
+const state = { chat: [], card: null, work: {}, draft: null, draftWork: undefined, closed: [], picking: [], allOf: {}, noticed: null, look: null, looking: null, lookErr: "", memo: null, notAbout: "", loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [], ivResume: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false, rev: 0, chatRev: 0, wroteData: false, wroteChat: false };
 const REDUCED = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const scrollMode = () => (REDUCED?.matches ? "auto" : "smooth");
 /** One polite live region for the page: the finished reply, Allow prompts, copies and saves. */
@@ -80,7 +80,7 @@ function loadedWork(w) {
   }
   return out;
 }
-function packData(s) { return { v: { work: keptWork(), ...(state.noticed?.at || state.noticed?.off ? { noticed: state.noticed } : {}), career: s.career, pipeline: s.pipeline, journal: s.journal, visits: keptVisits(s.visits), backups: s.backups, card: cardToSave(), privacy: PV.get() } }; }
+function packData(s) { return { v: { work: keptWork(), ...(state.noticed?.at || state.noticed?.off ? { noticed: state.noticed } : {}), ...(state.look ? { look: state.look } : {}), career: s.career, pipeline: s.pipeline, journal: s.journal, visits: keptVisits(s.visits), backups: s.backups, card: cardToSave(), privacy: PV.get() } }; }
 function unpackData(v) { return { career: v?.career ?? {}, pipeline: v?.pipeline, journal: v?.journal ?? [], visits: v?.visits, backups: v?.backups }; }
 function joinLegacy(p) { return { career: p.career?.v ?? {}, pipeline: p.pipeline?.v, journal: p.journal?.v ?? [], visits: p.meta?.v?.visits, backups: p.meta?.v?.backups }; }
 function setSaveState(kind, text) {
@@ -130,7 +130,7 @@ function watchAccount(col) {
 }
 function adoptData(x) {
   const v = x.exists ? x.data().v || {} : {}; state.rev = x.exists ? x.data().rev ?? 0 : 0;
-  srv.setStore(x.exists ? unpackData(v) : null); state.card = loadedCard(v.card); state.work = loadedWork(v.work); state.noticed = v.noticed || null; if (v.privacy) PV.load(v.privacy);
+  srv.setStore(x.exists ? unpackData(v) : null); state.card = loadedCard(v.card); state.work = loadedWork(v.work); state.noticed = v.noticed || null; savedLook(v.look); if (v.privacy) PV.load(v.privacy);
   renderAllData(); if (cur.view === "job") apply(cur, { still: true });
 }
 function conflict() {
@@ -156,7 +156,7 @@ async function loadAll() {
       chat = cs.exists ? cs.data().v ?? null : null; state.chatRev = cs.exists ? cs.data().rev ?? 0 : 0;
       if (ds.exists) {
         const v = ds.data().v || {}; state.rev = ds.data().rev ?? 0;
-        data = unpackData(v); state.card = loadedCard(v.card); state.work = loadedWork(v.work); state.noticed = v.noticed || null; PV.load(v.privacy);
+        data = unpackData(v); state.card = loadedCard(v.card); state.work = loadedWork(v.work); state.noticed = v.noticed || null; savedLook(v.look); PV.load(v.privacy);
         if (cs.exists && !v.privacy) state.legacyChat = true;
       } else {
         // Earlier builds kept one doc per section: fold them into cc-data, then remove them.
@@ -197,7 +197,7 @@ async function saveData() {
     const s = srv.getStore();
     // Right after Delete everything, opening a view must not quietly write an empty record back.
     const pv = PV.get();
-    if (state.wiped && isEmptyStore(s) && !state.card && pv.keepChat === null && pv.redact && !pv.privateMode) { state.dirty = false; return true; }
+    if (state.wiped && isEmptyStore(s) && !state.card && pv.keepChat === null && pv.redact && !pv.privateMode && !state.look) { state.dirty = false; return true; }
     state.wiped = false;
     // Private mode: only the choice itself is kept, never the data.
     const doc = { ...(PV.get().privateMode ? { v: { privacy: PV.get() } } : packData(s)), rev: state.rev + 1, by: TAB };
@@ -985,7 +985,7 @@ function apply(r, { still = false, y = 0 } = {}) {
   const was = cur; cur = r;
   for (const v of ["today", "jobs", "new", "you"]) $("#v-" + v).classList.toggle("on", v === (r.view === "job" ? "jobs" : r.view));
   $$("[data-go]").forEach((a) => { if (a.closest(".topnav, .bottombar")) a.dataset.go === (r.view === "job" ? "jobs" : r.view) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
-  $("#needle").style.transform = `rotate(${["today", "jobs", "job", "you", "new"].indexOf(r.view) * 72}deg)`;
+  for (const n of $$("header .needle")) n.style.transform = `rotate(${["today", "jobs", "job", "you", "new"].indexOf(r.view) * 72}deg)`;
   if (r.view !== "today") state.closed = [];
   if (r.view === "job") openApp(r.id, r.step); else closeApp();
   showAsk(r.ask); renderAllData(); renderComposerTop(); title();
@@ -1088,7 +1088,7 @@ function renderJobs() {
   const NOW = { consider: { false: "fit", true: "apply" }, applied: "", interview: "interview", decide: "offer", done: "" };
   const row = (a, phase) => {
     const x = stepFor(a), small = job.labels(a), id = esc(a.id), at = x && x.kind !== "wait" ? (phase === "consider" ? NOW.consider[!!small.fit] : NOW[phase]) : "";
-    return `<div class="row"><a class="job" href="#job/${id}" data-go="job/${id}" data-app="${id}">${CCChart.mark ? CCChart.mark(mustsOf(a)) : ""}<b>${esc(a.company)}</b><span>${esc(a.role)}</span></a>
+    return `<div class="row"><a class="job" href="#job/${id}" data-go="job/${id}" data-app="${id}">${pic().mark ? pic().mark(mustsOf(a)) : ""}<b>${esc(a.company)}</b><span>${esc(a.role)}</span></a>
       <ol class="track">${job.STEPS.map(([k, name]) => `<li class="${k === at ? "now" : small[k] ? "done" : ""}"><a href="#job/${id}/${k}" data-go="job/${id}/${k}"><b>${name}</b><small>${esc(small[k] || job.blank(a, k))}</small></a></li>`).join("")}</ol>
       <p class="todo">${phase === "done" && !x ? esc(stageLabel(a.status)) : x ? (x.kind === "wait" ? esc(x.why) : `<b>${x.kind === "loop" ? "To answer:" : "Next:"}</b> ${esc(x.title)}`) : ""}</p></div>`;
   };
@@ -1435,6 +1435,8 @@ const loopHTML = (x) => `<div class="loop" data-of="${esc(x.id)}"><div><h3>${esc
 /** An answered question stays where it was and says what happens next. */
 const shutHTML = (c) => `<div class="loop closed" data-of="${esc(c.id)}"><h3 tabindex="-1">${esc(c.err ? `The ${c.co} follow-up didn't get written.` : c.msg)}</h3>${c.writing ? `<div class="draft"><p class="plain muted">Writing a follow-up from your history…</p></div>` : c.err ? `<div class="draft"><p class="plain">${esc(c.err)} ${esc(c.msg.split(". ").slice(1).join(". "))}</p><div class="acts"><button class="btn ghost small" data-nudge="again">Try again</button></div></div>` : c.draft ? `<div class="draft"><p>${esc(c.draft)}</p><div class="acts"><button class="btn small" data-nudge="copy">Copy it</button><span class="muted small">You send it. Claude never does.</span></div></div>` : ""}</div>`;
 const COUNT = ["", "One quick answer", "Two quick answers", "Three quick answers"];
+/** The picture on Today, drawn by the theme: a chart, the marked posting, or tree rings. */
+const pic = () => CCPictures[CCTheme.now()];
 /** A job's saved must-haves, for the look's picture of proof. Null when it was never checked. */
 const mustsOf = (a) => { const w = workOf(a.id), ms = w?.fit ? tools.readFit(w.fit).ms : []; return ms.length ? ms.map((m) => ({ t: m.req, s: m.status })) : null; };
 /** The open jobs, most pressing first, as each look's picture needs them. Nothing new is stored. */
@@ -1448,9 +1450,30 @@ function chartJobs(all, p) {
 /** The headline beside the look's picture: a chart, tree rings, or the posting with its proven lines marked. */
 function chartHTML(jobs, p, lead) {
   if (!jobs.length) return lead;
-  return `<div class="hero"><div class="herobox">${lead}${CCChart.draw(jobs, { lead: [p.lead, ...p.loops, ...p.later, ...p.waiting].find((s) => s?.app)?.id, head: !!p.lead })}</div></div>${CCChart.after ? "" : `<p class="chartkey">Closer means your history proves more of what they ask for. “1 short” is one must-have it doesn’t prove yet.</p>`}`;
+  return `<div class="hero"><div class="herobox">${lead}${pic().draw(jobs, { lead: [p.lead, ...p.loops, ...p.later, ...p.waiting].find((s) => s?.app)?.id, head: !!p.lead })}</div></div>${pic().after ? "" : `<p class="chartkey">Closer means your history proves more of what they ask for. “1 short” is one must-have it doesn’t prove yet.</p>`}`;
 }
-$("#sampleChart").innerHTML = CCChart.draw([["n", "Northwind Care", "Résumé ready", 0, true], ["h", "Harbor Health", "Interview Tuesday", 1], ["l", "Lantern Learning", "Applied", 1], ["b", "Beacon Supply", "Applied", 0], ["c", "Copperfield", "New", 2]].map(([id, name, note, short, ready]) => ({ id, name, note, short, ready, href: "#new" })), { lead: "n", sample: true });
+/** The first visit, in the theme's own words and picture. */
+function drawHello() {
+  $("#hello").replaceChildren($(`template[data-hello="${CCTheme.now()}"]`).content.cloneNode(true));
+  $("#sampleChart").innerHTML = pic().draw([["n", "Northwind Care", "Résumé ready", 0, true], ["h", "Harbor Health", "Interview Tuesday", 1], ["l", "Lantern Learning", "Applied", 1], ["b", "Beacon Supply", "Applied", 0], ["c", "Copperfield", "New", 2]].map(([id, name, note, short, ready]) => ({ id, name, note, short, ready, href: "#new" })), { lead: "n", sample: true });
+}
+/** Everything a theme draws differently. The rest of the page is the same markup in every theme. */
+function drawTheme() {
+  drawHello(); for (const x of $$("#themes input")) x.checked = x.value === CCTheme.now();
+  $("#themeName").textContent = CCTheme.LOOKS[CCTheme.now()];
+  if (state.loaded) { renderPlan(); renderJobs(); }
+}
+/** The theme kept in the person's account, which wins over this browser's. */
+function savedLook(k) { state.look = CCTheme.valid(k) ? k : null; if (state.look && CCTheme.set(k, true)) drawTheme(); }
+$("#themes").addEventListener("change", (e) => {
+  if (!CCTheme.valid(e.target.value)) return;
+  const keep = !PV.get().privateMode; // in private mode it lasts for this visit
+  if (keep) state.look = e.target.value;
+  CCTheme.set(e.target.value, keep); drawTheme(); if (keep) { persist(); renderPrivacy(); }
+  announce(`Theme changed to ${CCTheme.LOOKS[CCTheme.now()]}.`);
+});
+$("#themeName").addEventListener("click", () => { go("you"); const x = $("#themes input:checked"); x.focus({ preventScroll: true }); $("#themes").scrollIntoView({ block: "start" }); });
+drawTheme();
 function renderPlan() {
   const all = apps(), none = !all.length; $("#welcome").hidden = !none; $("#day").hidden = none;
   const p = CCLoops.plan(all, job.facts, new Date()), open = p.loops, shown = open.slice(0, 3);
@@ -1464,7 +1487,7 @@ function renderPlan() {
   const loops = shown.length || state.closed.length ? `<section class="loops" aria-label="Quick answers">${x && shown.length ? `<h2>${open.length > 3 ? "Quick answers" : COUNT[shown.length]}</h2>` : ""}${state.closed.filter((c, i, l) => c.draft || c.writing || c.err || i >= l.length - 3).map(shutHTML).join("")}${shown.map(loopHTML).join("")}${open.length > 3 ? `<p class="more-loops"><a href="#jobs" data-go="jobs">${open.length - 3} more under Jobs</a></p>` : ""}${open.length ? "" : `<div class="allclear" tabindex="-1"><p><span class="hl">All caught up.</span> Go and do something else.</p></div>`}</section>` : "";
   const list = (h, xs) => (xs.length ? `<section class="easy"><h2>${h}</h2><ul>${xs.slice(0, 5).map(job1).join("")}${xs.length > 5 ? `<li><a href="#jobs" data-go="jobs">${xs.length - 5} more under Jobs</a></li>` : ""}</ul></section>` : "");
   const pictured = chartJobs(all, p);
-  put($("#plan"), chartHTML(pictured, p, lead) + `<div class="below">${loops}${noticedHTML()}</div>` + (CCChart.after ? CCChart.after(pictured) : "") + list("When you have time", p.later) + list("Nothing to do on these", p.waiting));
+  put($("#plan"), chartHTML(pictured, p, lead) + `<div class="below">${loops}${noticedHTML()}</div>` + (pic().after ? pic().after(pictured) : "") + list("When you have time", p.later) + list("Nothing to do on these", p.waiting));
   const ago = (d) => (new Date(localISO()) - new Date(String(d).slice(0, 10))) / 864e5, sent = all.filter((a) => a.dateApplied && ago(a.dateApplied) >= 0 && ago(a.dateApplied) < 7).length;
   $("#weekLine").textContent = `${sent ? COUNTED(sent, "application") : "No applications"} sent in the last 7 days.`;
 }
@@ -1480,11 +1503,11 @@ function summarize(sec, x) {
 // ─── Privacy: the panel, the keep-this-conversation ask, delete everything ──
 function renderPrivacy() {
   PV.renderPanel($("#privacyPanel"), {
-    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => cardToSave(), work: () => keptWork(), noticed: () => state.noticed, where: () => state.storage,
-    leavePrivate: () => { srv.setStore(null); state.work = {}; state.noticed = null; dropMemo(); state.card = null; state.storedCard = null; renderAllData(); },
+    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => cardToSave(), work: () => keptWork(), noticed: () => state.noticed, look: () => state.look, where: () => state.storage,
+    leavePrivate: () => { srv.setStore(null); state.work = {}; state.noticed = null; state.look = null; CCTheme.forget(); dropMemo(); state.card = null; state.storedCard = null; renderAllData(); },
     allowAlways: state.allowAlways,
     changed: () => { persist(); persistChat(); saveLabel(); renderAllData(); renderKeepAsk(); },
-    exportText: () => JSON.stringify({ exported: new Date().toISOString(), app: "Career Compass " + D.version, data: { ...srv.getStore(), work: keptWork(), noticed: state.noticed }, card: state.card, conversation: keptChat(state.chat).map(({ role, text, at }) => ({ role, text, at })), privacy: PV.get() }, null, 2),
+    exportText: () => JSON.stringify({ exported: new Date().toISOString(), app: "Career Compass " + D.version, data: { ...srv.getStore(), work: keptWork(), noticed: state.noticed, look: state.look || undefined }, card: state.card, conversation: keptChat(state.chat).map(({ role, text, at }) => ({ role, text, at })), privacy: PV.get() }, null, 2),
     download: (f, btn) => doDownload(f, btn),
     wipe: wipeAll, confirm: confirmBox, import: importBox,
   });
@@ -1519,7 +1542,7 @@ async function wipeAll() {
   if (state.busy) state.abort?.abort(); // a running turn could write roles back afterwards
   clearTimeout(saveTimer); clearTimeout(chatTimer); state.dirty = false; state.conflict = false;
   state.loaded = false; // nothing may write while this runs
-  srv.setStore(null); state.chat = []; state.card = null; state.storedCard = null; PV.load(null); state.work = {}; dropDraft(); live = {}; state.looking?.abort(); state.looking = null; state.noticed = null; state.lookErr = ""; dropMemo(); state.closed = []; state.picking = []; state.allOf = {}; $("#jobFind").value = ""; for (const k of ["#resumeText", "#postingText"]) $(k).value = ""; tools.forget(); job.forget(); if (cur.view === "job") go("jobs", { replace: true }); hideUndo(); state.files = { resume: [], posting: [], ivResume: [] };
+  srv.setStore(null); state.chat = []; state.card = null; state.storedCard = null; PV.load(null); state.work = {}; dropDraft(); live = {}; state.looking?.abort(); state.looking = null; state.noticed = null; state.look = null; CCTheme.forget(); state.lookErr = ""; dropMemo(); state.closed = []; state.picking = []; state.allOf = {}; $("#jobFind").value = ""; for (const k of ["#resumeText", "#postingText"]) $(k).value = ""; tools.forget(); job.forget(); if (cur.view === "job") go("jobs", { replace: true }); hideUndo(); state.files = { resume: [], posting: [], ivResume: [] };
   for (const k of Object.keys(state.allowAlways)) delete state.allowAlways[k];
   const left = [];
   try { localStorage.removeItem(LS); if (localStorage.getItem(LS) !== null) left.push("this browser's copy"); } catch { /* no storage here */ }

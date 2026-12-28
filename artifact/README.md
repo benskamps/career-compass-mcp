@@ -22,6 +22,14 @@ only through the viewer's connected Gmail, Google Calendar or Microsoft 365,
 calendar reminders as an .ics download, and the morning briefing is the Today
 tab.
 
+Themes: one page holds three looks, Charted (what a new visitor sees), Marked up and
+Briefing. Each is a folder in `looks/` with its fonts, a stylesheet that loads last, the
+first visit's words, its mark and thumbnails; `looks/charted/chart.js` and `looks/signs/`
+draw the picture on Today. `src/theme.js` applies one before the first paint. The person
+picks it under You; it's kept as `look` in `cc-data` and in this browser. The markup and
+behavior are the same in every theme, so a feature is built once. Run any browser test in
+one theme with `LOOK=briefing node -r ./artifact/test/look.cjs artifact/test/<test> ...`.
+
 App-only features (all in `src/app.js` and `template.html`):
 
 - **A job's page** (`src/job.js`): opens from a board card. Fit, Résumé, Interview and

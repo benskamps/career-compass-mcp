@@ -57,5 +57,5 @@ function make(kind) {
   return { draw, after, mark };
 }
 if (typeof module !== "undefined" && module.exports) module.exports = { make };
-else { root.CCSigns = make; if (root.CC_LOOK === "briefing" || root.CC_LOOK === "marked") root.CCChart = make(root.CC_LOOK); }
+else Object.assign((root.CCPictures ||= {}), { marked: make("marked"), briefing: make("briefing") });
 })(typeof window === "undefined" ? globalThis : window);
