@@ -17,7 +17,7 @@ const longDate = (d = new Date()) => d.toLocaleDateString("en-US", { weekday: "l
 // Node and every résumé download threw. The .ics folding now measures with TextEncoder.
 let srv = null;
 const cap = { sample: null, db: null, user: null, mcp: null, downloads: null, dictation: null };
-const state = { chat: [], card: null, work: {}, draft: null, draftWork: undefined, closed: [], notAbout: "", loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [], ivResume: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false, rev: 0, chatRev: 0, wroteData: false, wroteChat: false };
+const state = { chat: [], card: null, work: {}, draft: null, draftWork: undefined, closed: [], picking: [], allOf: {}, notAbout: "", loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [], ivResume: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false, rev: 0, chatRev: 0, wroteData: false, wroteChat: false };
 const REDUCED = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const scrollMode = () => (REDUCED?.matches ? "auto" : "smooth");
 /** One polite live region for the page: the finished reply, Allow prompts, copies and saves. */
@@ -836,7 +836,7 @@ function renderComposerTop() {
   const files = state.pending.map((f, i) => `<span class="chipfile">${esc(f.name)}<button aria-label="Remove ${esc(f.name)}" data-rm="${i}">×</button></span>`).join("");
   const on = jobInView(), about = on ? `<span class="chipfile about">About ${esc(on.company)}<button aria-label="Don't mention ${esc(on.company)}" id="clearAbout">×</button></span>` : "";
   top.innerHTML = about + pills + files;
-  $("#clearAbout")?.addEventListener("click", () => { state.notAbout = cur.id; renderComposerTop(); $("#input").focus(); });
+  $("#clearAbout")?.addEventListener("click", () => { state.notAbout = cur.id; renderComposerTop(); renderSuggestions(); $("#input").focus(); });
   $("#clearCmd")?.addEventListener("click", () => { state.cmd = null; $("#input").placeholder = "Ask anything about your job search"; renderComposerTop(); });
   $$("[data-rm]", top).forEach((b) => b.onclick = () => { state.pending.splice(+b.dataset.rm, 1); renderComposerTop(); });
 }
@@ -996,11 +996,20 @@ function showAsk(on) {
 }
 phoneWide.addEventListener?.("change", () => showAsk(cur.ask));
 /** A few starts that fit what's on screen; they step aside once a conversation is going. */
+const STEP_ASKS = {
+  fit: [["gap", "How do I handle the gaps?"], ["fitwhy", "Is it worth applying?"]],
+  apply: [["letter", "Cover letter"], ["answer", "Answer a form"], ["referral", "Ask someone for a referral"]],
+  interview: [["prep", "Prep sheet"], ["gap", "How do I handle the gaps?"], ["thanks", "Thank-you note"]],
+  offer: [["weigh", "Weigh the offer"], ["negotiate", "What could I ask for?"]],
+};
 function renderSuggestions() {
-  const on = jobInView(), ids = on ? ["email", "letter", "answer"] : ["email", "which", "rejection", "find"];
+  const on = jobInView();
+  $("#askEmpty").textContent = on ? "Ask about this job, or paste an email they sent." : "Ask about your search, or paste an email you got.";
   $("#minichips").hidden = state.chat.some((m) => !m.local);
-  $("#minichips").innerHTML = ids.map((id) => ACTIONS.find((a) => a.id === id)).map((a) => `<button class="chip" data-act="${a.id}">${esc(a.label)}</button>`).join("");
+  $("#minichips").innerHTML = on ? [...STEP_ASKS[job.stepOf(on)].map(([k, l]) => `<button class="chip" data-for="${k}">${l}</button>`), `<button class="chip" data-act="email">Recruiter email</button>`].join("")
+    : ["email", "which", "rejection", "find"].map((id) => ACTIONS.find((a) => a.id === id)).map((a) => `<button class="chip" data-act="${a.id}">${esc(a.label)}</button>`).join("");
 }
+$("#minichips").addEventListener("click", (e) => { const k = e.target.closest("[data-for]")?.dataset.for, on = jobInView(); if (k && on) doFor(on.id, k); });
 
 // ─── Jobs: the saved ones, and one draft held only in this tab ───────────────
 const apps = () => srv?.getStore().pipeline.applications || [];
@@ -1046,6 +1055,8 @@ function renderJobs() {
   const box = $("#cols"), all = apps();
   $("#rankBtn").hidden = all.filter((a) => !CLOSED.includes(a.status)).length < 2;
   if (!all.length) { box.innerHTML = `<p>No jobs yet. Add the first one, and each step shows up here.</p>`; return; }
+  const find = $("#jobFind").value.trim().toLowerCase(), open = all.filter((a) => !CLOSED.includes(a.status) && a.status !== "accepted");
+  $("#findBox").hidden = open.length <= 12 && !find;
   const had = document.activeElement?.closest?.("#cols [data-app]")?.dataset.app, wasOpen = $("#cols details")?.open;
   const NOW = { consider: { false: "fit", true: "apply" }, applied: "", interview: "interview", decide: "offer", done: "" };
   const row = (a, phase) => {
@@ -1054,13 +1065,34 @@ function renderJobs() {
       <ol class="track">${job.STEPS.map(([k, name]) => `<li class="${k === at ? "now" : small[k] ? "done" : ""}"><a href="#job/${id}/${k}" data-go="job/${id}/${k}"><b>${name}</b><small>${esc(small[k] || job.blank(a, k))}</small></a></li>`).join("")}</ol>
       <p class="todo">${phase === "done" && !x ? esc(stageLabel(a.status)) : x ? (x.kind === "wait" ? esc(x.why) : `<b>${x.kind === "loop" ? "To answer:" : "Next:"}</b> ${esc(x.title)}`) : ""}</p></div>`;
   };
-  box.innerHTML = [...CCLoops.PHASES.filter(([k]) => k !== "done").reverse(), CCLoops.PHASES.at(-1)].map(([k, name, st]) => {
-    const list = all.filter((a) => st.includes(a.status)); if (!list.length) return "";
-    const rows = list.map((a) => row(a, k)).join("");
+  if (find) {
+    const hits = all.filter((a) => `${a.company} ${a.role}`.toLowerCase().includes(find));
+    box.innerHTML = hits.length ? `<section><h2>Found <span>${hits.length}</span></h2>${hits.map((a) => row(a, CCLoops.phaseOf(a.status))).join("")}</section>` : `<p>No job matches that.</p>`; return;
+  }
+  // What needs an answer first, then the way forward, then what can wait.
+  const need = new Map(all.map((a) => [a.id, stepFor(a)?.score ?? 0]));
+  box.innerHTML = pickHTML() + [...CCLoops.PHASES.filter(([k]) => k !== "done").reverse(), CCLoops.PHASES.at(-1)].map(([k, name, st]) => {
+    const list = all.filter((a) => st.includes(a.status)).sort((x, y) => need.get(y.id) - need.get(x.id)); if (!list.length) return "";
+    const cut = k !== "done" && list.length > 6 && !state.allOf[k];
+    const rows = (cut ? list.slice(0, 5) : list).map((a) => row(a, k)).join("") + (cut ? `<p class="more-loops"><button class="link" data-all="${k}">Show all ${list.length}</button></p>` : "");
     return k === "done" ? `<details${wasOpen ? " open" : ""}><summary>Closed (${list.length})</summary>${rows}</details>` : `<section><h2>${name} <span>${list.length}</span></h2>${rows}</section>`;
   }).join("");
   if (had) $(`#cols [data-app="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
 }
+// A page left open overnight wakes up to the right day: an interview that has passed becomes a question.
+let drawnOn = localISO();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && srv && drawnOn !== localISO()) { drawnOn = localISO(); renderAllData(); } });
+/** "Let me pick": the month-quiet jobs as their own questions, above the list, until Done. */
+function pickHTML() {
+  const rows = state.picking.map((id) => { const shut = state.closed.find((c) => c.id === id), a = findApp(id), x = a && stepFor(a); return shut ? shutHTML(shut) : x?.stale ? loopHTML(x) : ""; }).join("");
+  return rows ? `<section class="loops" id="picking"><h2 tabindex="-1">Quiet for a month</h2>${rows}<div class="acts"><button class="btn ghost" data-picked>Done</button></div></section>` : "";
+}
+$("#jobFind").addEventListener("input", renderJobs);
+$("#cols").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-all]")?.dataset.all;
+  if (k) { const seen = $$("#cols [data-app]").map((x) => x.dataset.app); state.allOf[k] = true; renderJobs(); $$("#cols [data-app]").find((x) => !seen.includes(x.dataset.app))?.focus(); }
+  if (e.target.closest("[data-picked]")) { state.picking = []; renderJobs(); visibleH1()?.focus({ preventScroll: true }); }
+});
 /** The first line of a tool's answer, without its tick, bold marks or the role's board id. */
 const plainLine = (r) => (r.content?.[0]?.text || "").split("\n")[0].replace(/\*\*|✅\s*|\s*\([0-9a-f]{8}\)/g, "").trim();
 // ─── A job's page ───────────────────────────────────────────────────────────
@@ -1100,7 +1132,7 @@ function openApp(id, step) {
 }
 const BLANK = { interview: "Your interview", offer: "Your offer" };
 /** The buttons a step still needs: one that only opens the step you're on is left out. */
-const OPENS = { fit: "fit", resume: "apply", practice: "interview", offer: "offer" };
+const OPENS = { fit: "fit", resume: "apply", practice: "interview", prep: "interview", offer: "offer", weigh: "offer" };
 function drawTop(id) {
   const a = findApp(id); if (!a || $("#drawer").dataset.app !== id) return;
   const draft = id === DRAFT, on = job.stepOf(a);
@@ -1204,6 +1236,7 @@ async function keepDraft(company, role) {
   const swap = (from, to) => { job.rename(from, to); for (const m of Object.keys(live)) if (live[m] === from) live[m] = to; };
   swap(DRAFT, id); state.draft = null; state.draftWork = undefined; state.keptAs = id; persist();
   go(`job/${id}/${step}`, { replace: true, still: true });
+  const next = $("#jobNow h2, #jobNow h3"); if (next) { next.tabIndex = -1; next.focus({ preventScroll: true }); }
   if (twin) { toast(`${company} was already in your jobs, so this is with it now.`); return; }
   showUndo("Kept. It's in your jobs now.", async () => { const now = state.work[id]; await srv.remove(id); delete state.work[id]; state.draft = d; state.draftWork = now; swap(id, DRAFT); persist(); go(`job/draft/${step}`, { replace: true, still: true }); });
 }
@@ -1233,6 +1266,8 @@ function doFor(id, what) {
     resume: () => go(`job/${id}/apply`), write: () => { go(`job/${id}/apply`); if (can()) job.run(a, "resume"); },
     prep: () => say(`Prep me for my next interview for ${it}.`), weigh: () => say(`Help me weigh my offer for ${it}.`), letter: () => say(`Write a cover letter for ${it}.`),
     rejection: () => say(`Help me reply to the rejection for ${it}.`), wrap: () => say(`I accepted ${it}. Help me thank the people who helped and step out of anything still open.`),
+    gap: () => say(`How should I handle the gaps between my history and ${it}?`), fitwhy: () => say(`Is ${it} worth applying for?`), referral: () => say(`Help me ask someone for a referral for ${it}.`),
+    thanks: () => say(`Write a thank-you note for my interview for ${it}.`), negotiate: () => say(`What could I ask for in the offer for ${it}?`),
     debrief: () => ready("debrief", `${a.company}, ${a.role}. My notes: `), answer: () => ready("answer"),
     deadline: () => openRecord(id, "#dDecide"), date: () => openRecord(id, "#dRoundType"),
   };
@@ -1241,13 +1276,31 @@ function doFor(id, what) {
 function openRecord(id, field) { go(`job/${id}`); $("#jobRec details").open = true; $(field)?.focus(); $(field)?.scrollIntoView({ block: "center", behavior: scrollMode() }); }
 /** An answer to a loop, or a next step's button. */
 async function act(id, n) {
+  if (id === CCLoops.STALE) { n ? pickQuiet() : closeQuiet(); return; }
   const a = findApp(id), c = a && stepFor(a)?.acts[n]; if (!c) return;
   if (c.do !== "set") { doFor(id, c.do); return; }
-  const entry = { id, msg: c.said };
+  const entry = { id, msg: c.said, co: a.company };
   state.closed = [...state.closed.filter((x) => x.id !== id), entry];
   if (!(await change(id, c.args, `Updated ${a.company}.`, () => { state.closed = state.closed.filter((x) => x !== entry); }))) { state.closed = state.closed.filter((x) => x !== entry); renderAllData(); return; }
-  announce(c.said); (cur.view === "today" ? $("#plan .loop:not(.closed) .btn") || $("#plan .allclear") : $("#jobNow [tabindex]"))?.focus({ preventScroll: true });
+  announce(c.said); (cur.view === "today" ? $("#plan .loop:not(.closed) .btn") || $("#plan .allclear") : cur.view === "jobs" ? $("#picking .loop:not(.closed) .btn") || $("#picking [data-picked]") : $("#jobNow [tabindex]"))?.focus({ preventScroll: true });
   if (c.draft) writeNudge(entry, a);
+}
+const quietIds = () => CCLoops.plan(apps(), job.facts, new Date()).loops.find((x) => x.id === CCLoops.STALE)?.ids || [];
+function pickQuiet() { state.picking = quietIds(); $("#jobFind").value = ""; renderJobs(); go("jobs"); $("#picking h2")?.focus({ preventScroll: true }); }
+/** Closes every month-quiet job at once, with one Undo for all of them. */
+async function closeQuiet() {
+  const backs = []; let bad = "";
+  for (const id of quietIds()) {
+    const back = snapshot(id), r = await srv.call("pipeline_update", { id, status: "ghosted" }).catch((e) => ({ isError: true, content: [{ text: String(e?.message || e) }] }));
+    if (r.isError) { bad = plainLine(r); break; }
+    back.done(); backs.unshift(back);
+  }
+  if (bad) toast(`Couldn't close them all: ${bad}`);
+  if (!backs.length) return;
+  const said = `${COUNTED(backs.length, "quiet job")} closed. That's off your mind.`, entry = { id: CCLoops.STALE, msg: said };
+  state.closed = [...state.closed.filter((x) => x.id !== entry.id), entry]; persist(); renderAllData(); announce(said);
+  ($("#plan .loop:not(.closed) .btn") || $("#plan .allclear"))?.focus({ preventScroll: true });
+  showUndo(`Closed ${COUNTED(backs.length, "job").toLowerCase()}.`, () => { for (const b of backs) b(); state.closed = state.closed.filter((x) => x !== entry); renderAllData(); });
 }
 /** "Nothing yet" writes the follow-up there and then. The person sends it. */
 async function writeNudge(entry, a) {
@@ -1303,19 +1356,19 @@ function addRoleForm(pre = null) {
 // ─── Today: one next step, then the questions to answer ─────────────────────
 const loopHTML = (x) => `<div class="loop" data-of="${esc(x.id)}"><div><h3>${esc(x.title)}</h3><p>${esc(x.why)}</p></div><div class="acts">${x.acts.map((c, i) => `<button class="btn ghost" data-act-n="${i}">${esc(c.label)}</button>`).join("")}</div></div>`;
 /** An answered question stays where it was and says what happens next. */
-const shutHTML = (c) => `<div class="loop closed" data-of="${esc(c.id)}"><h3 tabindex="-1">${esc(c.msg)}</h3>${c.writing ? `<div class="draft"><p class="muted">Writing a follow-up from your history…</p></div>` : c.err ? `<div class="draft"><p>${esc(c.err)}</p><div class="acts"><button class="btn ghost small" data-nudge="again">Try again</button></div></div>` : c.draft ? `<div class="draft"><p>${esc(c.draft)}</p><div class="acts"><button class="btn small" data-nudge="copy">Copy it</button><span class="muted small">You send it. Claude never does.</span></div></div>` : ""}</div>`;
+const shutHTML = (c) => `<div class="loop closed" data-of="${esc(c.id)}"><h3 tabindex="-1">${esc(c.err ? `The ${c.co} follow-up didn't get written.` : c.msg)}</h3>${c.writing ? `<div class="draft"><p class="plain muted">Writing a follow-up from your history…</p></div>` : c.err ? `<div class="draft"><p class="plain">${esc(c.err)} ${esc(c.msg.split(". ").slice(1).join(". "))}</p><div class="acts"><button class="btn ghost small" data-nudge="again">Try again</button></div></div>` : c.draft ? `<div class="draft"><p>${esc(c.draft)}</p><div class="acts"><button class="btn small" data-nudge="copy">Copy it</button><span class="muted small">You send it. Claude never does.</span></div></div>` : ""}</div>`;
 const COUNT = ["", "One quick answer", "Two quick answers", "Three quick answers"];
 function renderPlan() {
   const all = apps(), none = !all.length; $("#welcome").hidden = !none; $("#day").hidden = none;
   const p = CCLoops.plan(all, job.facts, new Date()), open = p.loops, shown = open.slice(0, 3);
-  const n = open.length + (p.lead && p.lead.score >= 60 ? 1 : 0);
+  const n = shown.length + (p.lead && p.lead.score >= 60 ? 1 : 0); // what Today shows, so never a pile
   $$("[data-count]").forEach((el) => { el.hidden = !n; el.textContent = n; }); $$('[data-go="today"]:not(.brand)').forEach((a) => a.setAttribute("aria-label", n ? `Today, ${n} waiting for you` : "Today"));
   if (none) { put($("#plan"), ""); return; }
   const x = p.lead, job1 = (y) => `<li><a href="#job/${esc(y.id)}" data-go="job/${esc(y.id)}">${esc(y.app.company)}</a><span>${esc(y.kind === "wait" ? y.why : y.title)}</span></li>`;
   const lead = x ? `<section class="lead" data-of="${esc(x.id)}"><h1 tabindex="-1">${esc(x.title)}</h1><p>${esc(x.why)}</p><div class="acts">${x.acts.slice(0, 2).map((c, i) => `<button class="btn${i ? " ghost" : ""}" data-act-n="${i}">${esc(c.label)}</button>`).join("")}</div></section>`
     : open.length ? `<section class="lead"><h1 tabindex="-1">${open.length > 3 ? "A few quick answers" : COUNT[open.length]}, and you're caught up.</h1></section>`
     : `<section class="lead"><h1 tabindex="-1">Nothing needs you today.</h1><p>Your dates are kept here, and the next one that needs you will be the headline.</p><div class="acts"><a class="btn" href="#new" data-go="new">Add a job</a></div></section>`;
-  const loops = shown.length || state.closed.length ? `<section class="loops" aria-label="Quick answers">${x && shown.length ? `<h2>${open.length > 3 ? "Quick answers" : COUNT[shown.length]}</h2>` : ""}${state.closed.map(shutHTML).join("")}${shown.map(loopHTML).join("")}${open.length > 3 ? `<p class="more-loops"><a href="#jobs" data-go="jobs">${open.length - 3} more under Jobs</a></p>` : ""}${open.length ? "" : `<div class="allclear" tabindex="-1"><p><span class="hl">All caught up.</span> Go and do something else.</p></div>`}</section>` : "";
+  const loops = shown.length || state.closed.length ? `<section class="loops" aria-label="Quick answers">${x && shown.length ? `<h2>${open.length > 3 ? "Quick answers" : COUNT[shown.length]}</h2>` : ""}${state.closed.filter((c, i, l) => c.draft || c.writing || c.err || i >= l.length - 3).map(shutHTML).join("")}${shown.map(loopHTML).join("")}${open.length > 3 ? `<p class="more-loops"><a href="#jobs" data-go="jobs">${open.length - 3} more under Jobs</a></p>` : ""}${open.length ? "" : `<div class="allclear" tabindex="-1"><p><span class="hl">All caught up.</span> Go and do something else.</p></div>`}</section>` : "";
   const list = (h, xs) => (xs.length ? `<section class="easy"><h2>${h}</h2><ul>${xs.slice(0, 5).map(job1).join("")}${xs.length > 5 ? `<li><a href="#jobs" data-go="jobs">${xs.length - 5} more under Jobs</a></li>` : ""}</ul></section>` : "");
   put($("#plan"), lead + loops + list("When you have time", p.later) + list("Nothing to do on these", p.waiting));
   const ago = (d) => (new Date(localISO()) - new Date(String(d).slice(0, 10))) / 864e5, sent = all.filter((a) => a.dateApplied && ago(a.dateApplied) >= 0 && ago(a.dateApplied) < 7).length;
@@ -1339,7 +1392,7 @@ function renderPrivacy() {
     changed: () => { persist(); persistChat(); saveLabel(); renderAllData(); renderKeepAsk(); },
     exportText: () => JSON.stringify({ exported: new Date().toISOString(), app: "Career Compass " + D.version, data: { ...srv.getStore(), work: keptWork() }, card: state.card, conversation: keptChat(state.chat).map(({ role, text, at }) => ({ role, text, at })), privacy: PV.get() }, null, 2),
     download: (f, btn) => doDownload(f, btn),
-    wipe: wipeAll, confirm: confirmBox,
+    wipe: wipeAll, confirm: confirmBox, import: importBox,
   });
 }
 function saveLabel() {
@@ -1372,7 +1425,7 @@ async function wipeAll() {
   if (state.busy) state.abort?.abort(); // a running turn could write roles back afterwards
   clearTimeout(saveTimer); clearTimeout(chatTimer); state.dirty = false; state.conflict = false;
   state.loaded = false; // nothing may write while this runs
-  srv.setStore(null); state.chat = []; state.card = null; state.storedCard = null; PV.load(null); state.work = {}; dropDraft(); live = {}; state.closed = []; for (const k of ["#resumeText", "#postingText"]) $(k).value = ""; tools.forget(); job.forget(); if (cur.view === "job") go("jobs", { replace: true }); hideUndo(); state.files = { resume: [], posting: [], ivResume: [] };
+  srv.setStore(null); state.chat = []; state.card = null; state.storedCard = null; PV.load(null); state.work = {}; dropDraft(); live = {}; state.closed = []; state.picking = []; state.allOf = {}; $("#jobFind").value = ""; for (const k of ["#resumeText", "#postingText"]) $(k).value = ""; tools.forget(); job.forget(); if (cur.view === "job") go("jobs", { replace: true }); hideUndo(); state.files = { resume: [], posting: [], ivResume: [] };
   for (const k of Object.keys(state.allowAlways)) delete state.allowAlways[k];
   const left = [];
   try { localStorage.removeItem(LS); if (localStorage.getItem(LS) !== null) left.push("this browser's copy"); } catch { /* no storage here */ }
@@ -1682,19 +1735,15 @@ $("#rankBtn").onclick = () => send({ text: "Which of the roles on my board shoul
 $("#weekBtn").onclick = () => send({ cmd: "week", text: "" });
 $("#sweepBtn").onclick = () => pickAction("sweep");
 $("#icsBtn").onclick = async (e) => { const c = await srv.calendar(); if (!c.events) { $("#icsNote").textContent = "No upcoming interviews, follow-ups or offer deadlines saved yet."; return; } doDownload({ kind: "calendar", filename: "career-compass.ics" }, e.target); $("#icsNote").textContent = `${c.events} date${c.events > 1 ? "s" : ""}: open the file to add them to your calendar.`; };
-$("#exportBtn").onclick = async (e) => { const t = JSON.stringify({ ...srv.getStore(), work: keptWork() }, null, 2); try { await navigator.clipboard.writeText(t); e.target.textContent = "Copied"; } catch { textBox("Your data", "Select all and copy.", "Close", () => {}); $("#mText").value = t; } setTimeout(() => (e.target.textContent = "Copy all as JSON"), 1600); };
-$("#importBtn").onclick = () => textBox("Import", "Paste data copied with “Copy all as JSON”. It replaces what's saved now. To bring in a Career Compass card instead, use Paste a card under Your card.", "Replace with this", async (v) => {
+const importBox = () => textBox("Import", "Paste what's inside a file from “Download my data”. It replaces what's saved now. To bring in a Career Compass card instead, use Paste a card under Your card.", "Replace with this", async (v) => {
   let d; try { d = JSON.parse(v); } catch { toast("That isn't valid JSON. Nothing changed."); return; }
+  if (d?.data?.pipeline || d?.data?.career) d = d.data; // the downloaded file wraps it
   const bad = srv.validateStore(d);
   if (bad) { toast(`That isn't Career Compass data (${bad} doesn't fit). Nothing changed.`, 8000); return; }
   const prev = srv.getStore(), prevWork = state.work; clearTimeout(saveTimer);
   srv.setStore(d); state.work = loadedWork(d.work); state.dirty = true;
   if (await saveData()) { renderAllData(); toast("Imported and saved."); }
   else { srv.setStore(prev); state.work = prevWork; state.dirty = false; renderAllData(); toast("Couldn't save the import, so nothing changed.", 6000); }
-});
-$("#wipeBtn").onclick = () => confirmBox("Delete everything Career Compass has saved for you: your history, board, journal, earlier versions, card, conversation and privacy settings? This can't be undone.", "Delete everything", async () => {
-  const r = await wipeAll();
-  toast(r.left.length ? `Deleted, but a check found ${r.left.join(", ")} still stored. Try again.` : "Deleted. Checked afterwards: nothing of yours is left.", 6000);
 });
 
 // ─── Boot ───────────────────────────────────────────────────────────────────

@@ -339,6 +339,21 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 @media (max-width:600px){.lead.onjob .acts .btn{flex:0 1 auto}.steps b{font-size:15px}.bottombar .n{position:absolute;margin:-26px 0 0 44px}.track small{font-size:13px}}
 .bar a.btn{text-decoration:none}.starthint{font-weight:600}.starthint:empty{display:none}
 @media (max-width:600px){.steps>*{flex:1 1 0!important;padding-inline:6px}.track small,.steps small{font-size:13px;line-height:1.3}.track a{padding-inline:6px}.bottombar .n{margin:-26px 0 0 68px}}
+#ivMore>summary{cursor:pointer;min-height:44px;padding-top:12px;font-weight:600}#ivMore.flat>summary{display:none}
+.duo:has(>.field[hidden]){grid-template-columns:minmax(0,1fr)}#findBox{max-width:420px;margin-bottom:26px}#v-jobs.jobopen>#findBox{display:none}
+.loop .draft p.plain{font-family:var(--sans);font-size:16px}#picking h2{display:block}#picking>.acts{margin-top:14px}
+/* Round 2 review, CSS fixes. Add last. */
+.jobstep .alsohere ul{padding-left:0;margin:0}
+.record>summary{display:list-item;padding-top:14px}
+.track li{display:grid}
+.about button{min-width:36px;min-height:36px}
+#plan .loop .draft .btn{justify-self:start}
+@media (max-width:600px){
+.steps>*{flex:1 1 auto!important;padding-inline:4px}.steps small{display:none}
+.track a{padding-inline:5px}.track b{font-size:13px}
+.bottombar .n{margin:-14px 0 0 66px}
+.loop .draft .btn{flex:0 0 auto}
+}
 </style>
 </head>
 <body>
@@ -415,6 +430,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 
 <section class="view page" id="v-jobs">
   <div class="pagehead"><h1 tabindex="-1">Jobs</h1><div class="acts"><button class="btn ghost" id="rankBtn">Which first?</button><button class="btn ghost" data-act="find">Find roles</button></div></div>
+  <div id="findBox" hidden><label class="f" for="jobFind">Find a job</label><input type="text" id="jobFind" placeholder="Company or role"></div>
   <div class="pipe" id="cols"></div>
   <div id="drawer" hidden role="region" aria-labelledby="drTitle">
     <a class="crumb" href="#jobs" data-go="jobs" id="closeDr">Jobs</a>
@@ -431,7 +447,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
   <div class="pagehead"><div><h1 tabindex="-1">You</h1><p class="muted">Everything Claude writes comes from here, or from what you tell it.</p></div></div>
   <div class="hist"><div class="hist" id="hist"></div><div id="cardView"></div></div>
   <div class="alsohere"><h3>From your history</h3><ul><li><button data-act="linkedin"><b>LinkedIn headline</b><span>A headline and About from your real work</span></button></li><li><button data-act="feedback"><b>Report a problem</b><span>With your details taken out. You choose whether to send it</span></button></li></ul></div>
-  <section class="yours" aria-labelledby="dataH"><h2 id="dataH">Privacy and your data</h2><p><span id="saveLine"></span>. <span class="muted">Career Compass v__CC_VERSION__</span></p><div class="acts"><button class="btn ghost small" id="exportBtn">Copy all as JSON</button><button class="btn ghost small" id="importBtn">Import</button><button class="btn ghost small" id="wipeBtn">Delete everything</button></div><div id="privacyPanel"></div></section>
+  <section class="yours" aria-labelledby="dataH"><h2 id="dataH">Privacy and your data</h2><p><span id="saveLine"></span>. <span class="muted">Career Compass v__CC_VERSION__</span></p><div id="privacyPanel"></div></section>
 </section>
 
 <div id="toolHome" hidden>
@@ -439,13 +455,14 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
     <div class="duo">
       <div class="sheet">
         <div id="ivForm">
-          <div class="g2"><div><label class="f" for="ivRole">Role</label><input type="text" id="ivRole" placeholder="Product Operations Manager"></div>
+          <div class="g2" id="ivWho"><div><label class="f" for="ivRole">Role</label><input type="text" id="ivRole" placeholder="Product Operations Manager"></div>
           <div><label class="f" for="ivCompany">Company (optional)</label><input type="text" id="ivCompany" placeholder="Company name"></div></div>
           <label class="f" for="ivRound">Round</label><select id="ivRound"><option>Recruiter screen</option><option selected>Hiring manager</option><option>Panel</option><option>Final round</option></select>
-          <label class="f" for="ivPosting">The job posting (optional, sharper questions)</label><textarea id="ivPosting" rows="4" placeholder="Paste the posting's text."></textarea>
-          <label class="f" for="ivResumeText">Your résumé</label><textarea id="ivResumeText" rows="3" placeholder="Paste a résumé, or attach a file." aria-describedby="ivResumeNote"></textarea>
+          <details id="ivMore" class="flat" open><summary id="ivMoreName">Add the posting</summary>
+          <div id="ivPostingBox"><label class="f" for="ivPosting">The job posting (optional, sharper questions)</label><textarea id="ivPosting" rows="4" placeholder="Paste the posting's text."></textarea></div>
+          <div id="ivResumeBox"><label class="f" for="ivResumeText">Your résumé</label><textarea id="ivResumeText" rows="3" placeholder="Paste a résumé, or attach a file." aria-describedby="ivResumeNote"></textarea>
           <div class="row"><button class="btn ghost small" data-attach="ivResume">Attach a file</button><span class="muted small" id="ivResumeNote"></span></div>
-          <div id="ivResumeErr" class="fileerr" hidden></div>
+          <div id="ivResumeErr" class="fileerr" hidden></div></div></details>
           <div class="row"><button class="btn rust" id="ivStart">Start the interview</button></div>
         </div>
         <div id="ivSum" class="setsum" hidden></div>
@@ -461,7 +478,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
     <div class="duo">
       <div class="sheet">
         <div id="ofForm">
-          <div class="g2"><div><label class="f" for="ofCompany">Company and role</label><input type="text" id="ofCompany" placeholder="Company, role"></div>
+          <div class="g2"><div id="ofCompanyBox"><label class="f" for="ofCompany">Company and role</label><input type="text" id="ofCompany" placeholder="Company, role"></div>
           <div><label class="f" for="ofDeadline">Their deadline (optional)</label><input type="text" id="ofDeadline" placeholder="e.g. Friday"></div></div>
           <label class="f" for="ofOffer">The offer</label><textarea id="ofOffer" rows="3" placeholder="Base, bonus, equity, sign-on, start date: whatever they told you."></textarea>
           <div class="g2"><div><label class="f" for="ofBase">Offered base</label><input type="text" id="ofBase" inputmode="decimal" placeholder="140,000"></div>

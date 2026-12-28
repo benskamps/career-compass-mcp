@@ -309,8 +309,8 @@ window.CCPrivacy = (() => {
     <label class="small"><input type="checkbox" data-pv="redact" ${p.redact ? "checked" : ""} ${p.privateMode ? "disabled" : ""}> Leave email addresses, phone numbers and profile links out of the saved conversation and card (most formats)</label>
     <label class="small"><input type="checkbox" data-pv="privateMode" ${p.privateMode ? "checked" : ""}> Private mode: save nothing (turning it on deletes what's saved now)</label>
   </div>
-  ${always.length ? `<p class="small">This visit you chose not to be asked again before: ${esc(always.join(", ").replace(/_/g, " "))}. <button class="link small" id="pvAsk">Ask me every time again</button></p>` : `<p class="small muted">Every save to your history or board shows you exactly what will be written and waits for Allow.</p>`}
-  <div class="acts"><button class="btn ghost small" id="pvExport">Download my data</button><button class="btn ghost small" id="pvWipe">Delete everything</button></div>
+  ${always.length ? `<p class="small">This visit you chose not to be asked again before: ${esc(always.join(", ").replace(/_/g, " "))}. <button class="link small" id="pvAsk">Ask me every time again</button></p>` : `<p class="small muted">Every save Claude makes to your history or jobs shows you exactly what will be written and waits for Allow.</p>`}
+  <div class="acts"><button class="btn ghost small" id="pvExport">Download my data</button><button class="btn ghost small" id="pvImport">Import</button><button class="btn ghost small" id="pvWipe">Delete everything</button></div>
   <p class="small" id="pvNote" role="status"></p>
   <p class="small muted">This is Career Compass ${esc(ctx.version || "")}. The original lives at <a href="${ORIGINAL}" target="_blank" rel="noopener noreferrer">${ORIGINAL.replace("https://", "")}</a>: check the address bar. Copies made with Make your own can be changed by whoever made them. Career Compass only ever asks to read mail and calendar; a page that asks to send or delete isn't the original. Like any app here, its maker can publish new versions of its code.</p>
 </section>`;
@@ -318,7 +318,7 @@ window.CCPrivacy = (() => {
       const k = b.dataset.pv;
       if (k === "privateMode" && b.checked) {
         b.checked = false;
-        ctx.confirm("Turn on private mode? Everything saved now (history, board, journal, card, conversation) is deleted, and nothing new is saved while it's on. This can't be undone.", "Delete and turn on", async () => {
+        ctx.confirm("Turn on private mode? Everything saved now (history, jobs, journal, card, conversation) is deleted, and nothing new is saved while it's on. This can't be undone.", "Delete and turn on", async () => {
           const r = await ctx.wipe(); set({ privateMode: true }); ctx.changed(); note(r, el, "Private mode is on, and only that setting is saved.");
         });
         return;
@@ -334,7 +334,8 @@ window.CCPrivacy = (() => {
     });
     const ask = el.querySelector("#pvAsk"); if (ask) ask.onclick = () => { for (const k of Object.keys(ctx.allowAlways)) delete ctx.allowAlways[k]; ctx.changed(); };
     el.querySelector("#pvExport").onclick = (e) => ctx.download({ kind: "json", filename: "career-compass-my-data.json", content: ctx.exportText() }, e.target);
-    el.querySelector("#pvWipe").onclick = () => ctx.confirm("Delete everything Career Compass has saved for you: your history, board, journal, earlier versions, card, conversation and these settings? This can't be undone.", "Delete everything", async () => {
+    el.querySelector("#pvImport").onclick = () => ctx.import();
+    el.querySelector("#pvWipe").onclick = () => ctx.confirm("Delete everything Career Compass has saved for you: your history, jobs, journal, earlier versions, card, conversation and these settings? This can't be undone.", "Delete everything", async () => {
       const r = await ctx.wipe(); ctx.changed(); note(r, el, "Deleted.");
     });
   }

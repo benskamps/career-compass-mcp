@@ -11,6 +11,7 @@ const at = {};      // the step the person opened, per job, for this visit
 const running = {}; // per job: { ctl, msg, what: "fit" | "cv" }
 const failed = {};  // per job: [what happened, next step]
 const drafts = {};  // per job: text typed in the boxes but not used yet
+const boxed = {}; // sent jobs whose person asked to write a résumé anyway
 let resume = "";    // a résumé pasted in this visit: asked for once, never saved
 let fresh = "";     // the job whose verdict just landed: its proof is marked once
 let gen = 0;
@@ -70,7 +71,9 @@ function panel(a) {
     const more = also([["letter", "Cover letter", "Short, built from two things you really did"], ["answer", "Application questions", "Paste the form's questions and get answers that fit"]]);
     if (run) return thinking(id);
     if (w.cv) return `${trouble(id)}${T.cvs.html(w.cv, { company: a.company, arrive: !!w.fit && T.surefire(T.readFit(w.fit)), url: httpsUrl(a.postingUrl) })}${more}`;
-    return `<h2>${a.status === "discovered" ? "Your résumé for this job" : "No résumé written here yet"}</h2><p>Claude rewords your real history toward this posting and marks every line that answers a must-have. Nothing is invented${w.fit ? "." : ", and your fit is checked first so the marks mean something."}</p>${asks(a)}${trouble(id)}<div class="acts"><button class="btn go" data-j="write">${w.fit ? "Write my résumé" : "Check my fit and write it"}</button></div>${more}`;
+    // Already sent: say so first, and don't ask for anything.
+    if (a.status !== "discovered" && !boxed[id] && !failed[id]) return `<h2>${a.dateApplied ? `Sent ${esc(A.fmtDate(a.dateApplied))}.` : "Already sent."}</h2><p>${a.tailoredResumeVersion ? `You sent ${esc(a.tailoredResumeVersion)}.` : "The résumé you used isn't saved here."}</p><div class="acts"><button class="link" data-j="boxes">Write a résumé for it anyway</button></div>${more}`;
+    return `<h2>Your résumé for this job</h2><p>Claude rewords your real history toward this posting and marks every line that answers a must-have. Nothing is invented${w.fit ? "." : ", and your fit is checked first so the marks mean something."}</p>${asks(a)}${trouble(id)}<div class="acts"><button class="btn go" data-j="write">${w.fit ? "Write my résumé" : "Check my fit and write it"}</button></div>${more}`;
   }
   if (s === "interview") {
     const rounds = a.interviewRounds || [], gaps = w.fit ? T.readFit(w.fit).gs : [];
@@ -139,6 +142,7 @@ function click(e, id) {
   if (j === "stop") running[id]?.ctl.abort();
   if (j === "fit" || q === "recheck") run(a, "fit");
   if (j === "write") run(a, "resume");
+  if (j === "boxes") { boxed[id] = true; if (!asks(a).trim()) return run(a, "resume"), true; draw(id); ($("#jobStep textarea") || $("#jobStep .btn"))?.focus({ preventScroll: true }); }
   if (j === "see") { move(id, "apply"); focusResult(id); window.scrollTo({ top: 0 }); }
   if (q === "talk") A.talkFit({ resume, posting: posting(a), check: T.fitText(T.readFit(work(id).fit)) });
   if (q === "save") A.saveHistory(resume);
@@ -148,9 +152,9 @@ function click(e, id) {
 }
 /** A draft was kept: what was typed or is still running goes on under its new id. */
 function rename(from, to) { for (const o of [at, failed, drafts]) if (o[from]) { o[to] = o[from]; delete o[from]; } if (running[from]) { running[to] = running[from]; delete running[from]; running[to].to(to); } if (fresh === from) fresh = to; }
-function drop(id) { running[id]?.ctl.abort(); for (const o of [at, failed, drafts]) delete o[id]; }
-function forget() { gen++; resume = ""; fresh = ""; for (const o of [at, failed, drafts]) for (const k of Object.keys(o)) delete o[k]; for (const k of Object.keys(running)) { running[k].ctl.abort(); delete running[k]; } }
+function drop(id) { running[id]?.ctl.abort(); for (const o of [at, failed, drafts, boxed]) delete o[id]; }
+function forget() { gen++; resume = ""; fresh = ""; for (const o of [at, failed, drafts, boxed]) for (const k of Object.keys(o)) delete o[k]; for (const k of Object.keys(running)) { running[k].ctl.abort(); delete running[k]; } }
 /** For the practice interview: this job's posting, résumé and gaps. */
-const forTool = (a) => ({ role: a.role, company: a.company, posting: posting(a), resume: T.hasSaved() ? "" : resume, gaps: work(a.id).fit ? T.readFit(work(a.id).fit).gs : [] });
+const forTool = (a) => ({ saved: a.id !== "draft", role: a.role, company: a.company, posting: posting(a), resume: T.hasSaved() ? "" : resume, gaps: work(a.id).fit ? T.readFit(work(a.id).fit).gs : [] });
 return { STEPS, draw, show, run, click, rename, drop, forget, labels, blank, facts, stepOf, forTool, busy: (id) => !!running[id] };
 };

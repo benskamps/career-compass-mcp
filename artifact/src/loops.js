@@ -6,6 +6,7 @@
 // interview, 30 before calling it quiet), so the page and the conversation never disagree.
 (function (root) {
 const DAY = 864e5;
+const STALE = "quiet-jobs"; // stands in for a job id on the one question about all of them
 const CLOSED = ["rejected", "withdrawn", "ghosted"];
 /** The pipeline: five groups over the ten saved stages, which stay as they are. */
 const PHASES = [["consider", "Deciding", ["discovered"]], ["applied", "Applied", ["applied"]], ["interview", "Talking", ["screening", "interviewing"]], ["decide", "Offer", ["offer", "negotiating"]], ["done", "Closed", ["accepted", ...CLOSED]]];
@@ -75,7 +76,7 @@ function step(a, facts = {}, now = new Date()) {
   // Only the last round logged can take an outcome, so only it is asked about.
   const last = rounds.at(-1), ld = last ? until(last.date, now) : NaN;
   if (ld < 0 && !last.outcome && !facts.debriefed && !waiting) return s("loop", ld >= -2 ? 85 : 62, `How did the ${co} interview go?`, `It was ${inDays(ld)}.${ld >= -2 ? " A thank-you today still lands." : ""}`, [go("Tell Claude about it", "debrief"), set("I'm through", { status: "interviewing", roundOutcome: "Moved to the next round" }, `Through at ${co}. Add the next date when you have it.`), no({ roundOutcome: "Didn't move forward" }), set("Still waiting", week, `Noted. ${back(week)}`)]);
-  if (quiet >= 30 && !waiting) return s("loop", 45, `Still in it with ${co}?`, `It's been quiet for ${quiet} days.`, [{ ...nudge, label: "One last try" }, set("Close it", { status: "ghosted" }, `${co} is closed. One less thing to carry.`), replied]);
+  if (quiet >= 30 && !waiting) return { ...s("loop", 45, `Still in it with ${co}?`, `It's been quiet for ${quiet} days.`, [{ ...nudge, label: "One last try" }, set("Close it", { status: "ghosted" }, `${co} is closed. One less thing to carry.`), replied]), stale: true };
   const limit = a.status === "screening" ? 5 : 7;
   if (due <= 0 || (quiet >= limit && !waiting)) return s("loop", due <= 0 ? 80 + Math.min(-due, 7) : 57, `Heard anything from ${co}?`, quiet ? `It's been quiet for ${plural(quiet)}.` : "You planned to check today.", [replied, nudge, no()]);
   return s("wait", 5, "Nothing to do yet.", `${a.status === "applied" ? `You applied ${quiet ? inDays(-quiet) : "today"}. ` : ""}${back({ followUpDue: waiting ? a.followUpDue : workday(now, Math.max(1, limit - quiet)) })}`, []);
@@ -88,10 +89,14 @@ const plural = (n) => `${n} day${n === 1 ? "" : "s"}`;
 function plan(apps, factsOf = () => ({}), now = new Date()) {
   const bonus = { high: 3, low: -3 };
   const all = apps.map((a) => { const x = step(a, factsOf(a), now); return x && { ...x, app: a, score: x.score + (bonus[a.priority] || 0) }; }).filter(Boolean).sort((x, y) => y.score - x.score);
-  const of = (k) => all.filter((x) => x.kind === k), next = of("next"), loops = of("loop");
+  const of = (k) => all.filter((x) => x.kind === k), next = of("next"), stale = all.filter((x) => x.stale), many = stale.length >= 3;
+  // Three or more jobs quiet for a month are one question, not a pile of them.
+  const loops = of("loop").filter((x) => !many || !x.stale);
+  if (many) loops.splice(2, 0, { // early enough to be seen: one press clears the most
+     id: STALE, ids: stale.map((x) => x.id), kind: "loop", score: 45, title: `Close the ${stale.length} jobs that have been quiet for a month?`, why: "They stay under Jobs, and you can reopen any of them.", acts: [go("Close them", "closeAll"), go("Let me pick", "pick")] });
   const lead = next[0] && (next[0].score >= 60 || !loops.length) ? next[0] : null;
   return { lead, loops, later: next.filter((x) => x !== lead), waiting: of("wait") };
 }
-const api = { PHASES, phaseOf, step, plan, quietFor, workday, dayName };
+const api = { PHASES, STALE, phaseOf, step, plan, quietFor, workday, dayName };
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.CCLoops = api;
 })(typeof window !== "undefined" ? window : globalThis);

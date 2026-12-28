@@ -92,7 +92,7 @@ async function first(b, name, ctx) {
   ok(await p.locator(".doors a:visible").count() === 3 && await wide(p) <= 0, t("three ways in")); await shot(p, name + "-doors"); ok(await p.locator("button:visible, a:visible, textarea:visible").count() <= 14, t("few controls on the first screen: " + await p.locator("button:visible, a:visible, textarea:visible").count()));
   await p.click('.doors [data-start="offer"]'); ok(await p.isVisible("#ofForm") && await h1(p) === "Your offer" && /Not saved yet/.test(await p.innerText("#jobNow")), t("an offer opens the call, as a draft")); await shot(p, name + "-draft-offer"); ok(await wide(p) <= 0, t("draft fits"));
   await p.fill("#ofCompany", "Lumen, PM"); await p.fill("#ofBase", "120,000"); ok(!(await saved(p)), t("nothing is saved while it's a draft"));
-  await p.click('[data-draft="keep"]'); const v = await saved(p), a = v.pipeline.applications[0]; ok(a.company === "Lumen" && a.role === "PM" && a.status === "offer" && a.offer.baseSalary === 120000 && await p.inputValue("#ofBase") === "120,000", t("keeping it saves the job and leaves the form as it was"));
+  await p.click('[data-draft="keep"]'); ok(await p.evaluate(() => !!document.activeElement.closest("#jobNow")), t("focus moves to the next step")); const v = await saved(p), a = v.pipeline.applications[0]; ok(a.company === "Lumen" && a.role === "PM" && a.status === "offer" && a.offer.baseSalary === 120000 && await p.inputValue("#ofBase") === "120,000", t("keeping it saves the job and leaves the form as it was"));
   await p.click("#undoBtn"); await p.waitForTimeout(300); ok(!(await saved(p)).pipeline.applications.length && /Not saved yet/.test(await p.innerText("#jobNow")), t("Undo makes it a draft again")); await p.click('[data-draft="drop"]'); ok(await p.isVisible(".doors"), t("Discard returns to the start"));
   await p.click(".doors a >> nth=0"); ok(await p.isVisible("#resumeText"), t("the first job asks for the résumé")); await p.click("#checkFit"); ok(/posting first/.test(await p.innerText("#startHint")), t("says what's missing")); await shot(p, name + "-new");
   await p.fill("#postingText", "Fernway needs a Head of Ops. ".repeat(8)); await p.fill("#resumeText", "Sam Doe, Director, MedFlow, 2020. Ran 14 systems."); await p.click("#checkFit"); await p.waitForSelector("#jobStep .vword"); await p.waitForSelector('[data-j="see"]');
@@ -101,9 +101,41 @@ async function first(b, name, ctx) {
   await p.click('[data-step="fit"]'); ok(await p.isVisible('[data-q="save"]'), t("offers to save the history so it's asked once")); await nav(p, "today"); ok(/Did your Fernway résumé go out/.test(await p.innerText("#plan")), t("Today asks whether it went out"));
   ok(!p.errs.length, t("no errors " + p.errs.join(" | "))); await p.context().close();
 }
+// A long search: 45 jobs, twenty of them quiet for a month.
+const MANY = [...JOBS, ...Array.from({ length: 45 }, (_, i) => J("m" + i, "Company " + i, "Manager " + i, i < 20 ? "applied" : i < 32 ? "applied" : "discovered", i < 20 ? { dateApplied: day(-40 - i), dateDiscovered: day(-50), dateStatusChanged: day(-40 - i) + "T12:00:00Z" } : i < 32 ? { dateApplied: day(-9), dateStatusChanged: day(-9) + "T12:00:00Z" } : {}))];
+async function many(b, name, ctx) {
+  const p = await open(b, ctx, { seed: SEED(MANY) }), t = (m) => `${name}: ${m}`, left = async () => (await saved(p)).pipeline.applications.filter((a) => a.status === "ghosted").length;
+  const badge = await p.locator("[data-count]:visible").first().innerText(); ok(+badge <= 4 && await p.locator("#plan .loop").count() <= 3, t("the badge counts what Today shows: " + badge)); await shot(p, name + "-today");
+  await nav(p, "jobs"); const tall = await p.evaluate(() => document.documentElement.scrollHeight); ok(await p.locator("#cols section .row").count() <= 17 && await wide(p) <= 0, t(`long groups are cut (${tall}px)`)); await shot(p, name + "-jobs");
+  await p.fill("#jobFind", "manager 31"); ok(await p.locator("#cols .row").count() === 1, t("find narrows the list")); await p.fill("#jobFind", "zzz"); ok(/No job matches/.test(await p.innerText("#cols")), t("and says when nothing matches")); await p.fill("#jobFind", "");
+  await p.locator("[data-all]").first().click(); ok(await p.evaluate(() => !!document.activeElement?.dataset.app) && await p.locator("#cols section .row").count() > 17, t("Show all opens the group and moves on to the first new one"));
+  // The month-quiet question is on Today even with a dozen others waiting.
+  await nav(p, "today");
+  const q = p.locator('#plan .loop[data-of="quiet-jobs"]'); ok(/Close the 20 jobs that have been quiet/.test(await q.innerText()), t("quiet jobs are one question")); await shot(p, name + "-quiet");
+  await q.getByText("Let me pick").click(); ok(await p.locator("#picking .loop").count() === 20 && await hash(p) === "#jobs", t("picking lists each one"));
+  await p.locator("#picking .loop").first().getByText("Close it").click(); ok(await left() === 1 && await p.evaluate(() => !!document.activeElement.closest("#picking")), t("each can be closed on its own")); await p.click("[data-picked]"); ok(await p.locator("#picking").count() === 0, t("Done puts the list back"));
+  await nav(p, "today"); await q.getByText("Close them").click(); ok(await left() === 20 && /19 quiet jobs closed/.test(await p.innerText("#plan")), t("all closed at once")); await p.click("#undoBtn"); ok(await left() === 1, t("one Undo brings them all back"));
+  ok(!p.errs.length, t("no errors " + p.errs.join(" | "))); await p.context().close();
+}
+/** The designer's review: what a saved job already knows isn't asked again. */
+async function known(b, name, ctx) {
+  const p = await open(b, ctx, { seed: SEED(), hash: "#job/c3/apply" }), t = (m) => `${name}: ${m}`;
+  ok(/^Sent /.test(await p.innerText("#jobStep h2")) && await p.locator("#jobStep textarea").count() === 0, t("a sent job leads with when it went out")); await shot(p, name + "-sent");
+  await p.click('[data-j="boxes"]'); await p.waitForSelector("#jobStep .paper"); ok(true, t("with the posting and history saved, writing one anyway is one press"));
+  await nav(p, "jobs"); await p.click('#cols [data-app="d4"]'); await p.click('[data-j="boxes"]'); ok(await p.isVisible("#jPosting") && !(await p.isVisible("#jResume")) && await p.evaluate(() => document.activeElement.id) === "jPosting", t("otherwise it asks only for what's missing")); await nav(p, "jobs"); await p.click('#cols [data-app="c3"]');
+  await p.locator("#askBtn:visible, #askTab:visible").first().click(); ok(/about this job/.test(await p.innerText("#askEmpty")) && /Cover letter/.test(await p.innerText("#minichips")), t("Ask fits the job and the step")); await p.click("#clearAbout"); ok(/about your search/.test(await p.innerText("#askEmpty")), t("and goes back when the job is taken off")); await p.click("#askClose"); await p.waitForTimeout(150);
+  await p.evaluate(() => { window.__failNext = "invalid_json"; }); await p.locator("#jobNow").getByText("Nothing yet").click(); await p.waitForSelector('#jobNow [data-nudge="again"]'); ok(/Harbor Health follow-up didn't get written/.test(await p.innerText("#jobNow")) && !/here's a follow-up/.test(await p.innerText("#jobNow")), t("a failed follow-up says so")); await shot(p, name + "-nofollowup");
+  await p.click('#jobNow [data-nudge="again"]'); await p.waitForSelector('#jobNow [data-nudge="copy"]'); ok(/Is there anything more/.test(await p.innerText("#jobNow")), t("Try again writes it"));
+  await nav(p, "jobs"); await p.click('#cols [data-app="b2"]'); await p.click('#jobStep [data-q="practice"]'); ok(await p.isHidden("#ivRole") && await p.isHidden("#ivField") && await p.isHidden("#ivPosting"), t("practice asks nothing the job knows, and shows no sample")); ok(await p.evaluate(() => document.querySelector("#ivStart").getBoundingClientRect().bottom <= innerHeight), t("Start is on screen")); await shot(p, name + "-practice", false);
+  await p.click("#ivMore summary"); ok(await p.isVisible("#ivPosting") && await p.isHidden("#ivResumeText"), t("only the missing posting is offered"));
+  await p.locator("#askBtn:visible, #askTab:visible").first().click(); ok(!/Cover letter/.test(await p.innerText("#minichips")) && /Thank-you/.test(await p.innerText("#minichips")), t("the interview step has its own suggestions")); await p.click("#askClose"); await p.waitForTimeout(150);
+  await nav(p, "jobs"); await p.click('#cols [data-app="a1"]'); ok(await p.locator("#jobNow").getByText("Weigh the offer").count() === 0 && await wide(p) <= 0, t("the offer page offers each thing once")); await shot(p, name + "-offer"); await p.click('#jobStep [data-q="offer"]'); ok(await p.isHidden("#ofCompany") && await p.isHidden("#ofField") && await p.isVisible("#ofAsk"), t("the call asks only what's missing"));
+  await nav(p, "you"); ok(await p.getByText("Delete everything", { exact: true }).count() === 1, t("one Delete everything"));
+  ok(!p.errs.length, t("no errors " + p.errs.join(" | "))); await p.context().close();
+}
 (async () => {
   const b = await chromium.launch(); const run = (n, f) => f().catch((e) => ok(false, `${n} crashed: ${String(e.message).split("\n").slice(0, 4).join(" ")}`));
   const D = { viewport: { width: 1280, height: 900 } }, P = { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true, colorScheme: "dark" };
-  await Promise.all([run("today", () => today(b, "today", D)), run("phone today", () => today(b, "ptoday", P)), run("wide", () => places(b, "wide", D)), run("phone", () => places(b, "phone", P)), run("record", () => record(b)), run("first", () => first(b, "first", D)), run("phone first", () => first(b, "pfirst", P))]);
+  await Promise.all([run("today", () => today(b, "today", D)), run("phone today", () => today(b, "ptoday", P)), run("wide", () => places(b, "wide", D)), run("phone", () => places(b, "phone", P)), run("record", () => record(b)), run("first", () => first(b, "first", D)), run("phone first", () => first(b, "pfirst", P)), run("many", () => many(b, "many", D)), run("phone many", () => many(b, "pmany", P)), run("known", () => known(b, "known", D)), run("phone known", () => known(b, "pknown", P))]);
   await b.close();
 })();

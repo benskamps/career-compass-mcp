@@ -221,6 +221,7 @@ ${AFTER}`, signal);
 // ─── 2. Mock interview ──────────────────────────────────────────────────────
 const MAX = 5;
 // gen goes up on every new session or Start over, so a late reply from an old one is dropped.
+let realOffer = false; // the call was opened from a saved job
 const I = { setup: null, turns: [], n: 0, cur: null, phase: "sample", wrap: null, gen: 0, ctl: null, busy: false };
 const IV_SAMPLE = {
   setup: { role: "Director of Operations", round: "Hiring manager" },
@@ -240,8 +241,10 @@ function fbHTML(fb) {
 function renderIv() {
   A.dict.stop();
   const field = $("#ivField");
+  field.hidden = false;
   if (I.phase === "sample") {
     const x = IV_SAMPLE;
+    if ((field.hidden = !!picked?.saved)) return; // a real job shows no made-up session
     field.innerHTML = `<p class="ftag">Sample: Alex Rivera is made up</p>${pips(1)}<div class="qcard"><p class="who">Interviewer · ${esc(x.setup.round)} · ${esc(x.setup.role)}</p><p class="qtext">${esc(x.q)}</p></div>
       <div class="fcard"><p class="muted small">Alex answered:</p><p>${esc(x.a)}</p>${fbHTML(x.fb)}</div>`;
     return;
@@ -284,7 +287,7 @@ function renderIvLog() {
   $("#ivLog").innerHTML = I.turns.filter((t) => t.fb || t.skipped).map((t) => `<details><summary>${t.followup ? "Follow-up" : "Question"}: ${esc(t.q)}</summary><p class="muted">${esc(t.skipped ? "Skipped" : t.a)}</p>${t.fb ? fbHTML(t.fb) : ""}</details>`).join("");
 }
 /** Work in progress with a Stop button; nothing in the field can be pressed twice. */
-function busy(X, field, box, msg) {
+function busy(X, field, box, msg) { field.hidden = false;
   A.dict.stop(); X.busy = true;
   field.querySelectorAll("button,textarea").forEach((x) => (x.disabled = true));
   ($(box) || field).innerHTML = think(msg);
@@ -461,8 +464,10 @@ function clock() { clearInterval(timer); timer = setInterval(() => { const el = 
 function renderOf() {
   A.dict.stop();
   const field = $("#ofField");
+  field.hidden = false;
   if (O.phase === "sample") {
     const x = OF_SAMPLE;
+    if ((field.hidden = realOffer)) return;
     field.innerHTML = `<p class="ftag">Sample: Alex Rivera and Northwind Care are made up</p><div class="qcard"><p class="who">Practice call · ${esc(x.setup.company)}</p>${bars(x.setup.base, x.setup.ask)}<p class="who">Recruiter</p><p class="qtext">${esc(x.r1)}</p></div>
       <div class="fcard"><p class="muted small">Alex said:</p><p>${esc(x.a1)}</p>${coachHTML(x.coach)}</div>`;
     return;
@@ -590,12 +595,17 @@ let picked = null; // the job the interview was opened for, with its own résum�
 const splitJob = (t) => { const i = t.indexOf(","); return i < 0 ? { company: t.trim(), role: "" } : { company: t.slice(0, i).trim(), role: t.slice(i + 1).trim() }; };
 const hush = () => { A.dict.stop(); stopVoice(); };
 function openInterview(j) {
-  resetIv(); picked = j;
+  picked = j; resetIv();
   for (const [id, v] of [["#ivRole", j.role], ["#ivCompany", j.company], ["#ivPosting", j.posting], ["#ivResumeText", ""]]) $(id).value = v || "";
+  // A saved job already knows its role and company; only what's missing is asked for, and only on request.
+  const needP = !j.saved || !j.posting, needR = !j.saved || !(j.resume || hasSaved()), more = $("#ivMore");
+  $("#ivWho").hidden = j.saved; $("#ivPostingBox").hidden = !needP; $("#ivResumeBox").hidden = !needR;
+  more.hidden = !needP && !needR; more.open = !j.saved; more.classList.toggle("flat", !j.saved);
+  $("#ivMoreName").textContent = `Add the ${[needP && "posting", needR && "your résumé"].filter(Boolean).join(" and ")} for sharper questions`.replace("the your", "your");
   render();
 }
 function openOffer(a) {
-  resetOf(); const o = a.offer || {};
+  realOffer = a.id !== "draft"; resetOf(); const o = a.offer || {}; $("#ofCompanyBox").hidden = realOffer;
   $("#ofCompany").value = [a.company, a.role].filter(Boolean).join(", "); $("#ofDeadline").value = o.expiresDate || "";
   $("#ofBase").value = o.baseSalary || ""; $("#ofAsk").value = "";
   const cur = o.currency && o.currency !== "USD" ? ` ${o.currency}` : "";
@@ -609,7 +619,7 @@ function render() {
 }
 /** After Delete everything: nothing typed, asked or answered here stays, and late replies are dropped. */
 function forget() {
-  picked = null; resetIv(); resetOf();
+  picked = null; realOffer = false; resetIv(); resetOf();
   for (const id of ["#ivRole", "#ivCompany", "#ivPosting", "#ivResumeText", "#ofCompany", "#ofDeadline", "#ofOffer", "#ofBase", "#ofAsk", "#ofWhy", "#ofElse"]) $(id).value = "";
   render();
 }

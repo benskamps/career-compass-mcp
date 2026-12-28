@@ -12,6 +12,10 @@ const T = [
   ["a long shot can be let go", () => assert.equal(at({}, { fit: "long shot" }).acts[1].args.status, "withdrawn")],
   ["a held line comes before applying", () => assert.match(at({}, { fit: "strong", cv: "check" }).title, /Check one line/)],
   ["résumé ready: asks if they applied, dates it, sets a workday follow-up, keeps the file name", () => assert.deepEqual(at({}, { fit: "strong", cv: "ready", file: "r.docx" }).acts[0].args, { status: "applied", dateApplied: day(0), followUpDue: day(7), tailoredResumeVersion: "r.docx" })],
+  ["three quiet months are one question, near the top; two stay separate", () => {
+    const old = (n) => Array.from({ length: n }, (_, i) => app({ id: "q" + i, status: "applied", dateApplied: day(-40), dateDiscovered: day(-40), dateUpdated: day(-40) })), week = Array.from({ length: 5 }, (_, i) => app({ id: "w" + i, status: "applied", dateApplied: day(-9), dateDiscovered: day(-9), dateUpdated: day(-9) }));
+    const three = L.plan([...week, ...old(3)], undefined, now).loops; assert.equal(three.length, 6); assert.deepEqual([three[2].id, three[2].ids.length], [L.STALE, 3]);
+    assert.equal(L.plan(old(2), undefined, now).loops.length, 2); }],
   ["just applied: nothing to do", () => assert.equal(at({ status: "applied", dateApplied: day(-2) }).kind, "wait")],
   ["a week of silence: asks if they replied; nothing yet drafts a follow-up and moves the date", () => { const x = at({ status: "applied", dateApplied: day(-7) }); assert.match(x.title, /Heard anything/); assert.equal(x.acts[1].draft, true); assert.equal(x.acts[1].args.followUpDue, day(7)); }],
   ["a future follow-up date means wait", () => assert.equal(at({ status: "applied", dateApplied: day(-12), followUpDue: day(3) }).kind, "wait")],

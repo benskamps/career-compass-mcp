@@ -66,7 +66,7 @@ async function journey(b, name, ctx) {
   await step(p, "fit"); ok(await p.isVisible("#jobStep .vword"), t("the verdict is still there"));
   await p.click('[data-q="talk"]'); await p.waitForTimeout(600); const inp = await p.evaluate(() => JSON.stringify(window.__inputs.at(-1))); ok(await p.isVisible("#thread .msg.bot") && /quick check on this job/.test(inp) && /47 days to 11/.test(inp), t("talk it through carries the check into Ask")); await shot(p, name + "-ask", false);
   await p.click("#askClose"); await p.waitForTimeout(150); ok(await p.isVisible("#jobStep .vword"), t("closing Ask leaves the job where it was"));
-  await place(p, "you"); await p.click("#wipeBtn"); await p.click("#mYes"); await p.waitForTimeout(700); await p.locator('header [data-go="new"]:visible').first().click();
+  await place(p, "you"); await p.click("#pvWipe"); await p.click("#mYes"); await p.waitForTimeout(700); await p.locator('header [data-go="new"]:visible').first().click();
   ok(await p.inputValue("#resumeText") === "" && await p.inputValue("#postingText") === "" && await p.evaluate(() => window.__docs.size) === 0, t("Delete everything clears the tools too"));
   ok(!p.errs.length, t("no errors " + p.errs.join(" | "))); await p.context().close();
 }
@@ -78,7 +78,7 @@ async function injection(b) {
   ok(!(await bad()), "injection: fit result is inert");
   await p.click('[data-draft="keep"]'); await place(p, "today"); await p.waitForTimeout(200); ok(!(await bad()), "injection: Today is inert"); await place(p, "jobs"); ok(!(await bad()), "injection: Jobs is inert"); await p.click("#cols [data-app]");
   await step(p, "interview"); await p.click('[data-q="practice"]'); await p.click("#ivStart"); await p.waitForSelector("#ivAnswer"); await p.fill("#ivAnswer", EVIL); await p.click('[data-i="send"]'); await p.waitForSelector("#ivFb .checks"); await p.click('[data-i="end"]'); await p.waitForSelector('[data-i="copy"]'); ok(!(await bad()), "injection: interview is inert");
-  await step(p, "offer"); await p.click('[data-q="offer"]'); await p.fill("#ofOffer", EVIL); await p.fill("#ofCompany", EVIL); await p.click("#ofStart"); await p.waitForSelector("#ofReply"); await p.fill("#ofReply", EVIL); await p.click('[data-o="say"]'); await p.waitForSelector("#ofFb .tight"); await p.click('[data-o="end"]'); await p.waitForSelector("#ofField .script"); ok(!(await bad()), "injection: offer call is inert");
+  await step(p, "offer"); await p.click('[data-q="offer"]'); await p.fill("#ofOffer", EVIL); await p.click("#ofStart"); await p.waitForSelector("#ofReply"); await p.fill("#ofReply", EVIL); await p.click('[data-o="say"]'); await p.waitForSelector("#ofFb .tight"); await p.click('[data-o="end"]'); await p.waitForSelector("#ofField .script"); ok(!(await bad()), "injection: offer call is inert");
   // Start over drops a reply that arrives late; Stop returns to the form.
   await step(p, "interview"); ok(await p.isVisible('[data-i="copy"]'), "a finished interview is still there after the offer call"); await p.click('[data-i="new"]'); await p.evaluate(() => { window.__jsonDelay = 500; }); await p.click("#ivStart"); await p.waitForSelector("#ivOver"); await p.click("#ivOver"); await p.waitForTimeout(800); ok(await p.isVisible("#ivForm") && !(await p.$("#ivAnswer")), "late reply after Start over is dropped");
   await p.click("#ivStart"); await p.click("#ivField [data-stop]"); await p.waitForTimeout(800); ok(await p.isVisible("#ivForm"), "Stop goes back to the form");

@@ -77,7 +77,7 @@ async function olderJob(b) {
   // Stop leaves the earlier result alone.
   await p.evaluate(() => { window.__jsonDelay = 600; }); await p.click('[data-cv="again"]'); await p.click('[data-j="stop"]'); await p.waitForSelector("#jobStep .paper"); ok(await p.locator("#jobStep .tnotice").count() === 0, "older job: Stop keeps the résumé that was there");
   // Delete everything while one is being written.
-  await p.click('[data-cv="again"]'); await place(p, "you"); ok(/With your jobs/.test(await p.innerText("#privacyPanel")), "older job: the privacy panel lists it"); await p.click("#wipeBtn"); await p.click("#mYes"); await p.waitForTimeout(1800);
+  await p.click('[data-cv="again"]'); await place(p, "you"); ok(/With your jobs/.test(await p.innerText("#privacyPanel")), "older job: the privacy panel lists it"); await p.click("#pvWipe"); await p.click("#mYes"); await p.waitForTimeout(1800);
   ok(await p.evaluate(() => window.__docs.size) === 0, "older job: a late résumé writes nothing after Delete everything"); ok(!p.errs.length, "older job: no errors " + p.errs.join(" | ")); await p.context().close();
 }
 async function hostile(b) {
