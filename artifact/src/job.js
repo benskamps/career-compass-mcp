@@ -65,7 +65,7 @@ function panel(a) {
     if (!w.fit) return `<h2>Do you fit this one?</h2><p>Claude sets the posting beside your history: an honest verdict, what your history proves, and the two gaps to fix first.</p>${asks(a)}${trouble(id)}<div class="acts"><button class="btn go" data-j="fit">Check my fit</button></div>`;
     const f = T.readFit(w.fit);
     return `${T.fitBody(f)}${asks(a)}${trouble(id)}${run ? thinking(id) : `<div class="acts">${w.cv ? `<button class="btn go" data-j="see">See my résumé</button>` : `<button class="btn${f.v === "long shot" ? "" : " go"}" data-j="write">Write my résumé</button>`}</div>`}
-      ${also([["talk", "Talk it through", "Ask why, or tell Claude what it missed"], ["recheck", "Check again", "After your history or the posting changes"], ...(T.hasSaved() || !resume ? [] : [["save", "Save my history", "So you never paste your résumé again"]])])}`;
+      ${also([["talk", "Talk it through", "Ask why, or tell Claude what it missed"], ["recheck", "Check again", "After your history or the posting changes"], ...(T.hasSaved() || !resume ? [] : [["save", "Save my history", "Claude copies it in, so you never paste it again"]])])}`;
   }
   if (s === "apply") {
     const more = also([["letter", "Cover letter", "Short, built from two things you really did"], ["answer", "Application questions", "Paste the form's questions and get answers that fit"]]);
@@ -145,7 +145,7 @@ function click(e, id) {
   if (j === "boxes") { boxed[id] = true; if (!asks(a).trim()) return run(a, "resume"), true; draw(id); ($("#jobStep textarea") || $("#jobStep .btn"))?.focus({ preventScroll: true }); }
   if (j === "see") { move(id, "apply"); focusResult(id); window.scrollTo({ top: 0 }); }
   if (q === "talk") A.talkFit({ resume, posting: posting(a), check: T.fitText(T.readFit(work(id).fit)) });
-  if (q === "save") A.saveHistory(resume);
+  if (q === "save") A.keepResume(resume, id);
   const b = e.target.closest("[data-cv]");
   if (b) T.cvClick(b, work(id).cv, a.company, (cv) => { A.setWork(id, { ...work(id), cv }); draw(id); A.changed(id); ($("#jobStep [data-cv=keep]") || $("#jobStep [data-cv=word]"))?.focus({ preventScroll: true }); }, () => run(a, "resume"));
   return !!(j || b || ["recheck", "talk", "save"].includes(q));

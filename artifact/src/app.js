@@ -17,7 +17,7 @@ const longDate = (d = new Date()) => d.toLocaleDateString("en-US", { weekday: "l
 // Node and every résumé download threw. The .ics folding now measures with TextEncoder.
 let srv = null;
 const cap = { sample: null, db: null, user: null, mcp: null, downloads: null, dictation: null };
-const state = { chat: [], card: null, work: {}, draft: null, draftWork: undefined, closed: [], picking: [], allOf: {}, notAbout: "", loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [], ivResume: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false, rev: 0, chatRev: 0, wroteData: false, wroteChat: false };
+const state = { chat: [], card: null, work: {}, draft: null, draftWork: undefined, closed: [], picking: [], allOf: {}, noticed: null, looking: null, lookErr: "", memo: null, notAbout: "", loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [], ivResume: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false, rev: 0, chatRev: 0, wroteData: false, wroteChat: false };
 const REDUCED = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const scrollMode = () => (REDUCED?.matches ? "auto" : "smooth");
 /** One polite live region for the page: the finished reply, Allow prompts, copies and saves. */
@@ -80,7 +80,7 @@ function loadedWork(w) {
   }
   return out;
 }
-function packData(s) { return { v: { work: keptWork(), career: s.career, pipeline: s.pipeline, journal: s.journal, visits: keptVisits(s.visits), backups: s.backups, card: cardToSave(), privacy: PV.get() } }; }
+function packData(s) { return { v: { work: keptWork(), ...(state.noticed?.at || state.noticed?.off ? { noticed: state.noticed } : {}), career: s.career, pipeline: s.pipeline, journal: s.journal, visits: keptVisits(s.visits), backups: s.backups, card: cardToSave(), privacy: PV.get() } }; }
 function unpackData(v) { return { career: v?.career ?? {}, pipeline: v?.pipeline, journal: v?.journal ?? [], visits: v?.visits, backups: v?.backups }; }
 function joinLegacy(p) { return { career: p.career?.v ?? {}, pipeline: p.pipeline?.v, journal: p.journal?.v ?? [], visits: p.meta?.v?.visits, backups: p.meta?.v?.backups }; }
 function setSaveState(kind, text) {
@@ -130,7 +130,7 @@ function watchAccount(col) {
 }
 function adoptData(x) {
   const v = x.exists ? x.data().v || {} : {}; state.rev = x.exists ? x.data().rev ?? 0 : 0;
-  srv.setStore(x.exists ? unpackData(v) : null); state.card = loadedCard(v.card); state.work = loadedWork(v.work); if (v.privacy) PV.load(v.privacy);
+  srv.setStore(x.exists ? unpackData(v) : null); state.card = loadedCard(v.card); state.work = loadedWork(v.work); state.noticed = v.noticed || null; if (v.privacy) PV.load(v.privacy);
   renderAllData(); if (cur.view === "job") apply(cur, { still: true });
 }
 function conflict() {
@@ -156,7 +156,7 @@ async function loadAll() {
       chat = cs.exists ? cs.data().v ?? null : null; state.chatRev = cs.exists ? cs.data().rev ?? 0 : 0;
       if (ds.exists) {
         const v = ds.data().v || {}; state.rev = ds.data().rev ?? 0;
-        data = unpackData(v); state.card = loadedCard(v.card); state.work = loadedWork(v.work); PV.load(v.privacy);
+        data = unpackData(v); state.card = loadedCard(v.card); state.work = loadedWork(v.work); state.noticed = v.noticed || null; PV.load(v.privacy);
         if (cs.exists && !v.privacy) state.legacyChat = true;
       } else {
         // Earlier builds kept one doc per section: fold them into cc-data, then remove them.
@@ -177,7 +177,7 @@ async function loadAll() {
     }
   }
   if (!state.hold && (!cap.db || !uid)) {
-    try { const raw = JSON.parse(localStorage.getItem(LS) || "null"); if (raw) { data = raw.store; chat = raw.chat; state.card = loadedCard(raw.card); state.work = loadedWork(raw.work); PV.load(raw.privacy); } } catch { /* no storage */ }
+    try { const raw = JSON.parse(localStorage.getItem(LS) || "null"); if (raw) { data = raw.store; chat = raw.chat; state.card = loadedCard(raw.card); state.work = loadedWork(raw.work); state.noticed = raw.noticed || null; PV.load(raw.privacy); } } catch { /* no storage */ }
     setSaveState("local", "Saved in this browser only");
   }
   srv.setStore(data);
@@ -234,7 +234,7 @@ function keptChat(chat) {
 }
 function localSave() {
   const priv = PV.get().privateMode;
-  const out = priv ? { privacy: PV.get() } : { store: { ...srv.getStore(), visits: keptVisits(srv.getStore().visits) }, chat: PV.savedChat(keptChat(state.chat)) || [], card: cardToSave(), work: keptWork(), privacy: PV.get() };
+  const out = priv ? { privacy: PV.get() } : { store: { ...srv.getStore(), visits: keptVisits(srv.getStore().visits) }, chat: PV.savedChat(keptChat(state.chat)) || [], card: cardToSave(), work: keptWork(), ...(state.noticed ? { noticed: state.noticed } : {}), privacy: PV.get() };
   try { localStorage.setItem(LS, JSON.stringify(out)); } catch { /* full or blocked */ }
 }
 /** The card is a copy of text already in the conversation (Claude's or the user's paste), kept beside it. */
@@ -879,8 +879,34 @@ async function talkFit({ resume, posting, check }) {
   parts.push(`The quick check on this job's page said this. Build on it, correct it where the résumé says otherwise, and don't repeat it line by line:\n${PV.untrusted("quick fit check", check)}`);
   await send({ cmd: resume ? "start" : "fit-check", text: parts.join("\n\n"), display: "Talk me through this fit check", label: "Fit check" });
 }
-/** After a check on a pasted résumé: Claude offers to save it, with the usual Allow cards. */
-const saveHistory = (resume) => send({ label: "Save my history", display: "Save my history from this résumé", text: `Save my history from this résumé, so I don't have to paste it again.\n\n${PV.untrusted("pasted résumé", resume)}` });
+// ─── Remembering a résumé ───────────────────────────────────────────────────
+function dropMemo() { state.memo?.ctl?.abort(); state.memo = null; }
+/** Copies a pasted résumé into the saved history, after the person asked for it. One press takes it out again. */
+async function keepResume(resume, id = cur.id) {
+  if (!resume || state.memo?.busy || tools.hasSaved()) return;
+  const m = (state.memo = { id, resume, busy: true, ctl: new AbortController() }), gen = state.gen; drawMemo();
+  try {
+    const { career, left } = await tools.runHistory(resume, m.ctl.signal);
+    if (gen !== state.gen || state.memo !== m) return;
+    if (tools.hasSaved()) { state.memo = null; drawMemo(); return; } // saved meanwhile, from Ask or another tab
+    const before = srv.getStore().career, put = (c) => { const st = srv.getStore(); st.career = c; srv.setStore(st); };
+    for (const [section, data] of Object.entries(career)) {
+      const r = await srv.call("save_career_section", { section, data });
+      if (r.isError) { put(before); throw { code: "invalid_json" }; }
+    }
+    m.undo = () => { put(before); persist(); state.memo = null; renderAllData(); };
+    m.done = [COUNTED(career.experience.length, "job"), COUNTED(career.experience.reduce((n, j) => n + j.achievements.length, 0), "line"), career.skills && COUNTED(career.skills.length, "skill")].filter(Boolean).join(", ").toLowerCase(); m.left = left;
+    persist(); announce("Your résumé is remembered.");
+  } catch (e) { if (gen !== state.gen || state.memo !== m) return; m.err = tools.quiet(e) ? "" : tools.errCopy(e).join(" ") || "Try again."; if (!m.err) state.memo = null; }
+  m.busy = false; m.ctl = null; if (gen === state.gen) renderAllData();
+}
+function drawMemo() {
+  const m = state.memo && cur.view === "job" && state.memo.id === cur.id ? state.memo : null;
+  put($("#jobMsg"), !m ? "" : m.busy ? `<div class="memo" role="status"><p>Copying your résumé into your history…</p></div>`
+    : m.err ? `<div class="memo"><p><b>Your résumé didn't get remembered.</b> ${esc(m.err)}</p><button class="btn ghost small" data-memo="again">Try again</button></div>`
+    : `<div class="memo"><p><b>Your résumé is remembered${PV.get().privateMode ? " until you close this page" : ""}.</b> Copied ${esc(m.done)}, word for word.${m.left ? ` ${m.left === 1 ? "One thing" : m.left + " things"} didn't match your résumé exactly, so ${m.left === 1 ? "it was" : "they were"} left out.` : ""}</p><a href="#you" data-go="you">Look it over</a><button class="link" data-memo="undo">Forget it</button></div>`);
+}
+$("#jobMsg").addEventListener("click", (e) => { const k = e.target.closest("[data-memo]")?.dataset.memo, m = state.memo; if (k === "again") { state.memo = null; keepResume(m.resume, m.id); } if (k === "undo") { m.undo(); $("#drTitle")?.focus({ preventScroll: true }); } });
 async function startFit(sample) {
   const resume = $("#resumeText").value.trim(); const posting = $("#postingText").value.trim();
   const rf = state.files.resume, pf = state.files.posting;
@@ -965,6 +991,7 @@ function apply(r, { still = false, y = 0 } = {}) {
   showAsk(r.ask); renderAllData(); renderComposerTop(); title();
   if (!still && (was.view !== r.view || was.id !== r.id)) { visibleH1()?.focus({ preventScroll: true }); window.scrollTo({ top: y }); }
   else if (!still && y) window.scrollTo({ top: y });
+  lookAcross();
 }
 const visibleH1 = () => $$(".view.on h1").find((h) => h.offsetParent !== null);
 function title() { const a = cur.view === "job" && findApp(cur.id); document.title = `${a ? a.company || "New job" : NAMES[cur.view]} · Career Compass`; }
@@ -1081,7 +1108,7 @@ function renderJobs() {
 }
 // A page left open overnight wakes up to the right day: an interview that has passed becomes a question.
 let drawnOn = localISO();
-document.addEventListener("visibilitychange", () => { if (!document.hidden && srv && drawnOn !== localISO()) { drawnOn = localISO(); renderAllData(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && srv && drawnOn !== localISO()) { drawnOn = localISO(); renderAllData(); lookAcross(); } });
 /** "Let me pick": the month-quiet jobs as their own questions, above the list, until Done. */
 function pickHTML() {
   const rows = state.picking.map((id) => { const shut = state.closed.find((c) => c.id === id), a = findApp(id), x = a && stepFor(a); return shut ? shutHTML(shut) : x?.stale ? loopHTML(x) : ""; }).join("");
@@ -1131,13 +1158,16 @@ function openApp(id, step) {
   job.show(id, step); drawTop(id); if (!wasOpen) drawRecord(id); placeTool();
 }
 const BLANK = { interview: "Your interview", offer: "Your offer" };
+/** The résumé pasted for a draft, when no history is saved yet. */
+const draftResume = () => (!state.draft || tools.hasSaved() || PV.get().privateMode ? "" : job.forTool(state.draft).resume || (live.interview === DRAFT ? $("#ivResumeText").value.trim() : ""));
 /** The buttons a step still needs: one that only opens the step you're on is left out. */
 const OPENS = { fit: "fit", resume: "apply", practice: "interview", prep: "interview", offer: "offer", weigh: "offer" };
 function drawTop(id) {
   const a = findApp(id); if (!a || $("#drawer").dataset.app !== id) return;
   const draft = id === DRAFT, on = job.stepOf(a);
   put($("#jobHead"), `<h1 id="drTitle" tabindex="-1">${esc(a.role || (job.busy(id) ? "Reading the posting" : BLANK[on] || "New job"))}</h1><p>${esc([a.company, a.location].filter(Boolean).join(", "))}${a.postingUrl && /^https:\/\//.test(a.postingUrl) ? ` · <a href="${esc(a.postingUrl)}" target="_blank" rel="noopener">Posting</a>` : ""}</p>`);
-  if (draft) { put($("#jobNow"), `<div class="kept"><p><b>Not saved yet.</b> Keep it and it stays here until you have an answer.</p><div class="acts"><button class="btn" data-draft="keep">Keep this job</button><button class="btn ghost" data-draft="drop">Discard</button></div></div>`); return; }
+  drawMemo();
+  if (draft) { const cv = draftResume(); put($("#jobNow"), `<div class="kept"><p><b>Not saved yet.</b> Keep it and it stays here until you have an answer.${cv ? " Keep your résumé too, and you never paste it again." : ""}</p><div class="acts">${cv ? `<button class="btn" data-draft="both">Keep the job and my résumé</button><button class="btn ghost" data-draft="keep">Just the job</button>` : `<button class="btn" data-draft="keep">Keep this job</button>`}<button class="btn ghost" data-draft="drop">Discard</button></div></div>`); return; }
   const shut = state.closed.find((c) => c.id === id), x = stepFor(a);
   if (shut) { put($("#jobNow"), shutHTML(shut)); return; }
   if (!x) { put($("#jobNow"), `<section class="lead onjob quiet" aria-label="Next step"><h2>Closed: ${esc(stageLabel(a.status).toLowerCase())}.</h2>${a.status === "rejected" ? `<p>A gracious reply keeps the door open.</p><div class="acts"><button class="btn ghost" data-q="rejection">Write the reply</button></div>` : ""}</section>`); return; }
@@ -1218,10 +1248,11 @@ function nameBox(company, role, then) {
   openModal(`<h3 id="mTitle">Which job is this?</h3><label class="f" for="nCo">Company</label><input type="text" id="nCo" value="${esc(company || "")}"><label class="f" for="nRole">Role</label><input type="text" id="nRole" value="${esc(role || "")}"><p class="small" id="mErr" role="alert"></p><div class="mActs"><button class="btn ghost small" id="mNo">Cancel</button><button class="btn small" id="nGo">Keep this job</button></div>`, { focus: company ? "#nRole" : "#nCo" });
   $("#nGo").onclick = () => { const c = $("#nCo").value.trim(), r = $("#nRole").value.trim(); if (!c || !r) { $("#mErr").textContent = "Add the company and the role."; (c ? $("#nRole") : $("#nCo")).focus(); return; } closeModal(); then(c, r); };
 }
-async function keepDraft(company, role) {
+async function keepDraft(company, role, withCv = false) {
   const d = state.draft, m = [d && job.stepOf(d), "interview", "offer"].find((k) => live[k] === DRAFT) || "", t = m ? tools.typedJob(m) : {}; if (!d) return;
   company ||= d.company || t.company; role ||= d.role || t.role;
-  if (!company || !role) { nameBox(company, role, keepDraft); return; }
+  if (!company || !role) { nameBox(company, role, (c, r) => keepDraft(c, r, withCv)); return; }
+  const cv = withCv ? draftResume() : "";
   const same = (a) => a.company.toLowerCase() === company.toLowerCase() && a.role.toLowerCase() === role.toLowerCase() && !CLOSED.includes(a.status);
   const twin = apps().find(same), had = new Set(apps().map((a) => a.id)), w = state.draftWork, step = job.stepOf(d);
   let id = twin?.id;
@@ -1236,9 +1267,10 @@ async function keepDraft(company, role) {
   const swap = (from, to) => { job.rename(from, to); for (const m of Object.keys(live)) if (live[m] === from) live[m] = to; };
   swap(DRAFT, id); state.draft = null; state.draftWork = undefined; state.keptAs = id; persist();
   go(`job/${id}/${step}`, { replace: true, still: true });
+  if (cv) keepResume(cv, id);
   const next = $("#jobNow h2, #jobNow h3"); if (next) { next.tabIndex = -1; next.focus({ preventScroll: true }); }
   if (twin) { toast(`${company} was already in your jobs, so this is with it now.`); return; }
-  showUndo("Kept. It's in your jobs now.", async () => { const now = state.work[id]; await srv.remove(id); delete state.work[id]; state.draft = d; state.draftWork = now; swap(id, DRAFT); persist(); go(`job/draft/${step}`, { replace: true, still: true }); });
+  showUndo("Kept. It's in your jobs now.", async () => { if (cv && state.memo?.id === id) { if (state.memo.undo) state.memo.undo(); else dropMemo(); } const now = state.work[id]; await srv.remove(id); delete state.work[id]; state.draft = d; state.draftWork = now; swap(id, DRAFT); persist(); go(`job/draft/${step}`, { replace: true, still: true }); });
 }
 function discardDraft() {
   const d = state.draft, w = state.draftWork; dropDraft(); go("today", { replace: true });
@@ -1310,7 +1342,7 @@ async function writeNudge(entry, a) {
 }
 $("#drawer").addEventListener("click", (e) => {
   const id = $("#drawer").dataset.app; if (!id) return;
-  const d = e.target.closest("[data-draft]")?.dataset.draft; if (d) { d === "keep" ? keepDraft() : discardDraft(); return; }
+  const d = e.target.closest("[data-draft]")?.dataset.draft; if (d) { d === "drop" ? discardDraft() : keepDraft("", "", d === "both"); return; }
   if (job.click(e, id)) return;
   const q = e.target.closest("[data-q]"); if (q) doFor(id, q.dataset.q);
 });
@@ -1353,6 +1385,51 @@ function addRoleForm(pre = null) {
     }
   };
 }
+// ─── What Claude notices across the jobs ────────────────────────────────────
+const LOOK_MIN = 3; // fewer jobs than this have nothing to compare
+const lookFacts = () => tools.insight.facts(apps(), workOf, tools.readFit, srv.getStore().journal);
+/**
+ * Claude reads every saved job at once. On its own at most once a day, only when something changed, and
+ * only for someone who has already used Claude here, so opening the page never brings up a surprise prompt.
+ */
+async function lookAcross(asked = false) {
+  if (!srv || !state.loaded || state.looking || apps().length < LOOK_MIN) return;
+  const n = (state.noticed = tools.insight.loaded(state.noticed)), f = lookFacts();
+  if (!asked && (cur.view !== "today" || document.hidden || n.off || PV.get().privateMode || n.sig === f.sig || (n.at && n.at.slice(0, 10) === localISO()) || !(n.at || tools.hasSaved() || Object.values(state.work).some((w) => w.fit)))) return;
+  const ctl = (state.looking = new AbortController()), gen = state.gen; state.lookErr = ""; renderPlan();
+  try {
+    const items = await tools.runNotices(f, localISO(), n.no, ctl.signal); if (gen !== state.gen || state.looking !== ctl) return;
+    state.noticed = { ...tools.insight.loaded(state.noticed), at: `${localISO()}T${new Date().toTimeString().slice(0, 5)}`, sig: f.sig, items }; persist();
+    if (asked) announce(items.length ? "Claude noticed something." : "Nothing stands out yet.");
+  } catch (e) { if (gen === state.gen && asked && !tools.quiet(e)) state.lookErr = tools.errCopy(e).join(" "); }
+  if (state.looking === ctl) state.looking = null;
+  if (gen === state.gen) renderPlan();
+}
+function noticedHTML() {
+  if (apps().length < LOOK_MIN) return "";
+  const n = tools.insight.loaded(state.noticed), wrap = (x, foot = "") => `<section class="noticed" aria-labelledby="ntH"><h2 id="ntH" tabindex="-1">What Claude notices</h2>${x}${foot}</section>`;
+  if (state.looking) return wrap(`<p class="muted" role="status">Looking across your ${apps().length} jobs…</p>`);
+  const items = n.items.map((x, i) => ({ ...x, i, jobs: x.jobs.map(findApp).filter(Boolean) })).filter((x) => x.jobs.length > 1);
+  const foot = `<p class="ntfoot">${n.at ? `<span class="muted">Looked ${CCLoops.dayName(n.at, new Date())}.</span> <button class="link" data-look="again">Look again</button>` : ""}<button class="link" data-look="${n.off ? "on" : "off"}">${n.off ? "Look on its own each day" : "Only look when I ask"}</button></p>`;
+  if (state.lookErr) return wrap(`<p>${esc(state.lookErr)}</p><div class="acts"><button class="btn ghost" data-look="again">Try again</button></div>`);
+  if (!n.at) return wrap(`<p>Claude can read all your jobs together and tell you what they have in common.</p><div class="acts"><button class="btn ghost" data-look="again">Look across my jobs</button></div>`);
+  if (!items.length) return wrap(`<p>Nothing stands out across your jobs yet. That's fine.</p>`, foot);
+  return wrap(items.map((x) => `<div class="pattern" data-notice="${x.i}"><h3>${esc(x.t)}</h3><p>${esc(x.w)}</p>${x.n ? `<p><b>Try:</b> ${esc(x.n)}</p>` : ""}
+    <p class="seen">Seen in ${x.jobs.slice(0, 4).map((a) => `<a href="#job/${esc(a.id)}" data-go="job/${esc(a.id)}">${esc(a.company)}</a>`).join(", ")}${x.jobs.length > 4 ? ` and ${x.jobs.length - 4} more` : ""}</p>
+    <div class="acts"><button class="btn ghost" data-look="talk">Work on it with Claude</button><button class="link" data-look="no">Not useful</button></div></div>`).join(""), foot);
+}
+$("#plan").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-look]")?.dataset.look; if (!k) return;
+  const n = (state.noticed = tools.insight.loaded(state.noticed)), at = +e.target.closest("[data-notice]")?.dataset.notice, x = n.items[at];
+  if (k === "again") { lookAcross(true); $("#ntH")?.focus({ preventScroll: true }); return; }
+  if (k === "talk" && x) { send({ display: `Help me with this: ${x.t}`, text: `Help me with something you noticed across my jobs. Look at those jobs first, and tell me if it doesn't hold up.\n\n${PV.untrusted("noticed across jobs", [x.t, x.w, x.n, "Jobs: " + x.jobs.map(findApp).filter(Boolean).map((a) => `${a.role} at ${a.company} (${a.id})`).join("; ")].filter(Boolean).join("\n"))}` }); return; }
+  if (k === "no" && x) {
+    const was = n; state.noticed = { ...n, items: n.items.filter((y) => y !== x), no: [...n.no, x.t].slice(-10) };
+    showUndo("Claude won't bring that up again.", () => { state.noticed = was; persist(); renderPlan(); });
+  }
+  if (k === "on" || k === "off") { state.noticed = { ...n, off: k === "off" }; if (k === "on") lookAcross(); }
+  persist(); renderPlan(); $("#ntH")?.focus({ preventScroll: true });
+});
 // ─── Today: one next step, then the questions to answer ─────────────────────
 const loopHTML = (x) => `<div class="loop" data-of="${esc(x.id)}"><div><h3>${esc(x.title)}</h3><p>${esc(x.why)}</p></div><div class="acts">${x.acts.map((c, i) => `<button class="btn ghost" data-act-n="${i}">${esc(c.label)}</button>`).join("")}</div></div>`;
 /** An answered question stays where it was and says what happens next. */
@@ -1370,7 +1447,7 @@ function renderPlan() {
     : `<section class="lead"><h1 tabindex="-1">Nothing needs you today.</h1><p>Your dates are kept here, and the next one that needs you will be the headline.</p><div class="acts"><a class="btn" href="#new" data-go="new">Add a job</a></div></section>`;
   const loops = shown.length || state.closed.length ? `<section class="loops" aria-label="Quick answers">${x && shown.length ? `<h2>${open.length > 3 ? "Quick answers" : COUNT[shown.length]}</h2>` : ""}${state.closed.filter((c, i, l) => c.draft || c.writing || c.err || i >= l.length - 3).map(shutHTML).join("")}${shown.map(loopHTML).join("")}${open.length > 3 ? `<p class="more-loops"><a href="#jobs" data-go="jobs">${open.length - 3} more under Jobs</a></p>` : ""}${open.length ? "" : `<div class="allclear" tabindex="-1"><p><span class="hl">All caught up.</span> Go and do something else.</p></div>`}</section>` : "";
   const list = (h, xs) => (xs.length ? `<section class="easy"><h2>${h}</h2><ul>${xs.slice(0, 5).map(job1).join("")}${xs.length > 5 ? `<li><a href="#jobs" data-go="jobs">${xs.length - 5} more under Jobs</a></li>` : ""}</ul></section>` : "");
-  put($("#plan"), lead + loops + list("When you have time", p.later) + list("Nothing to do on these", p.waiting));
+  put($("#plan"), lead + loops + noticedHTML() + list("When you have time", p.later) + list("Nothing to do on these", p.waiting));
   const ago = (d) => (new Date(localISO()) - new Date(String(d).slice(0, 10))) / 864e5, sent = all.filter((a) => a.dateApplied && ago(a.dateApplied) >= 0 && ago(a.dateApplied) < 7).length;
   $("#weekLine").textContent = `${sent ? COUNTED(sent, "application") : "No applications"} sent in the last 7 days.`;
 }
@@ -1386,11 +1463,11 @@ function summarize(sec, x) {
 // ─── Privacy: the panel, the keep-this-conversation ask, delete everything ──
 function renderPrivacy() {
   PV.renderPanel($("#privacyPanel"), {
-    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => cardToSave(), work: () => keptWork(), where: () => state.storage,
-    leavePrivate: () => { srv.setStore(null); state.work = {}; state.card = null; state.storedCard = null; renderAllData(); },
+    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => cardToSave(), work: () => keptWork(), noticed: () => state.noticed, where: () => state.storage,
+    leavePrivate: () => { srv.setStore(null); state.work = {}; state.noticed = null; dropMemo(); state.card = null; state.storedCard = null; renderAllData(); },
     allowAlways: state.allowAlways,
     changed: () => { persist(); persistChat(); saveLabel(); renderAllData(); renderKeepAsk(); },
-    exportText: () => JSON.stringify({ exported: new Date().toISOString(), app: "Career Compass " + D.version, data: { ...srv.getStore(), work: keptWork() }, card: state.card, conversation: keptChat(state.chat).map(({ role, text, at }) => ({ role, text, at })), privacy: PV.get() }, null, 2),
+    exportText: () => JSON.stringify({ exported: new Date().toISOString(), app: "Career Compass " + D.version, data: { ...srv.getStore(), work: keptWork(), noticed: state.noticed }, card: state.card, conversation: keptChat(state.chat).map(({ role, text, at }) => ({ role, text, at })), privacy: PV.get() }, null, 2),
     download: (f, btn) => doDownload(f, btn),
     wipe: wipeAll, confirm: confirmBox, import: importBox,
   });
@@ -1425,7 +1502,7 @@ async function wipeAll() {
   if (state.busy) state.abort?.abort(); // a running turn could write roles back afterwards
   clearTimeout(saveTimer); clearTimeout(chatTimer); state.dirty = false; state.conflict = false;
   state.loaded = false; // nothing may write while this runs
-  srv.setStore(null); state.chat = []; state.card = null; state.storedCard = null; PV.load(null); state.work = {}; dropDraft(); live = {}; state.closed = []; state.picking = []; state.allOf = {}; $("#jobFind").value = ""; for (const k of ["#resumeText", "#postingText"]) $(k).value = ""; tools.forget(); job.forget(); if (cur.view === "job") go("jobs", { replace: true }); hideUndo(); state.files = { resume: [], posting: [], ivResume: [] };
+  srv.setStore(null); state.chat = []; state.card = null; state.storedCard = null; PV.load(null); state.work = {}; dropDraft(); live = {}; state.looking?.abort(); state.looking = null; state.noticed = null; state.lookErr = ""; dropMemo(); state.closed = []; state.picking = []; state.allOf = {}; $("#jobFind").value = ""; for (const k of ["#resumeText", "#postingText"]) $(k).value = ""; tools.forget(); job.forget(); if (cur.view === "job") go("jobs", { replace: true }); hideUndo(); state.files = { resume: [], posting: [], ivResume: [] };
   for (const k of Object.keys(state.allowAlways)) delete state.allowAlways[k];
   const left = [];
   try { localStorage.removeItem(LS); if (localStorage.getItem(LS) !== null) left.push("this browser's copy"); } catch { /* no storage here */ }
@@ -1694,7 +1771,7 @@ const tools = window.CCTools({
   srv: () => srv, saved: () => { persist(); renderAllData(); }, download: (f, b) => doDownload(f, b),
 });
 const job = window.CCJob({
-  $, esc, announce, talkFit, saveHistory, fmtDate, named, app: findApp, journal: () => srv.getStore().journal, work: workOf, setWork,
+  $, esc, announce, talkFit, keepResume, fmtDate, named, app: findApp, journal: () => srv.getStore().journal, work: workOf, setWork,
   moved: (id, step) => { cur = { ...cur, step }; remember("replaceState", cur, history.state?.opened ? { opened: true } : {}); placeTool(); drawTop(id); },
   changed: () => renderAllData(),
 }, tools);

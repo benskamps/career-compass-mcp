@@ -130,6 +130,7 @@ function readFit(r) {
   return { ks, ms, gs, v, rule, counts, why: str(r.why, 300), next: str(r.next, 300), role: str(r.role, 100), company: str(r.company, 80) };
 }
 const cvs = window.CCResume({ esc, str, isObj, objs, fence, TRUTH, AFTER });
+const insight = window.CCInsight({ str, isObj, objs, fence, TRUTH, AFTER });
 const LABEL = { missing: "doesn't meet" };
 function fitText(f) {
   return [[f.role, f.company].filter(Boolean).join(" · "), `Verdict: ${f.v}. ${f.why}`, f.rule, f.counts, ...f.ks.map((k) => `Knockout, ${k.status}: ${k.req}${k.note ? ` (${k.note})` : ""}`), ...f.ms.map((m) => `${LABEL[m.status] || m.status}: ${m.req}${m.proof ? ` (${m.proof})` : ""}`), ...f.gs.map((g, i) => `Gap ${i + 1}: ${g.gap}. ${g.fix}`), f.next ? `Next: ${f.next}` : ""].filter(Boolean).join("\n");
@@ -194,6 +195,18 @@ function cvClick(b, cv, company, changed, again) {
   if (k === "word") A.download(cvs.file(cv, company), b);
   if (k === "copy") copyText(b, cvs.text(cv).replace(/^#+ /gm, ""));
   if (k === "again") again();
+}
+/** What several jobs have in common: up to three notices, each tied to the jobs that show it. */
+async function runNotices(f, today, no, signal) {
+  const r = insight.readNotices(await askJSON(await claude(), insight.noticePrompt(f, today, no), signal), f.ids, no);
+  if (!r) throw { code: "invalid_json" };
+  return r;
+}
+/** A pasted résumé as saved history, copied and checked line by line. */
+async function runHistory(resume, signal) {
+  const src = clipBytes(resume, 120000), r = insight.readHistory(await askJSON(await claude(), insight.historyPrompt(fence(src)), signal), src);
+  if (!r) throw { code: "invalid_json" };
+  return r;
 }
 /** A short follow-up for a job that's gone quiet. Text to copy: the person sends it. */
 async function runNudge(a, signal) {
@@ -624,6 +637,6 @@ function forget() {
   render();
 }
 renderIv(); renderOf();
-return { openInterview, openOffer, typedJob, hush, render, forget, runNudge, sampleFit: () => fitBody(readFit(FIT_SAMPLE), { sample: true }),
+return { openInterview, openOffer, typedJob, hush, render, forget, runNudge, runNotices, runHistory, insight, sampleFit: () => fitBody(readFit(FIT_SAMPLE), { sample: true }),
   readFit, fitBody, fitText, surefire, runFit, runCv, cvs, cvClick, errCopy, quiet, hasSaved, linkOnly: (t) => /^\s*(https?:\/\/|www\.)\S+\s*$/i.test(t) };
 };
