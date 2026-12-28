@@ -272,7 +272,7 @@ window.CCPrivacy = (() => {
     return [
       ["Your history", secs.length ? `${secs.length} section${secs.length > 1 ? "s" : ""} (${secs.map(([k]) => k).join(", ")})` : "nothing saved", size(c)],
       ["Your jobs", apps.length ? `${apps.length} job${apps.length > 1 ? "s" : ""}` : "nothing tracked", size(store?.pipeline)],
-      ["With your jobs", jobs.length ? `fit checks, résumés and postings for ${jobs.length} job${jobs.length > 1 ? "s" : ""}` : "none", size(work)],
+      ["With your jobs", jobs.length ? `fit checks, résumés, prep sheets and postings for ${jobs.length} job${jobs.length > 1 ? "s" : ""}` : "none", size(work)],
       ["What Claude noticed", noticed?.items?.length ? `${noticed.items.length} on Today` : "nothing", noticed?.items?.length ? size(noticed) : 0],
       ["Journal", (store?.journal || []).length ? `${store.journal.length} note${store.journal.length > 1 ? "s" : ""}` : "empty", size(store?.journal)],
       ["Earlier versions", backups ? `${backups} kept, so a delete or overwrite can be undone` : "none", size(store?.backups)],

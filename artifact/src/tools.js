@@ -208,6 +208,46 @@ async function runHistory(resume, signal) {
   if (!r) throw { code: "invalid_json" };
   return r;
 }
+/** A prep sheet for one job's next interview, kept with the job. */
+async function runPrep({ job, posting, resume, fit, notes, signal }) {
+  const s = await claude(), hist = clipBytes(savedResume() || resume, 100000), f = fit ? readFit(fit) : null, about = `${job.role} at ${job.company}${job.round ? `\nNext round: ${job.round}` : ""}\n${clipBytes(posting, 40000)}`;
+  const r = readPrep(await askJSON(s, `You are Career Compass. Write a prep sheet someone can read in five minutes on the morning of this interview.
+
+${TRUTH}
+- questions: the 5 they're most likely to get, for this role and round. answer: the real thing from their history to tell, as two or three short spoken sentences to "you". Name the job it comes from. If nothing in the history fits, say so and say what to be honest about.
+- lead: the one thing to get across, in one sentence.
+- gaps: at most 2, only real ones. say: an honest line to say if they press.
+- ask: 3 questions to ask them, tied to the posting. Don't state facts about the company that the posting doesn't.
+
+The JSON shape: {"lead":"","questions":[{"question":"","answer":""}],"gaps":[{"gap":"","say":""}],"ask":[""]}
+
+<job_posting>
+${fence(about)}
+</job_posting>
+
+<known_gaps>
+${fence([...(f?.gs || []).map((g) => g.gap), ...notes.map((n) => "From an earlier round: " + n)].join("\n"))}
+</known_gaps>
+
+<resume>
+${fence(hist)}
+</resume>
+
+${AFTER}`, signal));
+  if (!r) throw { code: "invalid_json" };
+  // A number in an answer that no one gave us is pointed out, never passed off as theirs.
+  const given = new Set(numsIn(hist + " " + about + " " + notes.join(" ")));
+  r.qs.forEach((q) => { const n = numsIn(q.a).find((x) => !given.has(x)); if (n) q.check = n; });
+  return r;
+}
+const numsIn = (t) => (String(t).match(/\d[\d,.]*/g) || []).map((n) => n.replace(/,/g, "").replace(/\.+$/, ""));
+/** A prep sheet in the shape the page draws, or null. Takes Claude's answer and a saved copy alike. */
+function readPrep(r) {
+  if (!isObj(r)) return null;
+  const qs = objs(r.questions || r.qs).map((q) => ({ q: str(q.question || q.q, 300), a: str(q.answer || q.a, 900), ...(typeof q.check === "string" ? { check: str(q.check, 30) } : {}) })).filter((q) => q.q && q.a).slice(0, 8);
+  if (!qs.length) return null;
+  return { lead: str(r.lead, 300), qs, gaps: objs(r.gaps).map((g) => ({ gap: str(g.gap, 200), say: str(g.say, 500) })).filter((g) => g.gap && g.say).slice(0, 3), ask: (Array.isArray(r.ask) ? r.ask : []).map((x) => str(x, 300)).filter(Boolean).slice(0, 5) };
+}
 /** A short follow-up for a job that's gone quiet. Text to copy: the person sends it. */
 async function runNudge(a, signal) {
   const s = await claude(), when = a.interviewRounds?.at(-1)?.date ? `Last interview: ${a.interviewRounds.at(-1).date}` : a.dateApplied ? `Applied: ${a.dateApplied}` : "";
@@ -637,6 +677,6 @@ function forget() {
   render();
 }
 renderIv(); renderOf();
-return { openInterview, openOffer, typedJob, hush, render, forget, runNudge, runNotices, runHistory, insight, sampleFit: () => fitBody(readFit(FIT_SAMPLE), { sample: true }),
+return { openInterview, openOffer, typedJob, hush, render, forget, runNudge, runNotices, runHistory, runPrep, readPrep, insight, sampleFit: () => fitBody(readFit(FIT_SAMPLE), { sample: true }),
   readFit, fitBody, fitText, surefire, runFit, runCv, cvs, cvClick, errCopy, quiet, hasSaved, linkOnly: (t) => /^\s*(https?:\/\/|www\.)\S+\s*$/i.test(t) };
 };

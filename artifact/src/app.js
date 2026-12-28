@@ -76,7 +76,7 @@ function loadedWork(w) {
   if (obj(w)) for (const [id, x] of Object.entries(w)) {
     if (!obj(x)) continue;
     const cv = obj(x.cv) && Array.isArray(x.cv.jobs) && x.cv.jobs.every(lines) && Array.isArray(x.cv.more) && x.cv.more.every(lines) && (!x.cv.summary || typeof x.cv.summary.t === "string") ? x.cv : undefined;
-    out[id] = { ...(typeof x.posting === "string" ? { posting: x.posting } : {}), ...(obj(x.fit) ? { fit: x.fit } : {}), ...(cv ? { cv } : {}) };
+    out[id] = { ...(typeof x.posting === "string" ? { posting: x.posting } : {}), ...(obj(x.fit) ? { fit: x.fit } : {}), ...(cv ? { cv } : {}), ...(obj(x.prep) && obj(x.prep.sheet) ? { prep: x.prep } : {}) };
   }
   return out;
 }
@@ -1296,7 +1296,7 @@ function doFor(id, what) {
     practice: () => startTool(id, "interview"), offer: () => startTool(id, "offer"),
     fit: () => { go(`job/${id}/fit`); if (!workOf(id)?.fit && can()) job.run(a, "fit"); },
     resume: () => go(`job/${id}/apply`), write: () => { go(`job/${id}/apply`); if (can()) job.run(a, "resume"); },
-    prep: () => say(`Prep me for my next interview for ${it}.`), weigh: () => say(`Help me weigh my offer for ${it}.`), letter: () => say(`Write a cover letter for ${it}.`),
+    prep: () => { go(`job/${id}/interview`); job.prep(a); }, weigh: () => say(`Help me weigh my offer for ${it}.`), letter: () => say(`Write a cover letter for ${it}.`),
     rejection: () => say(`Help me reply to the rejection for ${it}.`), wrap: () => say(`I accepted ${it}. Help me thank the people who helped and step out of anything still open.`),
     gap: () => say(`How should I handle the gaps between my history and ${it}?`), fitwhy: () => say(`Is ${it} worth applying for?`), referral: () => say(`Help me ask someone for a referral for ${it}.`),
     thanks: () => say(`Write a thank-you note for my interview for ${it}.`), negotiate: () => say(`What could I ask for in the offer for ${it}?`),
@@ -1782,7 +1782,7 @@ const tools = window.CCTools({
   srv: () => srv, saved: () => { persist(); renderAllData(); }, download: (f, b) => doDownload(f, b),
 });
 const job = window.CCJob({
-  $, esc, announce, talkFit, keepResume, fmtDate, named, app: findApp, journal: () => srv.getStore().journal, work: workOf, setWork,
+  $, esc, announce, talkFit, keepResume, showUndo, fmtDate, named, app: findApp, journal: () => srv.getStore().journal, work: workOf, setWork,
   moved: (id, step) => { cur = { ...cur, step }; remember("replaceState", cur, history.state?.opened ? { opened: true } : {}); placeTool(); drawTop(id); },
   changed: () => renderAllData(),
 }, tools);

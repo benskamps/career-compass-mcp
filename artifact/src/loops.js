@@ -70,7 +70,7 @@ function step(a, facts = {}, now = new Date()) {
     return s("next", d <= 3 ? 97 : 75, `${co} needs an answer ${d > 1 ? "by " : ""}${dayName(a.offer.expiresDate, now)}.`, "Say your counter out loud before the real call.", [rehearse, go("Weigh the offer", "weigh")]);
   }
   // Applied, screening, interviewing.
-  if (next) return s("next", next.d <= 1 ? 100 : next.d <= 7 ? 70 : 15, `Your ${co} interview is ${next.d > 1 ? "on " : ""}${dayName(next.date, now)}.`, next.d <= 1 ? "Ten minutes out loud beats another hour of reading." : "Practice early, while there's time to fix an answer.", [go("Practice it", "practice"), go("Prep sheet", "prep")]);
+  if (next) return s("next", next.d <= 1 ? 100 : next.d <= 7 ? 70 : 15, `Your ${co} interview is ${next.d > 1 ? "on " : ""}${dayName(next.date, now)}.`, next.d <= 1 ? "Ten minutes out loud beats another hour of reading." : "Practice early, while there's time to fix an answer.", [go("Practice it", "practice"), go(facts.prep ? "Open my prep sheet" : "Prep sheet", "prep")]);
   const nudge = set("Nothing yet", week, `${co}: here's a follow-up to send. ${back(week)}`, { draft: true });
   const replied = set("They replied", a.status === "applied" ? { status: "screening" } : { ...week, notes: `They replied ${today}.` }, `Good news. ${co} is under Talking.`);
   // Only the last round logged can take an outcome, so only it is asked about.

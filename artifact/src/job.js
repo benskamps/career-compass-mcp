@@ -2,7 +2,7 @@
 // kept with the job; they never change the stage. A draft (id "draft") works the same way and lives
 // only in this tab until the person keeps it.
 //
-// What a job keeps (A.work): { posting, fit, cv }. Runs happen only when the person presses a
+// What a job keeps (A.work): { posting, fit, cv, prep }. Runs happen only when the person presses a
 // button, except the résumé for a strong fit with every must-have met, which is written at once.
 window.CCJob = (A, T) => {
 const { $, esc } = A;
@@ -12,6 +12,7 @@ const running = {}; // per job: { ctl, msg, what: "fit" | "cv" }
 const failed = {};  // per job: [what happened, next step]
 const drafts = {};  // per job: text typed in the boxes but not used yet
 const boxed = {}; // sent jobs whose person asked to write a résumé anyway
+const prepping = {}, prepFailed = {}, prepAsks = {}, sheetOpen = {}; // the prep sheet, per job: being written, what went wrong, needs a résumé first, opened by the person
 let resume = "";    // a résumé pasted in this visit: asked for once, never saved
 let fresh = "";     // the job whose verdict just landed: its proof is marked once
 let gen = 0;
@@ -46,7 +47,7 @@ function blank(a, k) {
 /** What the next-step rules need to know about a job. */
 function facts(a) {
   const w = work(a.id), co = a.company.toLowerCase(), last = (a.interviewRounds || []).at(-1)?.date;
-  return { fit: w.fit ? T.readFit(w.fit).v : "", cv: w.cv ? (T.cvs.nextCheck(w.cv) ? "check" : "ready") : "", file: w.cv ? T.cvs.file(w.cv, a.company).filename : "",
+  return { fit: w.fit ? T.readFit(w.fit).v : "", cv: w.cv ? (T.cvs.nextCheck(w.cv) ? "check" : "ready") : "", prep: !!w.prep, file: w.cv ? T.cvs.file(w.cv, a.company).filename : "",
     debriefed: !!last && (A.journal() || []).some((e) => e.type === "interview_insight" && String(e.company || "").toLowerCase() === co && String(e.date || "").slice(0, 10) >= last) };
 }
 const thinking = (id) => `<div class="think" role="status"><i></i>${esc(running[id].msg)}</div><button type="button" class="btn" data-j="stop">Stop</button>`;
@@ -54,7 +55,39 @@ const trouble = (id) => (failed[id] ? `<div class="tnotice bad" role="alert"><b>
 /** The boxes for what's missing: a posting, or a résumé when no history is saved. */
 function asks(a) {
   return `${posting(a) ? "" : `<div><label class="f" for="jPosting">The job posting</label><textarea id="jPosting" rows="6" placeholder="Paste the full posting. It's kept with this job."></textarea></div>`}
-    ${T.hasSaved() || resume ? "" : `<div><label class="f" for="jResume">Your résumé</label><textarea id="jResume" rows="6" placeholder="Paste your résumé. It's used for this visit and not saved."></textarea></div>`}`;
+    ${resumeBox()}`;
+}
+const resumeBox = () => (T.hasSaved() || resume ? "" : `<div><label class="f" for="jResume">Your résumé</label><textarea id="jResume" rows="6" placeholder="Paste your résumé. It's used for this visit and not saved."></textarea></div>`);
+/** The next round still ahead, if one is dated. */
+const nextRound = (a) => (a.interviewRounds || []).filter((r) => r.date && r.date >= today()).sort((x, y) => x.date.localeCompare(y.date))[0];
+const roundName = (r) => (r?.type && r.type !== "other" ? String(r.type).replace(/_/g, " ") : "");
+/** The prep sheet kept with a job. Open on the day and the day before; folded otherwise. */
+function prepHTML(a) {
+  const id = a.id, p = work(id).prep, s = p && T.readPrep(p.sheet), note = prepping[id] ? `<div class="think" role="status"><i></i>Writing your prep sheet…</div><button type="button" class="btn ghost small" data-j="prepstop">Stop</button>`
+    : prepFailed[id] ? `<div class="tnotice bad" role="alert"><b>${esc(prepFailed[id][0])}</b> <span>${esc(prepFailed[id][1])}</span></div><div class="acts"><button type="button" class="btn ghost small" data-j="prep">Try again</button></div>` : "";
+  if (!s) return note || (prepAsks[id] && resumeBox() ? `<div><h3>Your prep sheet</h3>${resumeBox()}<div class="acts"><button type="button" class="btn go" data-j="prep">Write my prep sheet</button></div></div>` : "");
+  const soon = nextRound(a), days = soon ? (new Date(soon.date) - new Date(today())) / 864e5 : 9, open = sheetOpen[id] ?? days <= 1;
+  return `<details class="prepsheet"${open ? " open" : ""}><summary>Your prep sheet</summary><p class="muted">Made ${esc(A.fmtDate(p.at))}${p.round ? ` for the ${esc(p.round)}${/screen|interview|call/.test(p.round) ? "" : " round"}` : ""}</p>
+    ${s.lead ? `<h4>Get this across</h4><p>${esc(s.lead)}</p>` : ""}
+    <h4>Likely questions</h4><ol>${s.qs.map((q) => `<li><b>${esc(q.q)}</b><p>${esc(q.a)}</p>${q.check ? `<p class="muted">Check “${esc(q.check)}” before you say it. It isn't in your history.</p>` : ""}</li>`).join("")}</ol>
+    ${s.gaps.length ? `<h4>If they press on a gap</h4><ul>${s.gaps.map((g) => `<li><b>${esc(g.gap)}</b><p>${esc(g.say)}</p></li>`).join("")}</ul>` : ""}
+    ${s.ask.length ? `<h4>Ask them</h4><ul>${s.ask.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    ${note || `<p class="acts"><button type="button" class="link" data-j="prepnew">Make a new one</button><button type="button" class="link" data-j="prepdrop">Remove</button></p>`}</details>`;
+}
+/** Opens the saved sheet, or writes one. The old sheet stays until the new one is complete. */
+async function prep(a, again = false) {
+  let id = a.id; if (prepping[id]) return;
+  if (work(id).prep && !again) { sheetOpen[id] = true; draw(id); const s = $("#jobStep .prepsheet summary"); s?.focus({ preventScroll: true }); s?.scrollIntoView({ block: "start" }); return; }
+  const r = $("#jResume")?.value.trim(); if (r) resume = r;
+  if (!T.hasSaved() && !resume) { prepAsks[id] = true; draw(id); $("#jResume")?.focus(); return; }
+  delete prepFailed[id]; const mine = gen, ctl = new AbortController(), kept = () => mine === gen && !!app(id), round = roundName(nextRound(a)), co = a.company.toLowerCase();
+  prepping[id] = { ctl, to: (n) => { id = n; } }; draw(id); $("#jobStep [data-j=prepstop]")?.focus({ preventScroll: true });
+  try {
+    const notes = (A.journal() || []).filter((e) => e.type === "interview_insight" && co && String(e.company || "").toLowerCase() === co).slice(-3).map((e) => e.summary || "");
+    const sheet = await T.runPrep({ job: { role: a.role, company: a.company, round }, posting: posting(a), resume, fit: work(id).fit, notes, signal: ctl.signal }); if (!kept()) return;
+    A.setWork(id, { ...work(id), prep: { at: today(), round, sheet } }); sheetOpen[id] = true; A.announce("Your prep sheet is ready. It's kept with this job.");
+  } catch (e) { if (kept() && !T.quiet(e)) prepFailed[id] = T.errCopy(e); }
+  finally { if (mine === gen) { delete prepping[id]; draw(id); A.changed(id); if (isOpen(id) && stepOf(app(id) || a) === "interview" && document.activeElement === document.body) $("#jobStep .prepsheet summary, #jobStep [data-j=prep], #jobStep [data-q=prep]")?.focus({ preventScroll: true }); } }
 }
 /** The smaller tools a step holds, one plain row each. */
 const also = (xs) => `<div class="alsohere"><h3>Also for this step</h3><ul>${xs.map(([q, a, b]) => `<li><button type="button" data-q="${q}"><b>${a}</b><span>${b}</span></button></li>`).join("")}</ul></div>`;
@@ -80,9 +113,10 @@ function panel(a) {
     const co = a.company.toLowerCase(), notes = (A.journal() || []).filter((e) => e.type === "interview_insight" && co && String(e.company || "").toLowerCase() === co && (!e.role || e.role === a.role)).slice(-3).reverse();
     return `<h2>Say it out loud first</h2>${gaps.length ? `<p>They'll go after what your fit check found: ${gaps.map((g) => `<span class="gapt">${esc(g.gap)}</span>`).join(" and ")}.</p>` : `<p>Five questions for this role, one at a time, with honest feedback on each answer.</p>`}
       <div class="acts"><button class="btn go" data-q="practice">Practice the interview</button></div>
+      ${prepHTML(a)}
       ${rounds.length ? `<div><h3>Rounds</h3><ul>${rounds.map((r) => `<li>${esc(String(r.type || "interview").replace(/_/g, " "))}${r.date ? ", " + esc(A.fmtDate(r.date)) : ""}${r.interviewers?.length ? ", " + esc(r.interviewers.join(", ")) : ""}${r.outcome ? ", " + esc(r.outcome) : ""}</li>`).join("")}</ul></div>` : ""}
       ${notes.length ? `<div><h3>What you learned</h3><ul>${notes.map((e) => `<li>${esc(e.summary || "")}</li>`).join("")}</ul></div>` : ""}
-      ${also([["prep", "Prep sheet", "Likely questions, your stories, what to ask them"], ["debrief", "Debrief", "What landed, what to sharpen, who to thank"]])}`;
+      ${also([...(w.prep || prepping[id] || prepAsks[id] || prepFailed[id] ? [] : [["prep", "Prep sheet", "Likely questions, your stories, what to ask them"]]), ["debrief", "Debrief", "What landed, what to sharpen, who to thank"]])}`;
   }
   const o = a.offer || {}, cur = o.currency && o.currency !== "USD" ? ` ${o.currency}` : "", n = (x) => Number(x).toLocaleString("en-US") + cur;
   const known = [o.baseSalary && ["Base", n(o.baseSalary)], o.bonus && ["Bonus", n(o.bonus)], o.equity && ["Equity", o.equity], o.startDate && ["Start", A.fmtDate(o.startDate)], o.expiresDate && ["Answer by", A.fmtDate(o.expiresDate)]].filter(Boolean);
@@ -144,17 +178,22 @@ function click(e, id) {
   if (j === "write") run(a, "resume");
   if (j === "boxes") { boxed[id] = true; if (!asks(a).trim()) return run(a, "resume"), true; draw(id); ($("#jobStep textarea") || $("#jobStep .btn"))?.focus({ preventScroll: true }); }
   if (j === "see") { move(id, "apply"); focusResult(id); window.scrollTo({ top: 0 }); }
+  if (j === "prep" || j === "prepnew") prep(a, true);
+  if (q === "prep") prep(a);
+  if (j === "prepstop") prepping[id]?.ctl.abort();
+  if (j === "prepdrop") { const was = work(id).prep; A.setWork(id, { ...work(id), prep: undefined }); draw(id); A.changed(id); A.showUndo("Prep sheet removed.", () => { A.setWork(id, { ...work(id), prep: was }); draw(id); A.changed(id); }); $("#jobStep [data-q=prep]")?.focus({ preventScroll: true }); }
+  const sum = e.target.closest(".prepsheet > summary"); if (sum) sheetOpen[id] = !sum.parentNode.open;
   if (q === "talk") A.talkFit({ resume, posting: posting(a), check: T.fitText(T.readFit(work(id).fit)) });
   if (q === "save") A.keepResume(resume, id);
   const b = e.target.closest("[data-cv]");
   if (b) T.cvClick(b, work(id).cv, a.company, (cv) => { A.setWork(id, { ...work(id), cv }); draw(id); A.changed(id); ($("#jobStep [data-cv=keep]") || $("#jobStep [data-cv=word]"))?.focus({ preventScroll: true }); }, () => run(a, "resume"));
-  return !!(j || b || ["recheck", "talk", "save"].includes(q));
+  return !!(j || b || ["recheck", "talk", "save", "prep"].includes(q));
 }
 /** A draft was kept: what was typed or is still running goes on under its new id. */
-function rename(from, to) { for (const o of [at, failed, drafts]) if (o[from]) { o[to] = o[from]; delete o[from]; } if (running[from]) { running[to] = running[from]; delete running[from]; running[to].to(to); } if (fresh === from) fresh = to; }
-function drop(id) { running[id]?.ctl.abort(); for (const o of [at, failed, drafts, boxed]) delete o[id]; }
-function forget() { gen++; resume = ""; fresh = ""; for (const o of [at, failed, drafts, boxed]) for (const k of Object.keys(o)) delete o[k]; for (const k of Object.keys(running)) { running[k].ctl.abort(); delete running[k]; } }
+function rename(from, to) { if (prepping[from]) { prepping[to] = prepping[from]; delete prepping[from]; prepping[to].to(to); } for (const o of [at, failed, drafts, prepFailed, prepAsks, sheetOpen]) if (o[from]) { o[to] = o[from]; delete o[from]; } if (running[from]) { running[to] = running[from]; delete running[from]; running[to].to(to); } if (fresh === from) fresh = to; }
+function drop(id) { running[id]?.ctl.abort(); prepping[id]?.ctl.abort(); for (const o of [at, failed, drafts, boxed, prepFailed, prepAsks, sheetOpen]) delete o[id]; }
+function forget() { gen++; resume = ""; fresh = ""; for (const o of [at, failed, drafts, boxed, prepFailed, prepAsks, sheetOpen]) for (const k of Object.keys(o)) delete o[k]; for (const k of Object.keys(prepping)) { prepping[k].ctl.abort(); delete prepping[k]; } for (const k of Object.keys(running)) { running[k].ctl.abort(); delete running[k]; } }
 /** For the practice interview: this job's posting, résumé and gaps. */
 const forTool = (a) => ({ saved: a.id !== "draft", role: a.role, company: a.company, posting: posting(a), resume: T.hasSaved() ? "" : resume, gaps: work(a.id).fit ? T.readFit(work(a.id).fit).gs : [] });
-return { STEPS, draw, show, run, click, rename, drop, forget, labels, blank, facts, stepOf, forTool, busy: (id) => !!running[id] };
+return { STEPS, draw, show, run, prep, click, rename, drop, forget, labels, blank, facts, stepOf, forTool, busy: (id) => !!running[id] };
 };
