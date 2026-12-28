@@ -359,7 +359,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 #hello{display:contents}[data-only]{display:none}:root[data-look=charted] [data-only=charted],:root[data-look=marked] [data-only=marked],:root[data-look=briefing] [data-only=briefing]{display:contents}
 .themes{border:0;margin:44px 0 0;padding:0}.themes legend{padding:0}.themeset{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px}
 .themeset label{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;padding:12px 12px 14px;border:1px solid var(--rule);border-radius:6px;cursor:pointer;background:var(--paper)}
-.themeset label:hover{border-color:var(--ink)}.themeset label:has(:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.themeset label:has(:focus-visible){outline:3px solid var(--rust);outline-offset:2px}
+@media (hover:hover){.themeset label:hover{border-color:var(--soft)}}.themeset label:has(:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.themeset label:has(:focus-visible){outline:3px solid var(--rust);outline-offset:2px}
 .themeset input{grid-row:2;width:20px;height:20px;margin:0;accent-color:var(--ink)}.themeset span{grid-column:1/-1;color:var(--soft);font-size:15px;line-height:1.4}
 .sw{grid-column:1/-1;height:72px;border-radius:3px;border:1px solid #c4cad1;margin-bottom:6px;background:#fff}
 .sw-marked{background:linear-gradient(#ffe45c,#ffe45c) 14px 14px/58% 12px,linear-gradient(#ffe45c,#ffe45c) 14px 32px/44% 12px,linear-gradient(#17181c,#17181c) 14px 53px/50% 3px,#fff;background-repeat:no-repeat}
