@@ -24,7 +24,14 @@ const more = (cur) => `<section class="more" aria-labelledby="moreT"><div><h2 id
 const FOOT = `<footer><span>Career Compass. This page saves nothing and counts nothing: what you type goes only to your own Claude.</span><a href="https://benskamps.github.io/career-compass-mcp/">About Career Compass</a></footer>`;
 const HEAD = `<style>${readFileSync(join(looks, "fonts.css"), "utf8").trim()}</style>
 <style>\n${src("shared.css")}</style>`;
-const JS = src("shared.js");
+// The truth rules exist once, in the app. These pages take that copy at build time,
+// so a rule tightened there cannot be left loose here.
+const appTools = readFileSync(join(here, "../artifact/src/tools.js"), "utf8");
+const truthAt = appTools.indexOf("const TRUTH = `");
+const truthEnd = appTools.indexOf("`;", truthAt);
+if (truthAt < 0 || truthEnd < 0) throw new Error("build: the truth rules were not found in artifact/src/tools.js");
+const TRUTH_LITERAL = appTools.slice(truthAt + "const TRUTH = ".length, truthEnd + 1);
+const JS = src("shared.js").replace("{{TRUTH}}", () => TRUTH_LITERAL);
 for (const [name, key] of [["fit", "FIT"], ["interview", "INT"], ["offer", "OFFER"]]) {
   let html = src(name + ".html");
   html = html.replace("{{HEAD}}", () => HEAD).replace(`{{TOP_${key}}}`, () => top(name)).replace(`{{MORE_${key}}}`, () => more(name)).replace("{{FOOT}}", () => FOOT).replace("{{JS}}", () => JS);
