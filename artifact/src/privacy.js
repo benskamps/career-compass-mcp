@@ -263,7 +263,7 @@ window.CCPrivacy = (() => {
   // ─── Saved-data summary for the privacy panel ────────────────────────────
   const size = (v) => { try { return new TextEncoder().encode(JSON.stringify(v ?? null)).length; } catch { return 0; } };
   const kb = (n) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`);
-  function inventory({ store, chat, card, work, noticed, look }) {
+  function inventory({ store, chat, card, work, noticed, look, finds }) {
     const c = store?.career || {};
     const secs = Object.entries(c).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length));
     const apps = store?.pipeline?.applications || [];
@@ -273,6 +273,7 @@ window.CCPrivacy = (() => {
       ["Your history", secs.length ? `${secs.length} section${secs.length > 1 ? "s" : ""} (${secs.map(([k]) => k).join(", ")})` : "nothing saved", size(c)],
       ["Your jobs", apps.length ? `${apps.length} job${apps.length > 1 ? "s" : ""}` : "nothing tracked", size(store?.pipeline)],
       ["With your jobs", jobs.length ? `fit checks, résumés, prep sheets and postings for ${jobs.length} job${jobs.length > 1 ? "s" : ""}` : "none", size(work)],
+      ["Job search", finds ? `your search and ${Object.keys(finds.jobs || {}).length} it found` : "none", size(finds)],
       ["What Claude noticed", noticed?.items?.length ? `${noticed.items.length} on Today` : "nothing", noticed?.items?.length ? size(noticed) : 0],
       ["Theme", look ? "your pick" : "none picked", size(look)],
       ["Journal", (store?.journal || []).length ? `${store.journal.length} note${store.journal.length > 1 ? "s" : ""}` : "empty", size(store?.journal)],
@@ -295,14 +296,14 @@ window.CCPrivacy = (() => {
   function renderPanel(el, ctx) {
     if (!el) return;
     const p = prefs; const where = ctx.where();
-    const rows = inventory({ store: ctx.store(), chat: ctx.chat(), card: ctx.card(), work: ctx.work?.(), noticed: ctx.noticed?.(), look: ctx.look?.() });
+    const rows = inventory({ store: ctx.store(), chat: ctx.chat(), card: ctx.card(), work: ctx.work?.(), noticed: ctx.noticed?.(), look: ctx.look?.(), finds: ctx.finds?.() });
     const always = Object.keys(ctx.allowAlways || {}).filter((k) => ctx.allowAlways[k]);
     const place = p.privateMode ? "Private mode is on: nothing you do here is saved, only this setting."
       : where === "account" ? "Saved privately to your Claude account, under your own id. Other visitors can't see it, and this app's code never sends it anywhere."
       : "Saved in this browser only. It won't follow you to another device, and clearing site data removes it.";
     el.innerHTML = `<section class="privacy" aria-labelledby="pvH">
   <h3 id="pvH">Privacy</h3>
-  <p class="small">${esc(place)} Career Compass has no telemetry. Your text goes only to Claude, when you ask something. On Today, Claude also looks across the jobs you saved, at most once a day, unless you turn that off there. Your mail or calendar is searched only after you press Allow on each search. The page loads its PDF and Word readers from public code libraries (cdnjs, jsDelivr) when you use them; those services see that a page was opened, not what you typed.</p>
+  <p class="small">${esc(place)} Career Compass has no telemetry. Your text goes only to Claude, when you ask something. On Today, Claude also looks across the jobs you saved, at most once a day, unless you turn that off there. In Ask, your mail or calendar is searched only after you press Allow on each search. Find jobs searches only the places you tick, when you press Find: job sites (Indeed, Dice, ZipRecruiter) and web search get the job titles, places and employers it looks for, never your history, and email is read only if you tick it. The page loads its PDF and Word readers from public code libraries (cdnjs, jsDelivr) when you use them; those services see that a page was opened, not what you typed.</p>
   <table class="pvt"><thead><tr><th scope="col">What's kept</th><th scope="col">Now</th><th scope="col" class="num">Size</th></tr></thead><tbody>
   ${rows.map((r) => `<tr><td>${esc(r.what)}</td><td>${esc(r.detail)}</td><td class="num">${r.bytes ? esc(kb(r.bytes)) : "–"}</td></tr>`).join("")}
   </tbody></table>

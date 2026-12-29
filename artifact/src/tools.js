@@ -97,6 +97,21 @@ function savedResume() {
   return JSON.stringify({ profile: about, experience, skills, education, projects, stories, narrative }, null, 1);
 }
 
+/** The saved history as plain lines, one fact each, so a match can point at the one that proves it. */
+function historyLines() {
+  if (!hasSaved()) return [];
+  const { profile: p = {}, experience, skills, education, projects, stories, narrative } = A.srv().getStore().career, j = (...x) => x.map((v) => str(v, 500)).filter(Boolean), out = [];
+  const add = (...x) => { const t = j(...x).join(". ").replace(/\s+/g, " ").replace(/([.?!])\. /g, "$1 "); if (t) out.push(t); };
+  add(p.headline, p.location && `Lives in ${p.location}`); add(p.summary);
+  for (const e of objs(experience)) { add([e.role, e.company, [e.startDate, e.endDate].filter(Boolean).join(" to ")].filter(Boolean).join(", ")); add(e.description); for (const a of objs(e.achievements)) add(a.metric || a.text, a.context, a.impact); }
+  for (const x of objs(projects)) add(x.name, x.description, x.impact || x.outcome);
+  const names = objs(skills).map((s) => str(s.name, 80)).filter(Boolean); if (names.length) add(`Skills: ${names.join(", ")}`);
+  for (const x of objs(education)) add([x.degree, x.field, x.institution || x.school, x.year || x.endDate].filter(Boolean).join(", "));
+  for (const x of objs(stories)) add(x.title, x.situation, x.action, x.result);
+  for (const x of objs(narrative)) add(x.text);
+  return out.slice(0, 400);
+}
+
 // ─── 1. Fit check ───────────────────────────────────────────────────────────
 const FIT_SAMPLE = {
   role: "Director of Operations", company: "Northwind Care", verdict: "stretch",
@@ -197,7 +212,7 @@ async function claude() { const s = await A.sample(); if (!s) throw { code: "no_
 const runFit = async ({ resume, posting, signal }) => fitCall(await claude(), resume || savedResume(), posting, signal);
 const runCv = async ({ resume, posting, fit: r, signal }) => cvCall(await claude(), resume, posting, r, signal);
 /** Keep, cut, download, copy or write again: the same buttons wherever a résumé shows. */
-function cvClick(b, cv, company, changed, again, redraw) {
+function cvClick(b, cv, company, changed, again, redraw, told) {
   const k = b.dataset.cv, i = Number(b.dataset.i), copy = () => JSON.parse(JSON.stringify(cv));
   if (k === "pick") {
     const open = cvs.pick(cv, i); redraw();
@@ -213,6 +228,11 @@ function cvClick(b, cv, company, changed, again, redraw) {
   if (k === "word") A.download(cvs.file(cv, company), b);
   if (k === "copy") copyText(b, cvs.text(cv).replace(/^#+ /gm, ""));
   if (k === "again") again();
+  if (k === "stronger") {
+    const said = [...document.querySelectorAll("#cvAsks textarea")].map((t) => ({ q: cv.asks?.[Number(t.dataset.ask)], a: t.value.trim() })).filter((x) => x.q && x.a);
+    if (!said.length) { document.querySelector("#cvAsks textarea")?.focus(); A.announce("Answer at least one first."); return; }
+    told(said);
+  }
 }
 /** What several jobs have in common: up to three notices, each tied to the jobs that show it. */
 async function runNotices(f, today, no, signal) {
@@ -696,5 +716,5 @@ function forget() {
 }
 renderIv(); renderOf();
 return { openInterview, openOffer, typedJob, hush, render, forget, runNudge, runNotices, runHistory, runPrep, readPrep, insight, sampleFit: () => fitBody(readFit(FIT_SAMPLE), { sample: true }),
-  readFit, fitBody, fitText, surefire, runFit, runCv, cvs, cvClick, errCopy, quiet, hasSaved, linkOnly: (t) => /^\s*(https?:\/\/|www\.)\S+\s*$/i.test(t) };
+  historyLines, readFit, fitBody, fitText, surefire, runFit, runCv, cvs, cvClick, errCopy, quiet, hasSaved, linkOnly: (t) => /^\s*(https?:\/\/|www\.)\S+\s*$/i.test(t) };
 };

@@ -83,7 +83,7 @@ html = html.replace("/*__CC_DATA__*/", () => `window.CC_DATA=${json};`)
            // CC_TT=off builds without Trusted Types enforcement (the sanitizer still runs on every reply).
            .replace("__CC_CSP__", () => (process.env.CC_TT === "off" ? "" : "require-trusted-types-for 'script'; trusted-types default cc-raw; ") + "object-src 'none'; base-uri 'none'; form-action 'none'")
            .replace("/*__CC_PRIVACY__*/", () => readFileSync(join(here, "src/privacy.js"), "utf8").replace(/<\/script/gi, "<\\/script"))
-           .replace("/*__CC_APP__*/", () => ["src/markdown.js", "src/loops.js", "src/resume.js", "src/insight.js", "src/tools.js", "src/job.js", "src/app.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n").replace(/<\/script/gi, "<\\/script"))
+           .replace("/*__CC_APP__*/", () => ["src/markdown.js", "src/loops.js", "src/resume.js", "src/insight.js", "src/tools.js", "src/job.js", "src/findcore.js", "src/find.js", "src/proof.js", "src/app.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n").replace(/<\/script/gi, "<\\/script"))
            .replaceAll("__CC_VERSION__", pkg.version);
 mkdirSync(join(here, dir), { recursive: true });
 // claude.ai reads the thumbnail and search tags only in the first 8 KB of the page.
@@ -94,6 +94,9 @@ for (const tag of ['<link rel="artifact-thumbnail"', '<meta name="claude:search"
 writeFileSync(join(here, dir, "index.html"), html);
 // Gallery thumbnails (pages that use db get no automatic screenshot): the first theme's.
 for (const f of ["thumb.png", "thumb-dark.png"]) copyFileSync(join(here, thumbs, f), join(here, dir, f));
+// The 3D view's code, fetched only when someone opens it.
+mkdirSync(join(here, dir, "proof"), { recursive: true });
+for (const f of ["room3d.js", "bevan.js", "three.module.min.js", "three.core.min.js"]) copyFileSync(join(here, "proof", f), join(here, dir, "proof", f));
 console.log(`artifact/${dir}/index.html  ${(html.length / 1024).toFixed(0)} KB  (server ${(serverJs.length / 1024).toFixed(0)} KB, v${pkg.version})`);
 }
 page(dressed(), "dist", "looks/" + LOOKS[0]);

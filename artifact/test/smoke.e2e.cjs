@@ -9,7 +9,7 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) process
   const reqs = []; p.on("requestfinished", (r) => reqs.push(r.url())); p.on("requestfailed", (r) => reqs.push("FAILED " + r.url() + " " + r.failure()?.errorText));
   await p.addInitScript({ path: path.join(__dirname, "mock-claude.js") });
   await p.goto("file://" + process.argv[2]); await p.waitForTimeout(800);
-  ok(await p.locator(".doors a").count() === 3, "three ways in drawn"); await p.click(".doors a >> nth=0");
+  ok(await p.locator(".doors a").count() === 4, "four ways in drawn"); await p.click(".doors a >> nth=0");
   await p.setInputFiles("#fileIn", []).catch(() => {});
   await p.evaluate(() => document.querySelector('[data-attach="resume"]').click()).catch(() => {});
   await p.setInputFiles("#fileIn", path.join(__dirname, "cv.pdf")); await p.waitForTimeout(6000);
