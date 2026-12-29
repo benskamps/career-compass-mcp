@@ -277,17 +277,7 @@ claude mcp add career-compass -s user -e CAREER_DATA_PATH=/path/to/career-data -
 
 ### Claude Desktop
 
-**The extension bundle is the short way.** Download the `.mcpb` file from the
-[Releases page](https://github.com/benskamps/career-compass-mcp/releases/latest), then in
-Claude Desktop go to **Settings → Extensions** and install it. There is no JSON to edit and
-nothing to install first. Set `CAREER_DATA_PATH` in the extension's own settings if you
-want your files somewhere other than `~/.career-compass`.
-
-The bundle does not self-update: to upgrade, download the newer `.mcpb`, remove the
-installed extension, and install the new file. Note your data path before removing it —
-settings are re-entered on install, and `check_setup` prints the path.
-
-**Or point Claude Desktop at npx.** Open **Settings → Developer → Edit Config**, or edit
+**Point Claude Desktop at npx.** Open **Settings → Developer → Edit Config**, or edit
 the file directly:
 
 | OS | Config file |
@@ -459,7 +449,7 @@ fit this: cloud runs can't see your files, and `/loop` ends with the session.
 
 ## Tools
 
-Eighteen tools, grouped by where they land in a search. **Read** tools take no permission
+Nineteen tools, grouped by where they land in a search. **Read** tools take no permission
 prompt in most clients; **Write** tools ask before touching your files.
 
 ### Find and assess a role
