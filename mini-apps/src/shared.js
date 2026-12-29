@@ -4,6 +4,13 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 /** A model value as plain text: strings and numbers only (an object or array becomes ""). */
 const str = (v, max = 600) => { const t = (typeof v === "string" ? v : typeof v === "number" && isFinite(v) ? String(v) : "").trim(); return t.length > max ? t.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : t; };
+/** What Claude wrote, fit to show: a [confirm: x] note reads as "(check: x)", and a long text ends at a sentence, not mid-word. */
+const plain = (v, max) => {
+  const t = str(v, 4000).replace(/\[\s*confirm\b\s*:?\s*([^\]]*)\]?/gi, (_, x) => (x.trim() ? `(check: ${x.trim()})` : "")).trim();
+  if (t.length <= max) return t;
+  const end = Math.max(...[...t.slice(0, max).matchAll(/[.?!]["'”’)]*(?=\s)/g)].map((m) => m.index + m[0].length), 0);
+  return end > max * .4 ? t.slice(0, end) : str(t, max);
+};
 const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 const objs = (a) => (Array.isArray(a) ? a.filter(isObj) : []);
 const bytes = (s) => new TextEncoder().encode(String(s)).length;
