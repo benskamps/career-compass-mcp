@@ -275,6 +275,22 @@ export function olderVersions(text: string, current: string): string[] {
     .filter((v) => semverCmp(v, current) < 0);
 }
 
+const NUMBER_WORDS = [
+  "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+  "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
+  "nineteen", "twenty", "twenty-one", "twenty-two", "twenty-three", "twenty-four", "twenty-five",
+];
+
+/** Tool counts written as words ("Nineteen tools"), which a digit search cannot see. */
+function spelledToolCounts(text: string): number[] {
+  const found: number[] = [];
+  for (const match of text.matchAll(/\b([a-z]+(?:-[a-z]+)?) tools\b/gi)) {
+    const n = NUMBER_WORDS.indexOf(match[1].toLowerCase());
+    if (n >= 0) found.push(n);
+  }
+  return found;
+}
+
 describe("docs truth: the front door describes this release", () => {
   it.each(FRONT_DOOR)("%s makes none of the retired claims", (rel) => {
     const text = readFileSync(path.join(repoRoot, rel), "utf-8");
@@ -314,6 +330,16 @@ describe("docs truth: the front door describes this release", () => {
       expect(page, `how-it-works should say "${claim}"`).toContain(claim);
       expect(README, `README should say "${claim}"`).toContain(claim);
     }
+    // The README once said "19 tools" in one place and "Eighteen tools" in another.
+    expect(
+      spelledToolCounts(README).filter((n) => n !== tools),
+      `README spells out a tool count that is not the live ${tools}`,
+    ).toEqual([]);
+  });
+
+  it("negative control: a spelled-out tool count is read as a number", () => {
+    expect(spelledToolCounts("Eighteen tools, grouped by where they land")).toEqual([18]);
+    expect(spelledToolCounts("Read tools take no prompt; Write tools ask.")).toEqual([]);
   });
 
   it("how-it-works carries the social-card meta, and the card image exists", () => {
