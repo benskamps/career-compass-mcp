@@ -62,6 +62,11 @@ const resumeBox = () => (T.hasSaved() || resume ? "" : `<div><label class="f" fo
 /** The next round still ahead, if one is dated. */
 const nextRound = (a) => (a.interviewRounds || []).filter((r) => r.date && r.date >= today()).sort((x, y) => x.date.localeCompare(y.date))[0];
 const roundName = (r) => (r?.type && r.type !== "other" ? String(r.type).replace(/_/g, " ") : "");
+/** The prep sheet as a set for Print Shop. The date is the next round's, when it's the round the sheet was made for. */
+function prepSet(a) {
+  const p = work(a.id).prep, s = p && T.readPrep(p.sheet), r = nextRound(a); if (!s) return "";
+  return window.CCPrint.set({ job: a, prep: { round: typeof p.round === "string" ? p.round : "", sheet: s }, date: r && roundName(r) === p.round ? r.date : "" });
+}
 /** The prep sheet kept with a job. Open on the day and the day before; folded otherwise. */
 function prepHTML(a) {
   const id = a.id, p = work(id).prep, s = p && T.readPrep(p.sheet), note = prepping[id] ? `<div class="think" role="status"><i></i>Writing your prep sheet…</div><button type="button" class="btn ghost small" data-j="prepstop">Stop</button>`
@@ -73,7 +78,9 @@ function prepHTML(a) {
     <h4>Likely questions</h4><ol>${s.qs.map((q) => `<li><b>${esc(q.q)}</b><p>${esc(q.a)}</p>${q.check ? `<p class="muted">Check “${esc(q.check)}” before you say it. It isn't in your history.</p>` : ""}</li>`).join("")}</ol>
     ${s.gaps.length ? `<h4>If they press on a gap</h4><ul>${s.gaps.map((g) => `<li><b>${esc(g.gap)}</b><p>${esc(g.say)}</p></li>`).join("")}</ul>` : ""}
     ${s.ask.length ? `<h4>Ask them</h4><ul>${s.ask.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-    ${note || `<p class="acts"><button type="button" class="link" data-j="prepnew">Make a new one</button><button type="button" class="link" data-j="prepdrop">Remove</button></p>`}</details>`;
+    ${note || `<p class="acts"><button type="button" class="link" data-j="prepnew">Make a new one</button><button type="button" class="link" data-j="prepdrop">Remove</button></p>
+    <p class="acts"><a class="link" href="${esc(window.CCPrint.link(prepSet(a)))}" target="_blank" rel="noopener noreferrer">Print it</a><button type="button" class="link" data-j="prepfile">Save it as a file</button></p>
+    <p class="muted small">Print it opens Print Shop, a free page at brokenbranch.dev, with this sheet and one for notes. The words go in the link, so anyone you give that link to can read them. Print Shop keeps a copy in this browser only if you save or change it there.</p>`}</details>`;
 }
 /** Opens the saved sheet, or writes one. The old sheet stays until the new one is complete. */
 async function prep(a, again = false) {
@@ -189,6 +196,7 @@ function click(e, id) {
   if (j === "prep" || j === "prepnew") prep(a, true);
   if (q === "prep") prep(a);
   if (j === "prepstop") prepping[id]?.ctl.abort();
+  if (j === "prepfile") A.download({ kind: "md", filename: `Prep sheet ${a.company || a.role || ""}`.trim() + ".md", content: prepSet(a) }, e.target.closest("[data-j]"));
   if (j === "prepdrop") { const was = work(id).prep; A.setWork(id, { ...work(id), prep: undefined }); draw(id); A.changed(id); A.showUndo("Prep sheet removed.", () => { A.setWork(id, { ...work(id), prep: was }); draw(id); A.changed(id); }); $("#jobStep [data-q=prep]")?.focus({ preventScroll: true }); }
   const sum = e.target.closest(".prepsheet > summary"); if (sum) sheetOpen[id] = !sum.parentNode.open;
   if (q === "talk") A.talkFit({ resume, posting: posting(a), check: T.fitText(T.readFit(work(id).fit)) });

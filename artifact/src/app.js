@@ -1859,7 +1859,7 @@ const tools = window.CCTools({ showUndo, fmtDate,
 const job = window.CCJob({
   $, esc, announce, talkFit, keepResume, answers, showUndo, fmtDate, named, app: findApp, journal: () => srv.getStore().journal, work: workOf, setWork,
   moved: (id, step) => { cur = { ...cur, step }; remember("replaceState", cur, history.state?.opened ? { opened: true } : {}); placeTool(); drawTop(id); },
-  changed: () => renderAllData(),
+  changed: () => renderAllData(), download: (f, b) => doDownload(f, b),
 }, tools);
 
 /** What the person answered under Make it stronger, kept in their history in their own words. Returns what went wrong, or "". */

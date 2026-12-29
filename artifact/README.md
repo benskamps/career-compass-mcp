@@ -106,6 +106,11 @@ right after the page's content security policy.
   saved until the person presses Keep it. The saved copy leaves out email
   addresses, phone numbers and LinkedIn links; what Claude sees during the
   conversation is unchanged.
+- **Printing a prep sheet.** `src/print.js` writes a job's prep sheet as two
+  sheets for Print Shop (brokenbranch.dev). It goes only when the person
+  presses Print it, in the part of the address after the `#`, which browsers
+  don't send to the server. The page says so beside the button, and the same
+  text can be saved as a file instead.
 - **Privacy panel** (Your history): what is kept and its size, keep/redact
   switches, private mode (deletes everything and saves nothing but the
   setting), Download my data, and Delete everything, which deletes every doc,
