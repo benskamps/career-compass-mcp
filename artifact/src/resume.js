@@ -100,7 +100,7 @@ const chosen = (cv) => (picked && lines(cv)[picked.i]?.t === picked.t ? picked.i
 /** The person's own wording is theirs to vouch for, so nothing is held or marked on it any more. */
 function reword(cv, i, t) {
   const l = lines(cv)[i], was = l?.t; t = str(t, 700); if (!l || !t || t === was) return null;
-  l.t = t; l.e = true; delete l.x; delete l.m; if (cv.q?.t === was) delete cv.q; picked = null; return cv;
+  l.o ||= was; l.t = t; l.e = true; delete l.x; delete l.m; if (cv.q?.t === was) delete cv.q; picked = null; return cv;
 }
 function remove(cv, i) {
   const l = lines(cv)[i]; if (!l) return null;
@@ -115,13 +115,15 @@ const waits = (cv, l) => !!l.x || (!!cv.q && l.t === cv.q.t);
 /** How many lines the file leaves out until they're checked. */
 const waiting = (cv) => (cv.summary && waits(cv, cv.summary) ? 1 : 0) + cv.jobs.reduce((n, j) => n + (j.x ? 1 + j.lines.length : j.lines.filter((l) => waits(cv, l)).length), 0) + cv.more.reduce((n, s) => n + s.lines.filter((l) => waits(cv, l)).length, 0);
 /** The person's own wording, kept word for word when the résumé is written again. */
-const own = (cv) => (cv ? [...(cv.summary?.e ? [{ at: "the summary", t: cv.summary.t, where: "summary" }] : []), ...cv.jobs.flatMap((j) => j.lines.filter((l) => l.e).map((l) => ({ at: [j.role, j.company].filter(Boolean).join(", "), t: l.t, where: "jobs", role: j.role, company: j.company }))), ...cv.more.flatMap((s) => s.lines.filter((l) => l.e).map((l) => ({ at: s.h, t: l.t, where: "more", h: s.h })))] : []);
+const own = (cv) => { const more = (l) => ({ ...(l.s ? { s: l.s } : {}), ...(l.o ? { o: l.o } : {}) }); return cv ? [...(cv.summary?.e ? [{ at: "the summary", t: cv.summary.t, where: "summary", ...more(cv.summary) }] : []), ...cv.jobs.flatMap((j) => j.lines.filter((l) => l.e).map((l) => ({ at: [j.role, j.company].filter(Boolean).join(", "), t: l.t, where: "jobs", role: j.role, company: j.company, ...more(l) }))), ...cv.more.flatMap((s) => s.lines.filter((l) => l.e).map((l) => ({ at: s.h, t: l.t, where: "more", h: s.h, ...more(l) })))] : []; };
 /** Whatever the new version left out or changed goes back in. */
 function restore(cv, mine) {
   const same = (a, b) => flat(a || "") === flat(b || "");
   for (const m of mine) {
-    const had = lines(cv).find((l) => same(l.t, m.t)); if (had) { had.t = m.t; had.e = true; delete had.x; continue; }
-    const l = { t: m.t, e: true };
+    const rest = lines(cv).filter((l) => !l.e), l = { t: m.t, e: true, ...(m.s ? { s: m.s } : {}), ...(m.o ? { o: m.o } : {}) };
+    // Claude's own version of the same line gives way, in its place: the same words, or the same passage behind it.
+    const had = rest.find((x) => same(x.t, m.t)) || (m.where !== "summary" && (rest.find((x) => m.o && same(x.t, m.o)) || rest.find((x) => m.s && same(x.s, m.s) && x !== cv.summary)));
+    if (had) { const was = had.t; for (const k of ["x", "m", "s"]) delete had[k]; Object.assign(had, l); if (cv.q?.t === was) delete cv.q; continue; }
     if (m.where === "summary") { cv.summary = l; continue; }
     if (m.where === "jobs") { let j = cv.jobs.find((x) => same(x.company, m.company) && same(x.role, m.role)) || cv.jobs.find((x) => same(x.company, m.company)); if (!j) cv.jobs.push((j = { role: m.role, company: m.company, dates: "", lines: [] })); j.lines.push(l); continue; }
     let s = cv.more.find((x) => same(x.h, m.h)); if (!s) cv.more.push((s = { h: m.h, lines: [] })); s.lines.push(l);
@@ -156,7 +158,7 @@ function html(cv, { company, arrive, sample, url, saves, sent } = {}) {
   <div class="arrived${arrive ? "" : " plain"}"><article class="paper" aria-label="Résumé"><h3>${esc(cv.name || "Résumé")}</h3>${cv.contact ? `<p>${esc(cv.contact)}</p>` : ""}${cv.summary ? `<p>${ln(cv.summary)}</p>` : ""}
     ${cv.jobs.map((j) => `<h4${j.x ? ` class="gapt"` : ""}>${esc([j.role, j.company].filter(Boolean).join(", "))}</h4>${j.dates ? `<p class="when">${esc(j.dates)}</p>` : ""}${j.lines.length ? `<ul>${j.lines.map((l) => li(l, !!j.x)).join("")}</ul>` : ""}`).join("")}
     ${cv.more.map((s) => `<h4>${esc(s.h)}</h4><ul>${s.lines.map((l) => li(l)).join("")}</ul>`).join("")}</article>
-  <aside class="beside" aria-label="What to do with it">${source}${c ? `<div class="checkone"><h3>One thing to check</h3><p class="said">“${esc(c.t)}”</p><p>${esc(c.q)}</p><div class="acts"><button class="btn small" data-cv="keep">Yes, keep it</button><button class="btn ghost small" data-cv="cut">Cut it</button></div></div>` : ""}
+  <aside class="beside" aria-label="What to do with it">${source}${c ? `<div class="checkone"><h3 tabindex="-1">One thing to check</h3><p class="said">“${esc(c.t)}”</p><p>${esc(c.q)}</p><div class="acts"><button class="btn small" data-cv="keep">Yes, keep it</button><button class="btn ghost small" data-cv="cut">Cut it</button></div></div>` : ""}
     <button class="btn go" data-cv="word">Download for Word</button><button class="btn ghost" data-cv="copy">Copy as text</button>${url ? `<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open the posting to apply</a>` : ""}${sent ? `<div class="sentit" data-of="${esc(sent)}"><button class="btn ghost" data-act-n="1">I sent it</button></div>` : ""}
     ${out ? `<p class="small"><b>${out === 1 ? "1 line is" : `${out} lines are`} left out of the file</b> until you check ${out === 1 ? "it" : "them"}.</p>` : ""}${stronger ? `<button class="link small" data-cv="asks">${asks.length === 1 ? "A quick answer" : `${asks.length} quick answers`} could make this stronger</button>` : ""}${cv.left ? `<p class="small"><b>Left out:</b> ${esc(cv.left)}</p>` : ""}<p class="muted small">Read it through before you send it. You send it: Claude never applies for you.</p>${sample ? "" : `<button class="link small" data-cv="again">Write it again</button>`}</aside></div>${stronger}`;
 }

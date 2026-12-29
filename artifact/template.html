@@ -65,7 +65,6 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .sheet .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .sheet.drop{outline:3px dashed var(--rust);outline-offset:-6px}
 .chipfile{display:inline-flex;gap:6px;align-items:center;background:var(--olivebg);color:var(--olive);border-radius:999px;padding:4px 10px;font-size:14px}
-.chipfile button{border:0;background:none;color:inherit;min-height:28px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chip{border:1px solid var(--rule);background:var(--paper);border-radius:999px;padding:8px 14px;min-height:40px;font-size:15px}
 .chip:hover{border-color:var(--rust)}
@@ -117,7 +116,7 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .iconbtn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;min-width:44px;min-height:44px;display:inline-grid;place-items:center}
 .iconbtn.live{background:var(--rust);color:var(--onrust);border-color:var(--rust)}
 .pill{display:inline-flex;align-items:center;gap:4px;background:var(--rust);color:var(--onrust);border-radius:999px;padding:2px 4px 2px 10px;font-size:14px}
-.pill button{border:0;background:none;color:inherit;min-width:28px;min-height:28px}
+.pill button,.chipfile button{border:0;background:none;color:inherit;min-width:36px;min-height:36px;margin:-4px -6px -4px 0}.cmdhint{flex-basis:100%;margin:2px 4px;font-size:15px;color:var(--soft)}
 .minichips{display:grid;gap:8px}.minichips[hidden]{display:none}
 .minichips .chip{text-align:left;border-radius:6px;min-height:44px}
 .drawer h3:focus{outline:none}
@@ -224,6 +223,8 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .think{display:flex;gap:10px;align-items:center;font-weight:600;min-height:72px}.think i{width:18px;height:18px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 [data-stop]{justify-self:start}.field label.f{margin-top:0}
 .tnotice{background:var(--sunk);border-radius:8px;padding:12px 14px;margin-top:12px}.tnotice.bad{background:var(--goldbg);color:var(--ink)}
+mark.fill{background:none;color:inherit;font-weight:700;text-decoration:underline dashed 1.5px var(--rust);text-underline-offset:5px}.tofill{border-left:3px dashed var(--rust);padding-left:12px}
+#ivWrap,#ofDone{scroll-margin-top:84px}.qtext:focus,.msg:focus{outline:none}.chgnow{display:none}@media (max-width:860px){.chgnow{display:block}#ofFb .chg{display:none}}
 .setsum{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.log{display:grid;margin-top:10px}.log details{border-top:1px solid var(--rule);padding:10px 0}.log details[open]{display:grid;gap:8px}.log summary{cursor:pointer;font-weight:600;min-height:28px}
 .msg.bot .md blockquote{font-family:var(--read);font-size:18px}
 @media (max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}}
@@ -358,7 +359,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 #jobLive .duo{margin-top:6px}.record ul{padding-left:20px}.record>summary{display:flex;align-items:center;padding-top:0}
 .askhead{padding:10px 12px 10px 20px}.askhead h2{margin-right:auto}.askpanel .say{overscroll-behavior:contain}.about{background:var(--sunk);color:var(--ink)}
 @media (min-width:901px){body.askopen>main,body.askopen>header .wrap{margin-right:440px;margin-left:max(0px,calc((100vw - 1540px)/2));max-width:min(1100px,calc(100vw - 440px))}body.askopen .pipe .row,body.askopen .duo,body.askopen .doors,body.askopen .arrived,body.askopen .loop,body.askopen .pairs{grid-template-columns:minmax(0,1fr)}body.askopen .beside{padding-top:0}}
-@media (max-width:900px){.askpanel{width:100vw;border-left:0}}
+@media (max-width:900px){.askpanel{width:100vw;border-left:0}.askopen .undo{bottom:auto;top:calc(68px + env(safe-area-inset-top))}}
 @media (max-width:600px){.lead.onjob .acts .btn{flex:0 1 auto}.steps b{font-size:15px}.bottombar .n{position:absolute;margin:-26px 0 0 44px}.track small{font-size:13px}}
 .bar a.btn{text-decoration:none}.starthint{font-weight:600}.starthint:empty{display:none}
 @media (max-width:600px){.steps>*{flex:1 1 0!important;padding-inline:6px}.track small,.steps small{font-size:13px;line-height:1.3}.track a{padding-inline:6px}.bottombar .n{margin:-26px 0 0 68px}}
@@ -381,7 +382,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 .loop .draft .btn{flex:0 0 auto}
 }
 /* Find jobs: results first */
-.lead:has(+#findBody .finds)>p{display:none}
+.lead:has(~#findBody .finds)>p{display:none}
 .receipt.done{background:none;padding:0;margin:14px 0 18px;gap:4px}
 .receipt.done li.one{display:block}
 .find.hit{background:var(--sunk);border:0;border-radius:12px;padding:clamp(18px,3vw,30px);margin-bottom:22px}
@@ -396,7 +397,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 #v-jobs.jobopen>[data-news]{display:none}#welcome>[data-news]:not(:empty){padding-bottom:20px}.sentit{display:grid}.lastq,.fnews{display:flex;gap:4px 20px;flex-wrap:wrap;align-items:center;justify-content:space-between;border:1px solid var(--rule);border-radius:8px;padding:10px 16px;margin:0 0 18px}.lastq p,.fnews p{margin:0;max-width:62ch}p.lastq{display:block}.fnews{margin:18px 0 28px}.fnews a{min-height:44px;display:inline-flex;align-items:center}.lastq .acts,#fdStuck .acts{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap}#fdStuck a{min-height:44px;display:inline-flex;align-items:center}
 .kept{border-width:1px}@media(max-width:820px){.ln{min-height:44px;padding-block:9px}}
 /* themes: src/theme.js sets data-look, and only that look's marks and styles show */
-#hello{display:contents}[data-only]{display:none}:root[data-look=charted] [data-only=charted],:root[data-look=marked] [data-only=marked],:root[data-look=briefing] [data-only=briefing]{display:contents}
+#hello{display:contents}#welcome.hasfinds #hello{display:none}[data-only]{display:none}:root[data-look=charted] [data-only=charted],:root[data-look=marked] [data-only=marked],:root[data-look=briefing] [data-only=briefing]{display:contents}
 .themes{border:0;margin:44px 0 0;padding:0}.themes legend{padding:0}.themeset{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px}
 .themeset label{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;padding:12px 12px 14px;border:1px solid var(--rule);border-radius:6px;cursor:pointer;background:var(--paper)}
 @media (hover:hover){.themeset label:hover{border-color:var(--soft)}}.themeset label:has(:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.themeset label:has(:focus-visible){outline:3px solid var(--rust);outline-offset:2px}
@@ -428,7 +429,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 
 <main class="wrap" id="main" tabindex="-1">
 <section class="view page on" id="v-today">
-  <div id="welcome"><div data-news></div>
+  <div id="welcome"><div data-news="first"></div>
     <div id="hello"></div>
     <nav class="doors" aria-label="Ways to start">
       <a href="#new" data-go="new"><b>I found a job</b><span>Find out if you fit, and get the résumé if you do.</span></a>
@@ -503,6 +504,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 <section class="view page" id="v-find">
   <a class="crumb" href="#jobs" data-go="jobs"><span aria-hidden="true">←</span> All jobs</a>
   <section class="lead"><h1 tabindex="-1" id="findH">Find jobs that fit.</h1><p>Claude searches the places you choose, sets each job beside your history, and shows the best first.</p></section>
+  <div id="findMsg"></div>
   <div id="findBody"></div>
 </section>
 

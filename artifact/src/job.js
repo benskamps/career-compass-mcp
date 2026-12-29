@@ -194,7 +194,7 @@ function click(e, id) {
   if (q === "talk") A.talkFit({ resume, posting: posting(a), check: T.fitText(T.readFit(work(id).fit)) });
   if (q === "save") A.keepResume(resume, id);
   const b = e.target.closest("[data-cv]");
-  if (b) T.cvClick(b, work(id).cv, a.company, (cv) => { A.setWork(id, { ...work(id), cv }); draw(id); A.changed(id); ($("#jobStep [data-cv=keep]") || $("#jobStep [data-cv=word]"))?.focus({ preventScroll: true }); }, () => run(a, "resume"), () => draw(id), (said) => stronger(a, said));
+  if (b) T.cvClick(b, work(id).cv, a.company, (cv) => { A.setWork(id, { ...work(id), cv }); draw(id); A.changed(id); ($("#jobStep .checkone h3") || $("#jobStep [data-cv=word]"))?.focus({ preventScroll: true }); }, () => run(a, "resume"), () => draw(id), (said) => stronger(a, said));
   return !!(j || b || ["recheck", "talk", "save", "prep"].includes(q));
 }
 const asLines = (said) => "\n\n" + said.map((x) => `${x.q} ${x.a}`).join("\n");
