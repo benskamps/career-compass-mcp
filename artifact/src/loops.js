@@ -57,6 +57,7 @@ function step(a, facts = {}, now = new Date()) {
   if (phase === "consider") {
     if (waiting) return s("wait", 5, "Nothing to do yet.", back(a), []);
     if (facts.cv === "check") return s("next", 62, `Check one line in your ${co} résumé.`, "It stays out of the file until you say it's true.", [go("Check it", "resume")]);
+    if (facts.cv === "ready" && facts.cvNew) return s("next", 58, `Your ${co} résumé is ready.`, "Read it through, then send it yourself.", [go("Read it", "resume"), applied("I sent it")]);
     if (facts.cv === "ready") return s("loop", 56, `Did your ${co} résumé go out?`, "It's written and ready to send.", [applied("Yes, I sent it"), set("Not yet", soon, `${co} is still open. ${back(soon)}`), drop("I dropped it")]);
     if (facts.fit === "long shot") return s("next", 24, `${co} is a long shot.`, "Your fit check says so. Let it go, or apply knowing the odds.", [go("See why", "fit"), drop("Let it go")]);
     if (facts.fit) return s("next", 50, `Write your résumé for ${co}.`, facts.fit === "strong" ? "You're a strong fit. This is what stands between you and applying." : "It's a stretch, so the wording matters.", [go("Write my résumé", "write"), applied("I already applied")]);
@@ -66,7 +67,7 @@ function step(a, facts = {}, now = new Date()) {
     const d = until(a.offer?.expiresDate, now), rehearse = go("Rehearse the call", "offer");
     if (d < 0 && waiting) return s("wait", 5, "Nothing to do yet.", back(a), []);
     if (d < 0) return s("loop", 92, `Where did the ${co} offer land?`, `They needed an answer ${inDays(d)}.`, [set("I said yes", { status: "accepted" }, `You got it. ${co} is done.`), set("I said no", { status: "withdrawn" }, `${co} is closed. That one is done.`), set("Still talking", soon, `Noted. ${back(soon)}`)]);
-    if (Number.isNaN(d)) return s("next", 75, `Ask ${co} when they need an answer.`, "No deadline is saved with this offer yet.", [rehearse, go("Add the deadline", "deadline")]);
+    if (Number.isNaN(d)) return s("next", 75, `Ask ${co} when they need an answer.`, "No deadline is saved with this offer yet.", [go("Add the deadline", "deadline"), rehearse]);
     return s("next", d <= 3 ? 97 : 75, `${co} needs an answer ${d > 1 ? "by " : ""}${dayName(a.offer.expiresDate, now)}.`, "Say your counter out loud before the real call.", [rehearse, go("Weigh the offer", "weigh")]);
   }
   // Applied, screening, interviewing.

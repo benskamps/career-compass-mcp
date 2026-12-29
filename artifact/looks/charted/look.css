@@ -155,3 +155,5 @@ a.port:hover b,.fog:hover b{text-decoration:underline;text-underline-offset:3px}
 /* Shared checklist, 2026-12-28. Add at the end of charted.css. Magenta is your course and your buttons; proof is ink, solid, everywhere. */
 .asks i.meets::before,.v-strong .asks i.meets::before{border-top-color:var(--ink)}.asks i.meets::after,.v-strong .asks i.meets::after{background:var(--ink)}
 .dial.v-strong .vword{color:var(--ink)}
+/* Find jobs: the sure hit */
+.find.hit{background:var(--water);border:2px solid var(--ink);border-radius:0}

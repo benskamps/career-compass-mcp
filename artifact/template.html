@@ -265,11 +265,12 @@ header.top .btn[aria-current]{background:var(--sunk);color:var(--ink);border-col
 /* Find jobs, and Proof in 3D */
 .findform{display:grid;gap:18px;max-width:720px;margin-top:26px}.findform>div>label.f,.findform .g2 label.f{margin-top:0}.findform .g2{gap:18px}.findform p{margin:4px 0 0}
 .fchecks{display:flex;flex-wrap:wrap;gap:0 26px}.fchecks>p,.fchecks>div{flex:1 1 100%}.findform .fchecks>p{margin:0;font-weight:600;font-size:14px}.fchecks>label{display:inline-flex;gap:8px;align-items:center;min-height:44px}
-.fsrc{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;padding:9px 0;min-height:44px}.fsrc input{width:20px;height:20px;margin:2px 0 0}.fsrc:has(input:disabled){opacity:.75}.fadd{display:inline-flex;align-items:center;min-height:44px;margin:-8px 0 0 32px}
+.fsrc{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;padding:9px 0;min-height:44px}.fsrc input{width:20px;height:20px;margin:2px 0 0}.fsrc:has(input:disabled){opacity:.75}.findform .fadd{margin:-6px 0 6px 32px}.findform .fmore{margin:8px 0 0;max-width:60ch}.fmore a,.fadd a{display:inline-block;padding:4px 0}#fdMore>summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}#fdMore>.findform{margin-top:8px}.findform .row{margin-top:10px}
+.pvwhen{margin:10px 0;padding-left:20px;display:grid;gap:6px;max-width:70ch}.starter{max-width:640px;margin-top:20px}.starter h2{margin:0 0 8px;font-size:22px}.starter p{margin:0;max-width:60ch}.starter label.f{margin-top:18px}.starter .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}#hist:empty{display:none}
 #findBody .acts,#shopBody .acts,.stronger .acts{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}#findBody .acts a{display:inline-flex;align-items:center;min-height:44px}
 .fsum{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;align-items:center;margin-top:18px}.fsum p{margin:0;max-width:60ch}
 .receipt{background:var(--sunk);border-radius:8px;padding:16px 18px;margin:20px 0;display:grid;gap:10px}.receipt p{margin:0}.receipt ul{list-style:none;margin:0;padding:0}.receipt li{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;padding:4px 0;overflow-wrap:anywhere}.receipt details li{display:block}.receipt summary,.far>summary,.find summary,.stronger>summary{cursor:pointer;display:list-item;padding:10px 0;line-height:24px;font-weight:600}.receipt .btn{justify-self:start}
-.finds{display:grid}.find{border-top:1px solid var(--rule);padding:22px 0;display:grid;gap:10px;overflow-wrap:anywhere}.find p{margin:0;max-width:68ch}.find.hit{border-top:4px solid var(--ink)}.fhead{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;justify-content:space-between}.fhead h3{margin:0;font-size:22px;line-height:1.2}.fhead h3:focus{outline:none}.fco{color:var(--soft)}
+.finds{display:grid}.find{border-top:1px solid var(--rule);padding:22px 0;display:grid;gap:10px;overflow-wrap:anywhere}.find p{margin:0;max-width:68ch}.fhead{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;justify-content:space-between}.fhead h3{margin:0;font-size:22px;line-height:1.2}.fhead h3:focus{outline:none}.fco{color:var(--soft)}
 .ftag{font-weight:600;color:var(--soft)}.ftag.good{color:var(--ink)}.ftag.sure{background:var(--ink);color:var(--bg);border-radius:6px;padding:2px 10px}
 .fneeds{list-style:none;margin:0;padding:0}.fneeds li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:4px 18px;padding:9px 0;border-bottom:1px solid var(--rule)}.fneeds span{color:var(--soft)}.far{border-top:1px solid var(--rule)}
 .stronger{border-top:1px solid var(--rule);margin-top:26px;padding-top:8px;max-width:720px}.stronger>div{margin-top:14px}
@@ -379,6 +380,21 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 .bottombar .n{margin:-14px 0 0 66px}
 .loop .draft .btn{flex:0 0 auto}
 }
+/* Find jobs: results first */
+.lead:has(+#findBody .finds)>p{display:none}
+.receipt.done{background:none;padding:0;margin:14px 0 18px;gap:4px}
+.receipt.done li.one{display:block}
+.find.hit{background:var(--sunk);border:0;border-radius:12px;padding:clamp(18px,3vw,30px);margin-bottom:22px}
+.find.hit .fhead{flex-direction:column-reverse;align-items:flex-start;gap:12px}
+.find.hit .fhead h3{font-size:clamp(28px,4vw,40px);line-height:1.08}
+.find.hit .fco,.find.hit .muted{color:var(--ink)}
+.find.hit+.find{border-top:0}
+/* A toast never sits on what someone is reading */
+@media(max-width:820px){#toast{bottom:calc(76px + env(safe-area-inset-bottom))!important;width:max-content;max-width:calc(100vw - 32px)}}
+.findform details>summary{cursor:pointer;min-height:44px;line-height:24px;padding:10px 0;font-weight:600}.findform details>summary .muted{font-weight:400;margin-left:8px}
+.spin{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-1px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin 1s linear infinite}@media(prefers-reduced-motion:reduce){.spin{animation:none;border-style:dotted}}
+#v-jobs.jobopen>[data-news]{display:none}#welcome>[data-news]:not(:empty){padding-bottom:20px}.sentit{display:grid}.lastq,.fnews{display:flex;gap:4px 20px;flex-wrap:wrap;align-items:center;justify-content:space-between;border:1px solid var(--rule);border-radius:8px;padding:10px 16px;margin:0 0 18px}.lastq p,.fnews p{margin:0;max-width:62ch}p.lastq{display:block}.fnews{margin:18px 0 28px}.fnews a{min-height:44px;display:inline-flex;align-items:center}.lastq .acts,#fdStuck .acts{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap}#fdStuck a{min-height:44px;display:inline-flex;align-items:center}
+.kept{border-width:1px}@media(max-width:820px){.ln{min-height:44px;padding-block:9px}}
 /* themes: src/theme.js sets data-look, and only that look's marks and styles show */
 #hello{display:contents}[data-only]{display:none}:root[data-look=charted] [data-only=charted],:root[data-look=marked] [data-only=marked],:root[data-look=briefing] [data-only=briefing]{display:contents}
 .themes{border:0;margin:44px 0 0;padding:0}.themes legend{padding:0}.themeset{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px}
@@ -412,7 +428,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 
 <main class="wrap" id="main" tabindex="-1">
 <section class="view page on" id="v-today">
-  <div id="welcome">
+  <div id="welcome"><div data-news></div>
     <div id="hello"></div>
     <nav class="doors" aria-label="Ways to start">
       <a href="#new" data-go="new"><b>I found a job</b><span>Find out if you fit, and get the résumé if you do.</span></a>
@@ -435,7 +451,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
     <p class="muted small privline">Nothing is saved unless you say so. Nothing is ever sent or applied for on your behalf.</p>
   </div>
   <div id="day" hidden>
-    <div id="plan"></div>
+    <div id="plan"></div><div data-news></div>
     <div class="weekline"><p id="weekLine"></p><button class="link" id="weekBtn">Review my week</button><button class="link" id="icsBtn">Add dates to my calendar</button><button class="link" id="sweepBtn">Check my inbox for replies</button></div>
     <p class="muted small" id="icsNote" role="status"></p>
   </div>
@@ -469,7 +485,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 </section>
 
 <section class="view page" id="v-jobs">
-  <div class="pagehead"><h1 tabindex="-1">Jobs</h1><div class="acts"><button class="btn ghost" id="rankBtn">Which first?</button><a class="btn ghost" href="#proof" data-go="proof">See them in 3D</a><a class="btn ghost" href="#find" data-go="find">Find jobs</a></div></div>
+  <div class="pagehead"><h1 tabindex="-1">Jobs</h1><div class="acts"><button class="btn ghost" id="rankBtn">Which first?</button><a class="btn ghost" id="roomLink" href="#proof" data-go="proof">See them in 3D</a><a class="btn ghost" id="findLink" href="#find" data-go="find">Find jobs</a></div></div><div data-news></div>
   <div id="findBox" hidden><label class="f" for="jobFind">Find a job</label><input type="text" id="jobFind" placeholder="Company or role"></div>
   <div class="pipe" id="cols"></div>
   <div id="drawer" hidden role="region" aria-labelledby="drTitle">
@@ -500,6 +516,10 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 <section class="view page" id="v-you">
   <div class="pagehead"><div><h1 tabindex="-1">You</h1><p class="muted">Everything Claude writes comes from here, or from what you tell it.</p></div></div>
   <nav class="jump" id="youJump" aria-label="On this page"><button class="link" data-jump="hist">History</button><button class="link" data-jump="cardView">Your card</button><button class="link" data-jump="themes">Theme</button><button class="link" data-jump="dataBox">Privacy and data</button></nav>
+  <div id="youMsg"></div>
+  <div class="starter" id="youAdd" hidden><h2>Start with your résumé</h2><p>Claude copies it in, word for word. After that, every fit check, search and résumé starts from it, and you never paste it again.</p>
+    <label class="f" for="youResumeText">Your résumé</label><textarea id="youResumeText" rows="5" placeholder="Paste your résumé or LinkedIn experience here, or attach a PDF or Word file."></textarea><div id="youResumeErr" hidden></div>
+    <div class="acts"><button class="btn" id="youKeep">Remember my résumé</button><button class="btn ghost" data-attach="youResume">Attach a file</button></div><p class="starthint" id="youHint" role="alert"></p></div>
   <div class="hist"><div class="hist" id="hist"></div><div id="cardView"></div></div>
   <div class="alsohere"><h3>From your history</h3><ul><li><button data-act="linkedin"><b>LinkedIn headline</b><span>A headline and About from your real work</span></button></li><li><button data-act="feedback"><b>Report a problem</b><span>With your details taken out. You choose whether to send it</span></button></li></ul></div>
   <fieldset class="themes" id="themes"><legend><h2>Theme</h2></legend><p class="muted">Same jobs, same tools. Pick the one you like to look at.</p><div class="themeset">

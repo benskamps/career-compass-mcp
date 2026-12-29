@@ -201,16 +201,17 @@ async function fitCall(s, full, posting, signal) {
 }
 /** Strong, every must-have met and every knockout cleared: the only case where the résumé is written unasked. */
 const surefire = (f) => f.v === "strong" && f.ms.length > 0 && f.ms.every((m) => m.status === "meets") && f.ks.every((k) => k.status === "clears");
-async function cvCall(s, resume, posting, r, signal) {
-  const src = clipBytes(resume || savedResume(), 120000), f = readFit(r);
-  const cv = cvs.read(await askJSON(s, cvs.prompt(fence(src), fence(clipBytes(posting, 80000)), f), signal), src, f, resume ? null : A.srv().getStore().career.profile);
+async function cvCall(s, resume, posting, r, signal, was) {
+  const src = clipBytes(resume || savedResume(), 120000), f = readFit(r), mine = cvs.own(was);
+  const cv = cvs.read(await askJSON(s, cvs.prompt(fence(src), fence(clipBytes(posting, 80000)), f, mine), signal), src, f, resume ? null : A.srv().getStore().career.profile);
   if (!cv) throw { code: "invalid_json" };
-  return cv;
+  const d = new Date(); cv.at = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); // the day it was written
+  return cvs.restore(cv, mine);
 }
 /** Claude, or a thrown reason the job's page can show where the button was. */
 async function claude() { const s = await A.sample(); if (!s) throw { code: "no_claude" }; return s; }
 const runFit = async ({ resume, posting, signal }) => fitCall(await claude(), resume || savedResume(), posting, signal);
-const runCv = async ({ resume, posting, fit: r, signal }) => cvCall(await claude(), resume, posting, r, signal);
+const runCv = async ({ resume, posting, fit: r, signal, was }) => cvCall(await claude(), resume, posting, r, signal, was);
 /** Keep, cut, download, copy or write again: the same buttons wherever a résumé shows. */
 function cvClick(b, cv, company, changed, again, redraw, told) {
   const k = b.dataset.cv, i = Number(b.dataset.i), copy = () => JSON.parse(JSON.stringify(cv));
@@ -228,6 +229,7 @@ function cvClick(b, cv, company, changed, again, redraw, told) {
   if (k === "word") A.download(cvs.file(cv, company), b);
   if (k === "copy") copyText(b, cvs.text(cv).replace(/^#+ /gm, ""));
   if (k === "again") again();
+  if (k === "asks") { const d = $("#cvAsks"); d.open = true; d.scrollIntoView({ block: "start" }); d.querySelector("textarea")?.focus({ preventScroll: true }); }
   if (k === "stronger") {
     const said = [...document.querySelectorAll("#cvAsks textarea")].map((t) => ({ q: cv.asks?.[Number(t.dataset.ask)], a: t.value.trim() })).filter((x) => x.q && x.a);
     if (!said.length) { document.querySelector("#cvAsks textarea")?.focus(); A.announce("Answer at least one first."); return; }
@@ -484,6 +486,7 @@ JSON: {"landing":"","checks":{"situation":{"ok":true,"note":""},"action":{"ok":t
     if (!isObj(r) || !isObj(r.checks)) throw { code: "invalid_json" };
     cur.fb = r; I.turns.push(cur); renderIvLog();
     const nq = str(r.next_question, 600), fu = r.next_is_followup === true && canFollow;
+    if (!nq && I.n < MAX) { I.cur = null; I.busy = false; await nextMain(""); $("#ivFb").innerHTML ||= `<div class="fcard"><h3>On your last answer</h3>${fbHTML(r)}</div>`; return; } // left blank too soon: ask for it
     if (!nq || (!fu && I.n >= MAX)) { I.cur = null; return finishIv(); }
     if (!fu) I.n++;
     I.cur = { q: nq, followup: fu }; renderIv();

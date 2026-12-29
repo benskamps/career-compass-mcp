@@ -903,12 +903,16 @@ async function keepResume(resume, id = cur.id) {
   m.busy = false; m.ctl = null; if (gen === state.gen) renderAllData();
 }
 function drawMemo() {
-  const m = state.memo && cur.view === "job" && state.memo.id === cur.id ? state.memo : null;
-  put($("#jobMsg"), state.reading && state.reading === cur.id && cur.view === "job" ? `<div class="memo" role="status"><p>Reading the full posting…</p></div>` : !m ? "" : m.busy ? `<div class="memo" role="status"><p>Copying your résumé into your history…</p></div>`
-    : m.err ? `<div class="memo"><p><b>Your résumé didn't get remembered.</b> ${esc(m.err)}</p><button class="btn ghost small" data-memo="again">Try again</button></div>`
-    : `<div class="memo"><p><b>Your résumé is remembered${PV.get().privateMode ? " until you close this page" : ""}.</b> Copied ${esc(m.done)}, word for word.${m.left ? ` ${m.left === 1 ? "One thing" : m.left + " things"} didn't match your résumé exactly, so ${m.left === 1 ? "it was" : "they were"} left out.` : ""}</p><a href="#you" data-go="you">Look it over</a><button class="link" data-memo="undo">Forget it</button></div>`);
+  const m = state.memo && cur.view === "job" && state.memo.id === cur.id ? state.memo : null, y = state.memo?.id === "you" ? state.memo : null;
+  put($("#youMsg"), memoHTML(y)); $("#youKeep").disabled = !!y?.busy;
+  put($("#jobMsg"), state.reading && state.reading === cur.id && cur.view === "job" ? `<div class="memo" role="status"><p>Reading the full posting…</p></div>` : memoHTML(m));
 }
-$("#jobMsg").addEventListener("click", (e) => { const k = e.target.closest("[data-memo]")?.dataset.memo, m = state.memo; if (k === "again") { state.memo = null; keepResume(m.resume, m.id); } if (k === "undo") { m.undo(); $("#drTitle")?.focus({ preventScroll: true }); } });
+function memoHTML(m) {
+  return !m ? "" : m.offer ? `<div class="memo"><p><b>Remember your résumé too?</b> You never paste it again, and Find jobs uses it.</p><button class="btn ghost small" data-memo="again">Remember it</button><button class="link" data-memo="no">Not now</button></div>` : m.busy ? `<div class="memo" role="status"><p>Copying your résumé into your history…</p></div>`
+    : m.err ? `<div class="memo"><p><b>Your résumé didn't get remembered.</b> ${esc(m.err)}</p><button class="btn ghost small" data-memo="again">Try again</button></div>`
+    : `<div class="memo"><p><b>Your résumé is remembered${PV.get().privateMode ? " until you close this page" : ""}.</b> Copied ${esc(m.done)}, word for word.${m.left ? ` ${m.left === 1 ? "One thing" : m.left + " things"} didn't match your résumé exactly, so ${m.left === 1 ? "it was" : "they were"} left out.` : ""}</p>${m.id === "you" ? `<a href="#find" data-go="find">Find jobs that fit it</a>` : `<a href="#you" data-go="you">Look it over</a>`}<button class="link" data-memo="undo">Forget it</button></div>`;
+}
+for (const box of ["#jobMsg", "#youMsg"]) $(box).addEventListener("click", (e) => { const k = e.target.closest("[data-memo]")?.dataset.memo, m = state.memo; if (k === "again") { state.memo = null; keepResume(m.resume, m.id); } if (k === "no") { dropMemo(); drawMemo(); $("#drTitle")?.focus({ preventScroll: true }); } if (k === "undo") { m.undo(); (box === "#youMsg" ? $("#v-you h1") : $("#drTitle"))?.focus({ preventScroll: true }); } });
 async function startFit(sample) {
   const resume = $("#resumeText").value.trim(); const posting = $("#postingText").value.trim();
   const rf = state.files.resume, pf = state.files.posting;
@@ -944,8 +948,11 @@ async function takeFiles(list, target) {
     try {
       hint(`Reading ${f.name}…`); toast(`Reading ${f.name}…`, 1200);
       const r = await readFile(f); fileError(target, null);
+      if (["ivResume", "youResume", "findResume"].includes(target) && r.kind !== "text" && target !== "ivResume") throw new FileProblem(`${f.name} is a picture, and this needs text.`, "Attach a PDF or Word file, or paste the text.");
       if (target === "ivResume" && r.kind !== "text") throw new FileProblem(`${f.name} is a picture, and the practice interview needs text.`, "Attach a PDF or Word file, or paste the text.");
       if (target === "ivResume") $("#ivResumeText").value = r.text;
+      else if (target === "youResume") $("#youResumeText").value = r.text;
+      else if (target === "findResume") find.setResume(r.text);
       else if (target === "chat") { state.pending.push(r); renderComposerTop(); }
       else if (r.kind === "text" && !$(`#${target}Text`).value.trim()) { $(`#${target}Text`).value = r.text; }
       else { state.files[target].push(r); renderStartFiles(); }
@@ -1065,7 +1072,8 @@ function dropDraft() { job.drop(DRAFT); if (Object.values(live).includes(DRAFT))
 const STAGE_LABEL = { discovered: "Considering", applied: "Applied", screening: "Screening", interviewing: "Interviewing", offer: "Offer", negotiating: "Negotiating", accepted: "Accepted", rejected: "Rejected", withdrawn: "Withdrawn", ghosted: "No reply (ghosted)" };
 const stageLabel = (s) => STAGE_LABEL[s] || s;
 const CLOSED = ["rejected", "withdrawn", "ghosted"];
-function renderAllData() { if (!srv) return; renderPlan(); renderJobs(); renderHistory(); renderStartFiles(); tools.render(); if (cur.view === "job") { drawTop(cur.id); if (!$("#jobStep").contains(document.activeElement)) job.draw(cur.id); } }
+const drawNews = () => { const h = find.newsHTML(); for (const el of $$("[data-news]")) put(el, h); };
+function renderAllData() { if (!srv) return; drawNews(); renderPlan(); renderJobs(); renderHistory(); renderStartFiles(); tools.render(); if (cur.view === "job") { drawTop(cur.id); if (!$("#jobStep").contains(document.activeElement)) job.draw(cur.id); } }
 
 /** One application's follow-up as its own .ics: the server's calendar, cut to that event. */
 function eventsFor(ics, uidPrefix) {
@@ -1097,8 +1105,9 @@ const stepFor = (a) => CCLoops.step(a, job.facts(a), new Date());
 /** The pipeline: one row a job, one column a step. Groups with nothing in them aren't drawn. */
 function renderJobs() {
   const box = $("#cols"), all = apps();
+  $("#findLink").hidden = !all.length; $("#roomLink").textContent = all.length ? "See them in 3D" : "See how it works in 3D";
   $("#rankBtn").hidden = all.filter((a) => !CLOSED.includes(a.status)).length < 2;
-  if (!all.length) { box.innerHTML = `<p>No jobs yet. Add one you found, or have Claude <a href="#find" data-go="find">look for some</a>.</p>`; return; }
+  if (!all.length) { box.innerHTML = `<div class="starter"><h2>No jobs yet</h2><p>Bring one you've found, or let Claude go looking. Each job then gets a page that takes you from fit to offer.</p><div class="acts"><a class="btn" href="#new" data-go="new">Add a job</a><a class="btn ghost" href="#find" data-go="find">Have Claude find some</a></div></div>`; return; }
   const find = $("#jobFind").value.trim().toLowerCase(), open = all.filter((a) => !CLOSED.includes(a.status) && a.status !== "accepted");
   $("#findBox").hidden = open.length <= 12 && !find;
   const had = document.activeElement?.closest?.("#cols [data-app]")?.dataset.app, wasOpen = $("#cols details")?.open;
@@ -1184,12 +1193,13 @@ function drawTop(id) {
   const draft = id === DRAFT, on = job.stepOf(a);
   put($("#jobHead"), `<h1 id="drTitle" tabindex="-1">${esc(a.role || (job.busy(id) ? "Reading the posting" : BLANK[on] || "New job"))}</h1><p>${esc([a.company, a.location].filter(Boolean).join(", "))}${a.postingUrl && /^https:\/\//.test(a.postingUrl) ? ` · <a href="${esc(a.postingUrl)}" target="_blank" rel="noopener">Posting</a>` : ""}</p>`);
   drawMemo();
-  if (draft) { const cv = draftResume(); put($("#jobNow"), `<div class="kept"><p><b>Not saved yet.</b> Keep it and it stays here until you have an answer.${cv ? " Keep your résumé too, and you never paste it again." : ""}</p><div class="acts">${cv ? `<button class="btn" data-draft="both">Keep the job and my résumé</button><button class="btn ghost" data-draft="keep">Just the job</button>` : `<button class="btn" data-draft="keep">Keep this job</button>`}<button class="btn ghost" data-draft="drop">Discard</button></div></div>`); return; }
+  if (draft) { const cv = draftResume(); put($("#jobNow"), job.busy(id) ? "" : `<div class="kept"><p><b>Not saved yet.</b>${cv ? " Keep your résumé too, and you never paste it again." : ""}</p><div class="acts">${cv ? `<button class="btn small" data-draft="both">Keep both</button><button class="btn ghost small" data-draft="keep">Just the job</button>` : `<button class="btn small" data-draft="keep">Keep this job</button>`}<button class="link" data-draft="drop">Discard</button></div></div>`); return; }
   const shut = state.closed.find((c) => c.id === id), x = stepFor(a);
   if (shut) { put($("#jobNow"), shutHTML(shut)); return; }
   if (!x) { put($("#jobNow"), `<section class="lead onjob quiet" aria-label="Next step"><h2>Closed: ${esc(stageLabel(a.status).toLowerCase())}.</h2>${a.status === "rejected" ? `<p>A gracious reply keeps the door open.</p><div class="acts"><button class="btn ghost" data-q="rejection">Write the reply</button></div>` : ""}</section>`); return; }
   if (x.kind === "loop") { put($("#jobNow"), loopHTML(x)); return; }
   const acts = x.acts.map((c, i) => [c, i]).filter(([c]) => !(OPENS[c.do] === on || (c.do === "write" && on === "apply"))).slice(0, 2);
+  if (on === "apply" && job.facts(a).cvNew && OPENS[x.acts[0]?.do] === "apply") { put($("#jobNow"), ""); return; } // the résumé itself is the next step, and "I sent it" is beside it
   put($("#jobNow"), `<section class="lead onjob${x.kind === "wait" ? " quiet" : ""}" aria-label="Next step" data-of="${esc(id)}"><h2>${esc(x.title)}</h2><p>${esc(x.why)}</p>${acts.length ? `<div class="acts">${acts.map(([c, i], n) => `<button class="btn${n ? " ghost" : ""}" data-act-n="${i}">${esc(c.label)}</button>`).join("")}</div>` : ""}</section>`);
 }
 /** Stage, dates and notes: one closed line under the work. */
@@ -1285,7 +1295,7 @@ async function keepDraft(company, role, withCv = false) {
   swap(DRAFT, id); state.draft = null; state.draftWork = undefined; state.keptAs = id; persist();
   go(`job/${id}/${step}`, { replace: true, still: true });
   if (cv) keepResume(cv, id);
-  const next = $("#jobNow h2, #jobNow h3"); if (next) { next.tabIndex = -1; next.focus({ preventScroll: true }); }
+  const next = $("#jobNow h2, #jobNow h3") || $("#drTitle"); if (next) { next.tabIndex = -1; next.focus({ preventScroll: true }); }
   if (twin) { toast(`${company} was already in your jobs, so this is with it now.`); return; }
   showUndo("Kept. It's in your jobs now.", async () => { if (cv && state.memo?.id === id) { if (state.memo.undo) state.memo.undo(); else dropMemo(); } const now = state.work[id]; await srv.remove(id); delete state.work[id]; state.draft = d; state.draftWork = now; swap(id, DRAFT); persist(); go(`job/draft/${step}`, { replace: true, still: true }); });
 }
@@ -1364,7 +1374,7 @@ $("#drawer").addEventListener("click", (e) => {
   const q = e.target.closest("[data-q]"); if (q) doFor(id, q.dataset.q);
 });
 document.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-act-n]"); if (b) { act(b.closest("[data-of]").dataset.of, +b.dataset.actN); return; }
+  const b = e.target.closest("[data-act-n]"); if (b) { if (b.closest("#jobStep")) $("#drTitle").focus({ preventScroll: true }); act(b.closest("[data-of]").dataset.of, +b.dataset.actN); return; } // the step is redrawn only when nobody is in it
   const c = e.target.closest("[data-nudge]"); if (!c) return;
   const entry = state.closed.find((x) => x.id === c.closest("[data-of]").dataset.of); if (!entry) return;
   if (c.dataset.nudge === "again") writeNudge(entry, findApp(entry.id));
@@ -1574,6 +1584,7 @@ async function wipeAll() {
       for (const k of names) { try { if ((await col.doc(k).get()).exists) left.push(k); } catch { left.push(k + " (couldn't check)"); } }
     }
   }
+  $("#resumeText").value = $("#youResumeText").value = "";
   state.chatSaved = false; state.wiped = true; state.loaded = true;
   renderComposerTop(); renderThread(); showChat(); renderAllData(); renderKeepAsk(); saveLabel();
   return { left, where: state.storage };
@@ -1587,7 +1598,8 @@ function renderHistory() {
     return `<details ${k === "profile" || k === "experience" ? "open" : ""}><summary>${label}${Array.isArray(v) ? ` (${v.length})` : ""}</summary>${items}<div class="acts" style="margin-top:8px"><button class="btn ghost small" data-delsec="${k}">Delete this section</button></div></details>`;
   }).join("");
   const j = (s.journal || []).slice(-12).reverse().map((e) => `<div class="item"><b>${esc(e.date || "")}</b> ${esc(e.type || "")}${e.company ? " · " + esc(e.company) : ""}: ${esc(e.summary || "")}${e.origin === "inferred" ? ` <span class="muted">(Claude's read)</span>` : ""}</div>`).join("");
-  $("#hist").innerHTML = (blocks || `<div class="empty">Nothing saved yet. Check a job with your résumé, then choose Save my history on its Fit step. Every save asks you first. The conversation is kept only if you say so (see Privacy below).</div>`) + (j ? `<details><summary>Journal (latest ${Math.min(12, s.journal.length)} of ${s.journal.length})</summary>${j}</details>` : "");  // where it is kept and who can read it: the Privacy panel below
+  $("#hist").innerHTML = (blocks || ``) + (j ? `<details><summary>Journal (latest ${Math.min(12, s.journal.length)} of ${s.journal.length})</summary>${j}</details>` : "");  // where it is kept and who can read it: the Privacy panel below
+  $("#youAdd").hidden = !!blocks; $("#youJump [data-jump=hist]").hidden = !blocks; drawMemo();
   renderPrivacy();
   $$("[data-delsec]").forEach((b) => b.onclick = () => confirmBox(`Delete your saved ${b.dataset.delsec}? The app keeps the last five versions, so Career Compass can restore it if you ask.`, "Delete", async () => { await srv.dropSection(b.dataset.delsec); persist(); renderAllData(); }));
 }
@@ -1763,7 +1775,7 @@ function renderCard() {
     ? (state.card.source === "pasted" ? `The card you pasted${when ? " on " + when : ""}.` : state.card.source === "saved" ? "The card you saved earlier." : `The card Career Compass made you${when ? " on " + when : ""}.`) + " Your board may have moved since: Make an updated card refreshes it."
     : built ? "Built by the app from your saved history and board. For proof picked for your roles and a verdict on each, press Make an updated card." : "";
   el.innerHTML = `<section class="cardview" aria-labelledby="cardH"><div class="head"><h3 id="cardH">Your card</h3><span class="muted small">A short summary of you and the roles you're weighing. Paste it into any Claude chat to carry your search there.</span></div>
-    ${text ? `${cardHTML(text)}<p class="muted small" style="margin:8px 0 0">${esc(note)}</p>` : `<div class="empty" style="margin-top:12px">No card yet. Save your history (run a fit check and say yes when asked) or make one now. Have a card from another chat? Paste it here.</div>`}
+    ${text ? `${cardHTML(text)}<p class="muted small" style="margin:8px 0 0">${esc(note)}</p>` : `<div class="empty" style="margin-top:12px">No card yet. Make one, or paste one you have from another chat.</div>`}
     <div class="acts">${text ? `<button class="btn small" id="cardCopy">Copy card</button><button class="btn ghost small" id="cardDl">Download card</button>` : ""}<button class="btn ${text ? "ghost " : ""}small" id="cardMake">${text ? "Make an updated card" : "Make my card"}</button><button class="btn ghost small" id="cardPaste">Paste a card</button></div></section>`;
   if (text) {
     $("#cardCopy").onclick = async (e) => { try { await navigator.clipboard.writeText(text); e.target.textContent = "Copied"; announce("Card copied."); } catch { textBox("Your card", "Select all and copy.", "Close", () => {}); $("#mText").value = text; } setTimeout(() => (e.target.textContent = "Copy card"), 1600); };
@@ -1846,12 +1858,14 @@ async function keepFound({ company, role, url, text, source }, w, resume) {
     const r = await srv.call("pipeline_add", { company, role, status: "discovered", ...(url ? { postingUrl: url } : {}), ...(text ? { postingText: text } : {}), ...(source ? { source } : {}) }).catch((e) => ({ isError: true, content: [{ text: String(e?.message || e) }] }));
     id = apps().find((a) => !had.has(a.id))?.id; if (r.isError || !id) { toast(plainLine(r) || "Couldn't keep it. Try again."); return ""; }
   }
-  state.work[id] = { ...(state.work[id] || {}), ...w }; job.useResume(resume); persist(); go(`job-${id}`); toast(`${company} is in your jobs now.`); return id;
+  state.work[id] = { ...(state.work[id] || {}), ...w }; job.useResume(resume); persist(); if (resume && !tools.hasSaved() && !PV.get().privateMode && !state.memo?.busy) state.memo = { id, resume, offer: true }; go(`job-${id}`); announce(`${company} is in your jobs now.`); return id;
 }
 const connectors = CL.use("mcp").then((m) => (cap.mcp = m)).catch(() => null);
 let proof = { at: async () => {}, enter() {}, leave() {}, forget() {} };
 const find = window.CCFind({
-  $, esc, announce, fmtDate, showUndo, cvOk, persist, apps, here: () => cur.view === "find", isPrivate: () => PV.get().privateMode,
+  $, esc, announce, fmtDate, showUndo, cvOk, persist, apps, here: () => cur.view === "find", news: () => drawNews(), attach: (to) => { fileTarget = to; $("#fileIn").click(); },
+  /** A résumé pasted in one place fills the empty box in the other, for this visit. */
+  pasted: (t) => { const box = $("#resumeText"); if (t && !box.value.trim()) box.value = t; return box.value.trim(); }, isPrivate: () => PV.get().privateMode,
   sample: async () => (cap.sample ||= await withTimeout(samplePromise, 20000).catch(() => null)), mcp: () => cap.mcp, ready: () => connectors,
   keep: keepFound, reading: (id, on) => { state.reading = on ? id : ""; drawMemo(); },
   posting: (id, text) => { if (findApp(id)) { setWork(id, { ...(workOf(id) || {}), posting: text }); renderAllData(); } },
@@ -1872,6 +1886,7 @@ $$("[data-start]").forEach((a) => a.addEventListener("click", () => newDraft({ s
 $("#otherCv").onclick = () => { const b = $("#sheetResume"); b.dataset.open = "1"; b.hidden = false; $("#resumeText").focus(); };
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b?.dataset.act === "live") startFit(true); else if (b) pickAction(b.dataset.act); });
 $("#checkFit").onclick = checkNew;
+$("#youKeep").onclick = () => { const t = $("#youResumeText").value.trim(), short = t.length < 80; $("#youHint").textContent = short ? "Paste your résumé first, or attach a file." : ""; if (short) return $("#youResumeText").focus(); keepResume(t, "you"); };
 $("#ofWeigh").onclick = () => ready("", "Help me weigh this offer:\n\n" + [$("#ofCompany").value.trim(), $("#ofOffer").value.trim()].filter(Boolean).join("\n"));
 $("#compareBtn").onclick = () => compareBox();
 // "See an example" shows the built-in sample with no Claude call, so it works signed out,
