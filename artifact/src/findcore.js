@@ -83,7 +83,9 @@
   const worth = (j) => score(j) ?? ({ good: 0.62, maybe: 0.3, no: 0 })[j.guess] ?? -1;
   /** A listing this old is usually gone. */
   const stale = (j, now) => !!j.posted && j.posted < addDays(now, -120);
-  const rank = (a, b) => !!b.hit - !!a.hit || worth(b) - worth(a) || (b.needs?.length || 0) - (a.needs?.length || 0) || String(b.posted || b.foundAt).localeCompare(String(a.posted || a.foundAt));
+  /** A job known only by its title comes after every job that was read and is at least a stretch. */
+  const place = (j) => score(j) ?? Math.min(worth(j), 0.44);
+  const rank = (a, b) => !!b.hit - !!a.hit || place(b) - place(a) || (b.needs?.length || 0) - (a.needs?.length || 0) || String(b.posted || b.foundAt).localeCompare(String(a.posted || a.foundAt));
 
   /** Fill a job service's own search form from what the person asked for, using only fields it has. */
   const FIELDS = { role: ["keyword", "job_role", "search", "query", "keywords", "what", "q"], place: ["location", "where"], country: ["country_code", "country_admin_code", "country"], count: ["jobs_per_page", "limit"], pay: ["salary_min"], mode: ["workplace_types", "location_types", "work_type"], fresh: ["posted_date"], minutes: ["max_posted_minutes_ago"] };

@@ -904,7 +904,7 @@ async function keepResume(resume, id = cur.id) {
 }
 function drawMemo() {
   const m = state.memo && cur.view === "job" && state.memo.id === cur.id ? state.memo : null, y = state.memo?.id === "you" ? state.memo : null;
-  put($("#youMsg"), memoHTML(y)); $("#youKeep").disabled = !!y?.busy;
+  put($("#youMsg"), memoHTML(y)); put($("#findMsg"), memoHTML(state.memo?.id === "find" ? state.memo : null)); $("#youKeep").disabled = !!y?.busy;
   put($("#jobMsg"), state.reading && state.reading === cur.id && cur.view === "job" ? `<div class="memo" role="status"><p>Reading the full posting…</p></div>` : memoHTML(m));
 }
 function memoHTML(m) {
@@ -912,7 +912,7 @@ function memoHTML(m) {
     : m.err ? `<div class="memo"><p><b>Your résumé didn't get remembered.</b> ${esc(m.err)}</p><button class="btn ghost small" data-memo="again">Try again</button></div>`
     : `<div class="memo"><p><b>Your résumé is remembered${PV.get().privateMode ? " until you close this page" : ""}.</b> Copied ${esc(m.done)}, word for word.${m.left ? ` ${m.left === 1 ? "One thing" : m.left + " things"} didn't match your résumé exactly, so ${m.left === 1 ? "it was" : "they were"} left out.` : ""}</p>${m.id === "you" ? `<a href="#find" data-go="find">Find jobs that fit it</a>` : `<a href="#you" data-go="you">Look it over</a>`}<button class="link" data-memo="undo">Forget it</button></div>`;
 }
-for (const box of ["#jobMsg", "#youMsg"]) $(box).addEventListener("click", (e) => { const k = e.target.closest("[data-memo]")?.dataset.memo, m = state.memo; if (k === "again") { state.memo = null; keepResume(m.resume, m.id); } if (k === "no") { dropMemo(); drawMemo(); $("#drTitle")?.focus({ preventScroll: true }); } if (k === "undo") { m.undo(); (box === "#youMsg" ? $("#v-you h1") : $("#drTitle"))?.focus({ preventScroll: true }); } });
+for (const box of ["#jobMsg", "#youMsg", "#findMsg"]) $(box).addEventListener("click", (e) => { const k = e.target.closest("[data-memo]")?.dataset.memo, m = state.memo; if (k === "again") { state.memo = null; keepResume(m.resume, m.id); } if (k === "no") { dropMemo(); drawMemo(); $("#drTitle")?.focus({ preventScroll: true }); } if (k === "undo") { m.undo(); (box === "#youMsg" ? $("#v-you h1") : box === "#findMsg" ? $("#findH") : $("#drTitle"))?.focus({ preventScroll: true }); } });
 async function startFit(sample) {
   const resume = $("#resumeText").value.trim(); const posting = $("#postingText").value.trim();
   const rf = state.files.resume, pf = state.files.posting;
@@ -1072,7 +1072,8 @@ function dropDraft() { job.drop(DRAFT); if (Object.values(live).includes(DRAFT))
 const STAGE_LABEL = { discovered: "Considering", applied: "Applied", screening: "Screening", interviewing: "Interviewing", offer: "Offer", negotiating: "Negotiating", accepted: "Accepted", rejected: "Rejected", withdrawn: "Withdrawn", ghosted: "No reply (ghosted)" };
 const stageLabel = (s) => STAGE_LABEL[s] || s;
 const CLOSED = ["rejected", "withdrawn", "ghosted"];
-const drawNews = () => { const h = find.newsHTML(); for (const el of $$("[data-news]")) put(el, h); };
+const hasFinds = () => find.all().length > 0;
+const drawNews = () => { if (!srv) return; const h = find.newsHTML(); for (const el of $$("[data-news]")) put(el, el.dataset.news === "first" ? find.newsHTML(true) : h); $("#welcome").classList.toggle("hasfinds", hasFinds()); if (!apps().length) renderJobs(); };
 function renderAllData() { if (!srv) return; drawNews(); renderPlan(); renderJobs(); renderHistory(); renderStartFiles(); tools.render(); if (cur.view === "job") { drawTop(cur.id); if (!$("#jobStep").contains(document.activeElement)) job.draw(cur.id); } }
 
 /** One application's follow-up as its own .ics: the server's calendar, cut to that event. */
@@ -1107,7 +1108,7 @@ function renderJobs() {
   const box = $("#cols"), all = apps();
   $("#findLink").hidden = !all.length; $("#roomLink").textContent = all.length ? "See them in 3D" : "See how it works in 3D";
   $("#rankBtn").hidden = all.filter((a) => !CLOSED.includes(a.status)).length < 2;
-  if (!all.length) { box.innerHTML = `<div class="starter"><h2>No jobs yet</h2><p>Bring one you've found, or let Claude go looking. Each job then gets a page that takes you from fit to offer.</p><div class="acts"><a class="btn" href="#new" data-go="new">Add a job</a><a class="btn ghost" href="#find" data-go="find">Have Claude find some</a></div></div>`; return; }
+  if (!all.length) { box.innerHTML = `<div class="starter">${hasFinds() ? `<h2>None kept yet</h2><p>Keep the ones you like and they show up here.</p><div class="acts"><a class="btn ghost" href="#new" data-go="new">Add one you found yourself</a></div>` : `<h2>No jobs yet</h2><p>Bring one you've found, or let Claude go looking. Each job then gets a page that takes you from fit to offer.</p><div class="acts"><a class="btn" href="#new" data-go="new">Add a job</a><a class="btn ghost" href="#find" data-go="find">Have Claude find some</a></div>`}</div>`; return; }
   const find = $("#jobFind").value.trim().toLowerCase(), open = all.filter((a) => !CLOSED.includes(a.status) && a.status !== "accepted");
   $("#findBox").hidden = open.length <= 12 && !find;
   const had = document.activeElement?.closest?.("#cols [data-app]")?.dataset.app, wasOpen = $("#cols details")?.open;
@@ -1863,7 +1864,7 @@ async function keepFound({ company, role, url, text, source }, w, resume) {
 const connectors = CL.use("mcp").then((m) => (cap.mcp = m)).catch(() => null);
 let proof = { at: async () => {}, enter() {}, leave() {}, forget() {} };
 const find = window.CCFind({
-  $, esc, announce, fmtDate, showUndo, cvOk, persist, apps, here: () => cur.view === "find", news: () => drawNews(), attach: (to) => { fileTarget = to; $("#fileIn").click(); },
+  $, esc, announce, fmtDate, showUndo, cvOk, persist, apps, here: () => cur.view === "find", news: () => drawNews(), remember: (t) => keepResume(t, "find"), attach: (to) => { fileTarget = to; $("#fileIn").click(); },
   /** A résumé pasted in one place fills the empty box in the other, for this visit. */
   pasted: (t) => { const box = $("#resumeText"); if (t && !box.value.trim()) box.value = t; return box.value.trim(); }, isPrivate: () => PV.get().privateMode,
   sample: async () => (cap.sample ||= await withTimeout(samplePromise, 20000).catch(() => null)), mcp: () => cap.mcp, ready: () => connectors,

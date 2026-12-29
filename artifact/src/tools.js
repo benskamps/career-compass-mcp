@@ -222,7 +222,7 @@ function cvClick(b, cv, company, changed, again, redraw, told) {
   }
   if (k === "reword" || k === "remove") {
     const next = k === "remove" ? cvs.remove(copy(), i) : cvs.reword(copy(), i, $("#cvEdit")?.value);
-    if (next) { changed(next); A.showUndo(k === "remove" ? "Line removed." : "Wording saved.", () => changed(cv)); }
+    if (next) { changed(next); A.showUndo(k === "remove" ? "Line removed." : "Wording saved.", () => changed(cv)); (k === "reword" && document.querySelector(`.paper [data-i="${i}"]`) || $("#cvTitle"))?.focus({ preventScroll: true }); } // back to the line, never onto a button that approves one
     else if (k === "reword") { cvs.pick(cv, i); redraw(); }
   }
   if (k === "keep" || k === "cut") changed(cvs.settle(JSON.parse(JSON.stringify(cv)), k === "keep"));
