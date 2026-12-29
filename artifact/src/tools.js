@@ -86,6 +86,8 @@ function showNext(cardSel, boxSel) {
   if (!narrow()) { $(boxSel)?.focus(); return; }
   $(cardSel + " .qtext")?.focus({ preventScroll: true }); $(cardSel)?.scrollIntoView({ behavior: A.scrollMode(), block: "start" });
 }
+/** The end of a practice is shorter than what it replaces, so its heading is brought back below the top bar. */
+function showDone(sel) { const h = $(sel); h.focus({ preventScroll: true }); requestAnimationFrame(() => h.isConnected && (narrow() || h.getBoundingClientRect().top < 84) && h.scrollIntoView({ behavior: A.scrollMode(), block: "start" })); }
 const sendOnCtrlEnter = (el, fn) => el.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); fn(); } });
 
 // ─── Voice: read a line aloud, only after the person turns it on ────────────
@@ -359,7 +361,7 @@ function renderIv() {
     const w = I.wrap || {};
     field.innerHTML = `<h2 id="ivWrap" tabindex="-1">How it went</h2><div class="fcard"><h3>Your strongest answer</h3><p>${esc(str(w.strongest, 600))}</p></div><div class="fcard"><h3>The one to rework</h3><p>${esc(str(w.rework, 800))}</p></div><div class="fcard"><h3>The story still missing</h3><p>${esc(str(w.missing, 600))}</p></div>
       <div class="acts"><button class="btn go" data-i="copy">Copy the session</button><button class="btn" data-i="journal">Save the takeaway to my journal</button><button class="btn" data-i="new">New interview</button></div>`;
-    $("#ivWrap").focus({ preventScroll: true }); return;
+    showDone("#ivWrap"); return;
   }
   const t = I.cur;
   field.innerHTML = `${pips(I.n)}<div class="qcard"><p class="who">Interviewer · ${esc(I.setup.round)}${I.setup.company ? " · " + esc(I.setup.company) : ""}${t?.followup ? ` <span class="ftag">Follow-up</span>` : ""}<button type="button" class="btn small" id="ivVoice" aria-pressed="false" hidden>Read aloud</button></p>
@@ -602,7 +604,7 @@ function renderOf() {
     const n = gapsIn(plain(f.script, 2500)) + gapsIn(plain(f.need_time, 400));
     field.innerHTML = `<h2 id="ofDone" tabindex="-1">Your script</h2>${n ? `<p class="tofill"><b>Fill in ${n} ${n === 1 ? "thing" : "things"} before you call.</b> ${n === 1 ? "It's" : "They're"} marked below, and stay${n === 1 ? "s" : ""} marked when you copy.</p>` : ""}<div class="fcard"><p class="script">${marked(f.script, 2500)}</p></div><div class="fcard"><h3>If you need time</h3><p>${marked(f.need_time, 400)}</p></div>
       <div class="acts"><button class="btn go" data-o="copy">Copy the script</button><button class="btn" data-o="journal">Save it to my journal</button><button class="btn" data-o="again">Run it again</button><button class="btn" data-o="new">New offer</button></div>`;
-    $("#ofDone").focus({ preventScroll: true }); return;
+    showDone("#ofDone"); return;
   }
   const s = O.setup, prev = O.turns[O.turns.length - 1];
   field.innerHTML = `<div class="qcard"><p class="who">Practice call · ${esc(s.company || "the recruiter")} <span id="ofClock">00:00</span><button type="button" class="btn small" id="ofVoice" aria-pressed="false" hidden>Read aloud</button></p>${str(prev?.coach?.change) ? `<p class="chgnow"><b>What to change:</b> ${esc(str(prev.coach.change, 300))}</p>` : ""}${bars(s.base, s.ask)}
