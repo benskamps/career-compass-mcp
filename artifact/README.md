@@ -22,7 +22,30 @@ only through the viewer's connected Gmail, Google Calendar or Microsoft 365,
 calendar reminders as an .ics download, and the morning briefing is the Today
 tab.
 
+Themes: one page holds three looks, Charted (what a new visitor sees), Marked up and
+Briefing. Each is a folder in `looks/` with its fonts, a stylesheet that loads last, the
+first visit's words, its mark and thumbnails; `looks/charted/chart.js` and `looks/signs/`
+draw the picture on Today. `src/theme.js` applies one before the first paint. The person
+picks it under You; it's kept as `look` in `cc-data` and in this browser. The markup and
+behavior are the same in every theme, so a feature is built once. Run any browser test in
+one theme with `LOOK=briefing node -r ./artifact/test/look.cjs artifact/test/<test> ...`.
+
 App-only features (all in `src/app.js` and `template.html`):
+
+- **A job's page** (`src/job.js`): opens from a board card. Fit, Résumé, Interview and
+  Offer sit above the saved stage; they read the stage and never change it. What a job
+  keeps (posting, fit check, résumé) is saved as `work` beside the board in `cc-data`.
+- **The résumé** (`src/resume.js`): written unasked only for a strong fit with every
+  must-have met and every knockout cleared. The page checks what comes back: a number,
+  employer or job title the source text lacks is held in red, asked about, and left out of the file.
+  Saved contact details never go to Claude; the page adds them.
+- **Home's three tools** (`src/tools.js`): the fit check, the mock interview and
+  the offer call that began as `mini-apps/`. Each step is one `sample.json` call
+  with no tools. They share the résumé, the posting and the board: a fit check
+  opens the interview with its gaps, and a role on the board opens the interview
+  or the offer call. Nothing is saved unless the person presses Add to my board
+  or Save to my journal. Voice needs the `dictation` and `tts` capabilities.
+  Their prompts and rules match `mini-apps/src/`; change both together.
 
 - **Your card** (top of Your history): the latest Career Compass card from the
   conversation (one Claude made, or one the user pasted) in readable form, or

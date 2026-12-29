@@ -8,19 +8,21 @@ const src = (f) => readFileSync(join(here, "src", f), "utf8");
 const L = JSON.parse(readFileSync(join(here, "links.json"), "utf8"));
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 const href = (k) => esc(L[k] || "#");
-const MARK = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 4.5 20.2 16H11.8Z" fill="var(--acc)"/><path d="M11.8 16h8.4L16 27.5Z" fill="currentColor"/><circle cx="16" cy="16" r="2" fill="var(--bg)"/></svg>`;
+const looks = join(here, "../artifact/looks/charted"); // the app's first theme: these pages share its type and mark
+const MARK = readFileSync(join(looks, "brand.svg.html"), "utf8").trim().replace(/ id="needle"/, "");
 const TOOLS = [
   ["fit", "Fit check", "Paste a résumé and a posting, get a verdict and the two gaps."],
   ["interview", "Mock interview", "Five questions, honest feedback, the follow-up."],
   ["offer", "Offer call", "Rehearse your counter against a recruiter's pushbacks."],
 ];
 const top = (cur) => `<header class="top"><a class="brand" href="${href("app")}">${MARK}Career Compass</a>
-<nav class="kit" aria-label="Career Compass tools">${TOOLS.map(([k, name]) => `<a href="${href(k)}"${k === cur ? ' aria-current="page"' : ""}>${name}</a>`).join("")}</nav></header>`;
-const more = (cur) => `<section class="more" aria-labelledby="moreT"><div><h2 id="moreT">When you're ready for the whole job search</h2><p class="note" style="margin-top:8px">The full Career Compass app keeps your history and board in your own account: tailored résumés and cover letters, tracking and follow-ups, interview prep, offer reviews.</p></div>
-<ul>${TOOLS.filter(([k]) => k !== cur).map(([k, name, d]) => `<li><a href="${href(k)}"><b>${name}</b><span>${d}</span></a></li>`).join("")}<li><a href="${href("app")}"><b>The full Career Compass app</b><span>Everything in one place, saved to your account.</span></a></li></ul></section>`;
-const FOOT = `<footer><span>Career Compass. This page saves nothing and counts nothing: what you type goes only to your own Claude. Fonts load from Google Fonts.</span><a href="https://benskamps.github.io/career-compass-mcp/">About Career Compass</a></footer>`;
-const HEAD = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<nav class="kit" aria-label="Career Compass tools">${TOOLS.map(([k, name]) => `<a href="${href(k)}"${k === cur ? ' aria-current="page"' : ""}>${name}</a>`).join("")}<a href="${href("app")}">Full app</a></nav></header>`;
+// Where each tool lives in the app, so the link opens the same step there.
+const STEP = { fit: ["#new", "Do this check in the app"], interview: ["#job-draft-interview", "Open this interview practice in the app"], offer: ["#job-draft-offer", "Open this rehearsal in the app"] };
+const more = (cur) => `<section class="more" aria-labelledby="moreT"><div><h2 id="moreT">This tool is also part of one app</h2><p class="note" style="margin-top:8px">In Career Compass, the fit check, the résumé, the interview and the offer sit on one page for each job. It remembers your résumé if you let it, and shows what needs you today.</p><p class="toapp"><a href="${href("app")}${STEP[cur][0]}">${STEP[cur][1]}</a></p></div>
+<ul>${TOOLS.filter(([k]) => k !== cur).map(([k, name, d]) => `<li><a href="${href(k)}"><b>${name}</b><span>${d}</span></a></li>`).join("")}</ul></section>`;
+const FOOT = `<footer><span>Career Compass. This page saves nothing and counts nothing: what you type goes only to your own Claude.</span><a href="https://benskamps.github.io/career-compass-mcp/">About Career Compass</a></footer>`;
+const HEAD = `<style>${readFileSync(join(looks, "fonts.css"), "utf8").trim()}</style>
 <style>\n${src("shared.css")}</style>`;
 const JS = src("shared.js");
 for (const [name, key] of [["fit", "FIT"], ["interview", "INT"], ["offer", "OFFER"]]) {

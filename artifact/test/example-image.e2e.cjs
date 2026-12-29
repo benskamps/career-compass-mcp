@@ -21,17 +21,18 @@ const file = process.argv[2] || "/home/user/career-compass-mcp/artifact/dist/ind
     }, imgs);
     await p.goto("file://" + file); await p.waitForTimeout(1200);
     if (imgs) {
-      check(await p.isHidden("#fitExample"), "example hidden at start");
+      await p.click(".doors a >> nth=0"); check(await p.isHidden("#sampleFit"), "example hidden at start");
       await p.click("#sampleBtn"); await p.waitForTimeout(200);
-      const t = await p.innerText("#fitExample");
-      check(/Alex Rivera/.test(t) && /Top two gaps/.test(t), "example shows the built-in sample");
+      const t = await p.innerText("#sampleFit");
+      check(/Alex Rivera/.test(t) && /two gaps to fix/.test(t), "example shows the built-in sample");
       check((await p.getAttribute("#sampleBtn", "aria-expanded")) === "true", "aria-expanded true");
       check((await p.evaluate(() => window.__calls.length)) === 0, "no Claude call for the example");
-      await p.click("#sampleLiveBtn"); await p.waitForTimeout(800);
+      await p.click('#sampleFit [data-act="live"]'); await p.waitForTimeout(800);
       const c = await p.evaluate(() => window.__calls);
       check(c.length === 1 && /sample/i.test(c[0].last), "live sample button asks Claude");
-      await p.click("text=New conversation").catch(() => {}); await p.waitForTimeout(300);
+      await p.click("#askClose"); await p.waitForTimeout(300);
     }
+    await p.click('header [data-go="new"]');
     // attach an image in the composer path: use the start screen posting attach
     await p.evaluate(() => { window.__fail = 1; });
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");

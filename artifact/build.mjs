@@ -2,7 +2,7 @@
 // handlers in the browser and the real skills as Claude's instructions.
 //   node artifact/build.mjs   ->  artifact/dist/index.html
 import { build } from "esbuild";
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -59,22 +59,41 @@ const sample = stripFullOnly(readFileSync(join(skillsDir, "career-compass/sample
 
 const data = { version: pkg.version, skills, evidence, sample };
 const json = JSON.stringify(data).replace(/</g, "\\u003c");
-let html = readFileSync(join(here, "template.html"), "utf8");
+const template = readFileSync(join(here, "template.html"), "utf8");
+/**
+ * One app, three themes (src/theme.js picks one). Each is a folder in looks/: its embedded fonts, a stylesheet that loads
+ * last, the first visit, its mark and its thumbnails. The picture on Today is chart.js for Charted, and signs/ for the other two.
+ */
+const LOOKS = ["charted", "marked", "briefing"]; // the first is what a new visitor sees, here and in theme.js
+function dressed() {
+  const read = (f) => readFileSync(join(here, "looks", f), "utf8").trim(), each = (f) => LOOKS.map(f).join("\n");
+  let t = template;
+  const put = (at, by) => { if (t.split(at).length !== 2) throw new Error(`${at} must be in template.html once`); t = t.replace(at, () => by); };
+  const style = (looks, ...files) => `<style data-look="${looks}" media="not all">${files.map(read).join("\n")}</style>`;
+  put("<!--__CC_LOOKS__-->", `${style("marked briefing", "signs/signs.css")}\n${each((k) => style(k, k + "/fonts.css", k + "/look.css"))}\n<script>${readFileSync(join(here, "src/theme.js"), "utf8")}</script>`);
+  put("<!--__CC_WELCOMES__-->", each((k) => `<template data-hello="${k}">${read(k + "/welcome.html")}</template>`));
+  put("<!--__CC_MARKS__-->", each((k) => `<span data-only="${k}">${read(k + "/brand.svg.html")}</span>`));
+  put("<!--__CC_PICTURES__-->", `<script>${read("charted/chart.js")}\n${read("signs/signs.js")}</script>`);
+  return t;
+}
+function page(html, dir, thumbs) {
 html = html.replace("/*__CC_DATA__*/", () => `window.CC_DATA=${json};`)
            .replace("/*__CC_SERVER__*/", () => serverJs.replace(/<\/script/gi, "<\\/script"))
            // privacy.js runs first, in <head>, right after the CSP that makes it the page's one HTML door.
            // CC_TT=off builds without Trusted Types enforcement (the sanitizer still runs on every reply).
            .replace("__CC_CSP__", () => (process.env.CC_TT === "off" ? "" : "require-trusted-types-for 'script'; trusted-types default cc-raw; ") + "object-src 'none'; base-uri 'none'; form-action 'none'")
            .replace("/*__CC_PRIVACY__*/", () => readFileSync(join(here, "src/privacy.js"), "utf8").replace(/<\/script/gi, "<\\/script"))
-           .replace("/*__CC_APP__*/", () => ["src/markdown.js", "src/app.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n").replace(/<\/script/gi, "<\\/script"))
+           .replace("/*__CC_APP__*/", () => ["src/markdown.js", "src/loops.js", "src/resume.js", "src/insight.js", "src/tools.js", "src/job.js", "src/app.js"].map((f) => readFileSync(join(here, f), "utf8")).join("\n").replace(/<\/script/gi, "<\\/script"))
            .replaceAll("__CC_VERSION__", pkg.version);
-mkdirSync(join(here, "dist"), { recursive: true });
+mkdirSync(join(here, dir), { recursive: true });
 // claude.ai reads the thumbnail and search tags only in the first 8 KB of the page.
 for (const tag of ['<link rel="artifact-thumbnail"', '<meta name="claude:search"']) {
   const at = html.indexOf(tag);
   if (at < 0 || at > 8192 - 300) throw new Error(`${tag} must sit in the first 8 KB of index.html (found at ${at}); keep it above any inlined script.`);
 }
-writeFileSync(join(here, "dist/index.html"), html);
-// Gallery thumbnails (pages that use db get no automatic screenshot). Re-render with thumb/render.cjs.
-for (const f of ["thumb.png", "thumb-dark.png"]) copyFileSync(join(here, "thumb", f), join(here, "dist", f));
-console.log(`artifact/dist/index.html  ${(html.length / 1024).toFixed(0)} KB  (server ${(serverJs.length / 1024).toFixed(0)} KB, v${pkg.version})`);
+writeFileSync(join(here, dir, "index.html"), html);
+// Gallery thumbnails (pages that use db get no automatic screenshot): the first theme's.
+for (const f of ["thumb.png", "thumb-dark.png"]) copyFileSync(join(here, thumbs, f), join(here, dir, f));
+console.log(`artifact/${dir}/index.html  ${(html.length / 1024).toFixed(0)} KB  (server ${(serverJs.length / 1024).toFixed(0)} KB, v${pkg.version})`);
+}
+page(dressed(), "dist", "looks/" + LOOKS[0]);

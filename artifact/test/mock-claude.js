@@ -23,6 +23,8 @@
     opts.onText?.({ text: step.text });
     return { text: step.text };
   };
+  // Home's tools ask for JSON: window.__json(prompt) answers, or throws { code }.
+  sample.json = async (prompt, opts) => { (window.__prompts ||= []).push(prompt); await new Promise((r) => setTimeout(r, window.__jsonDelay || 20)); if (opts?.signal?.aborted) throw { code: "cancelled" }; return window.__json ? window.__json(prompt) : {}; };
   sample.limits = async () => ({ tools: { maxCount: 16 }, images: false });
   const mcp = {
     listTools: async () => ({ servers: [{ server: "Gmail", tools: [{ name: "search_threads" }, { name: "get_thread" }] }] }),

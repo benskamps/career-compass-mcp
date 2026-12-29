@@ -46,7 +46,7 @@ window.CCSafe = (() => {
 
   function safeHref(u) {
     const s = String(u || "").trim();
-    if (/^#[\w-]*$/.test(s)) return s;
+    if (/^#[\w/%.-]*$/.test(s)) return s;
     try { const x = new URL(s); return x.protocol === "https:" && x.hostname ? x.href : null; } catch { return null; }
   }
   const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
@@ -263,15 +263,18 @@ window.CCPrivacy = (() => {
   // ─── Saved-data summary for the privacy panel ────────────────────────────
   const size = (v) => { try { return new TextEncoder().encode(JSON.stringify(v ?? null)).length; } catch { return 0; } };
   const kb = (n) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`);
-  function inventory({ store, chat, card }) {
+  function inventory({ store, chat, card, work, noticed, look }) {
     const c = store?.career || {};
     const secs = Object.entries(c).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length));
     const apps = store?.pipeline?.applications || [];
     const backups = store?.backups ? Object.values(store.backups).reduce((n, v) => n + (Array.isArray(v) ? v.length : 0), 0) : 0;
-    const saved = savedChat(chat || []);
+    const saved = savedChat(chat || []), jobs = Object.keys(work || {});
     return [
       ["Your history", secs.length ? `${secs.length} section${secs.length > 1 ? "s" : ""} (${secs.map(([k]) => k).join(", ")})` : "nothing saved", size(c)],
-      ["Your board", apps.length ? `${apps.length} role${apps.length > 1 ? "s" : ""}` : "nothing tracked", size(store?.pipeline)],
+      ["Your jobs", apps.length ? `${apps.length} job${apps.length > 1 ? "s" : ""}` : "nothing tracked", size(store?.pipeline)],
+      ["With your jobs", jobs.length ? `fit checks, résumés, prep sheets and postings for ${jobs.length} job${jobs.length > 1 ? "s" : ""}` : "none", size(work)],
+      ["What Claude noticed", noticed?.items?.length ? `${noticed.items.length} on Today` : "nothing", noticed?.items?.length ? size(noticed) : 0],
+      ["Theme", look ? "your pick" : "none picked", size(look)],
       ["Journal", (store?.journal || []).length ? `${store.journal.length} note${store.journal.length > 1 ? "s" : ""}` : "empty", size(store?.journal)],
       ["Earlier versions", backups ? `${backups} kept, so a delete or overwrite can be undone` : "none", size(store?.backups)],
       ["Your card", card ? "kept" : "none", size(card)],
@@ -292,14 +295,14 @@ window.CCPrivacy = (() => {
   function renderPanel(el, ctx) {
     if (!el) return;
     const p = prefs; const where = ctx.where();
-    const rows = inventory({ store: ctx.store(), chat: ctx.chat(), card: ctx.card() });
+    const rows = inventory({ store: ctx.store(), chat: ctx.chat(), card: ctx.card(), work: ctx.work?.(), noticed: ctx.noticed?.(), look: ctx.look?.() });
     const always = Object.keys(ctx.allowAlways || {}).filter((k) => ctx.allowAlways[k]);
     const place = p.privateMode ? "Private mode is on: nothing you do here is saved, only this setting."
       : where === "account" ? "Saved privately to your Claude account, under your own id. Other visitors can't see it, and this app's code never sends it anywhere."
       : "Saved in this browser only. It won't follow you to another device, and clearing site data removes it.";
     el.innerHTML = `<section class="privacy" aria-labelledby="pvH">
   <h3 id="pvH">Privacy</h3>
-  <p class="small">${esc(place)} Career Compass has no telemetry. Your text goes only to Claude, when you ask something, and your mail or calendar is searched only after you press Allow on each search. The page loads its fonts from Google, and its PDF and Word readers from public code libraries (cdnjs, jsDelivr) when you use them; those services see that a page was opened, not what you typed.</p>
+  <p class="small">${esc(place)} Career Compass has no telemetry. Your text goes only to Claude, when you ask something. On Today, Claude also looks across the jobs you saved, at most once a day, unless you turn that off there. Your mail or calendar is searched only after you press Allow on each search. The page loads its PDF and Word readers from public code libraries (cdnjs, jsDelivr) when you use them; those services see that a page was opened, not what you typed.</p>
   <table class="pvt"><thead><tr><th scope="col">What's kept</th><th scope="col">Now</th><th scope="col" class="num">Size</th></tr></thead><tbody>
   ${rows.map((r) => `<tr><td>${esc(r.what)}</td><td>${esc(r.detail)}</td><td class="num">${r.bytes ? esc(kb(r.bytes)) : "–"}</td></tr>`).join("")}
   </tbody></table>
@@ -308,8 +311,8 @@ window.CCPrivacy = (() => {
     <label class="small"><input type="checkbox" data-pv="redact" ${p.redact ? "checked" : ""} ${p.privateMode ? "disabled" : ""}> Leave email addresses, phone numbers and profile links out of the saved conversation and card (most formats)</label>
     <label class="small"><input type="checkbox" data-pv="privateMode" ${p.privateMode ? "checked" : ""}> Private mode: save nothing (turning it on deletes what's saved now)</label>
   </div>
-  ${always.length ? `<p class="small">This visit you chose not to be asked again before: ${esc(always.join(", ").replace(/_/g, " "))}. <button class="link small" id="pvAsk">Ask me every time again</button></p>` : `<p class="small muted">Every save to your history or board shows you exactly what will be written and waits for Allow.</p>`}
-  <div class="acts"><button class="btn ghost small" id="pvExport">Download my data</button><button class="btn ghost small" id="pvWipe">Delete everything</button></div>
+  ${always.length ? `<p class="small">This visit you chose not to be asked again before: ${esc(always.join(", ").replace(/_/g, " "))}. <button class="link small" id="pvAsk">Ask me every time again</button></p>` : `<p class="small muted">Every save Claude makes to your history or jobs shows you exactly what will be written and waits for Allow.</p>`}
+  <div class="acts"><button class="btn ghost small" id="pvExport">Download my data</button><button class="btn ghost small" id="pvImport">Import</button><button class="btn ghost small" id="pvWipe">Delete everything</button></div>
   <p class="small" id="pvNote" role="status"></p>
   <p class="small muted">This is Career Compass ${esc(ctx.version || "")}. The original lives at <a href="${ORIGINAL}" target="_blank" rel="noopener noreferrer">${ORIGINAL.replace("https://", "")}</a>: check the address bar. Copies made with Make your own can be changed by whoever made them. Career Compass only ever asks to read mail and calendar; a page that asks to send or delete isn't the original. Like any app here, its maker can publish new versions of its code.</p>
 </section>`;
@@ -317,7 +320,7 @@ window.CCPrivacy = (() => {
       const k = b.dataset.pv;
       if (k === "privateMode" && b.checked) {
         b.checked = false;
-        ctx.confirm("Turn on private mode? Everything saved now (history, board, journal, card, conversation) is deleted, and nothing new is saved while it's on. This can't be undone.", "Delete and turn on", async () => {
+        ctx.confirm("Turn on private mode? Everything saved now (history, jobs, journal, card, conversation) is deleted, and nothing new is saved while it's on. This can't be undone.", "Delete and turn on", async () => {
           const r = await ctx.wipe(); set({ privateMode: true }); ctx.changed(); note(r, el, "Private mode is on, and only that setting is saved.");
         });
         return;
@@ -333,7 +336,8 @@ window.CCPrivacy = (() => {
     });
     const ask = el.querySelector("#pvAsk"); if (ask) ask.onclick = () => { for (const k of Object.keys(ctx.allowAlways)) delete ctx.allowAlways[k]; ctx.changed(); };
     el.querySelector("#pvExport").onclick = (e) => ctx.download({ kind: "json", filename: "career-compass-my-data.json", content: ctx.exportText() }, e.target);
-    el.querySelector("#pvWipe").onclick = () => ctx.confirm("Delete everything Career Compass has saved for you: your history, board, journal, earlier versions, card, conversation and these settings? This can't be undone.", "Delete everything", async () => {
+    el.querySelector("#pvImport").onclick = () => ctx.import();
+    el.querySelector("#pvWipe").onclick = () => ctx.confirm("Delete everything Career Compass has saved for you: your history, jobs, journal, earlier versions, card, conversation and these settings? This can't be undone.", "Delete everything", async () => {
       const r = await ctx.wipe(); ctx.changed(); note(r, el, "Deleted.");
     });
   }
