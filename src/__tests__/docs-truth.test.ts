@@ -337,6 +337,20 @@ describe("docs truth: the front door describes this release", () => {
     ).toEqual([]);
   });
 
+  // check_setup stopped asking the npm registry after 2.13.1. The README kept
+  // saying it compared "against the current npm release" for four more months.
+  const REGISTRY_COMPARE = /\b(?:against|vs\.?|versus|compared (?:to|with)) the (?:current|latest) npm (?:release|version)/i;
+
+  it("the README does not say the setup check compares against npm", () => {
+    expect(README.match(REGISTRY_COMPARE)?.[0] ?? null).toBeNull();
+  });
+
+  it("negative control: the old registry-compare wording is caught", () => {
+    expect(REGISTRY_COMPARE.test("reports your version against the current npm release")).toBe(true);
+    expect(REGISTRY_COMPARE.test("version vs. the current npm release, data directory")).toBe(true);
+    expect(REGISTRY_COMPARE.test("the version you have installed and how a newer one reaches you")).toBe(false);
+  });
+
   it("negative control: a spelled-out tool count is read as a number", () => {
     expect(spelledToolCounts("Eighteen tools, grouped by where they land")).toEqual([18]);
     expect(spelledToolCounts("Read tools take no prompt; Write tools ask.")).toEqual([]);

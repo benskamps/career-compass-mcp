@@ -346,7 +346,7 @@ Ask Claude:
 
 > **"Run the Career Compass setup check."**
 
-That calls `check_setup`, which reports your version against the current npm release, where
+That calls `check_setup`, which reports the version you have installed and how a newer one reaches you, where
 your data directory is, which Career KB sections are filled in, whether your pipeline
 parses, and whether the dashboard is running — each finding with the one command that fixes
 it. It is read-only, so it runs without a permission prompt.
@@ -499,7 +499,7 @@ prompt in most clients; **Write** tools ask before touching your files.
 
 | Tool | Access | What it does |
 |------|--------|-------------|
-| `check_setup` | Read | Health-checks the install in one pass — version vs. the current npm release, data directory, filled KB sections, pipeline parse, leftover temp files, dashboard status — each with the one command that fixes it. Run it first when anything seems off |
+| `check_setup` | Read | Health-checks the install in one pass — installed version and how to update it, data directory, filled KB sections, pipeline parse, leftover temp files, dashboard status — each with the one command that fixes it. Run it first when anything seems off |
 
 ---
 
