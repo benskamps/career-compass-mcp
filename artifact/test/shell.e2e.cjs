@@ -102,7 +102,7 @@ async function record(b) {
 }
 async function first(b, name, ctx) {
   const p = await open(b, ctx), t = (m) => `${name}: ${m}`;
-  ok(await p.locator(".doors a:visible").count() === 3 && await wide(p) <= 0, t("three ways in")); await shot(p, name + "-doors"); ok(await p.locator("button:visible, a:visible, textarea:visible").count() <= 14, t("few controls on the first screen: " + await p.locator("button:visible, a:visible, textarea:visible").count()));
+  ok(await p.locator(".doors a:visible").count() === 4 && await wide(p) <= 0, t("four ways in")); await shot(p, name + "-doors"); ok(await p.locator("button:visible, a:visible, textarea:visible").count() <= 14, t("few controls on the first screen: " + await p.locator("button:visible, a:visible, textarea:visible").count()));
   await p.click('.doors [data-start="offer"]'); ok(await p.isVisible("#ofForm") && await h1(p) === "Your offer" && /Not saved yet/.test(await p.innerText("#jobNow")), t("an offer opens the call, as a draft")); await shot(p, name + "-draft-offer"); ok(await wide(p) <= 0, t("draft fits"));
   await p.fill("#ofCompany", "Lumen, PM"); await p.fill("#ofBase", "120,000"); ok(!(await saved(p)), t("nothing is saved while it's a draft"));
   await p.click('[data-draft="keep"]'); ok(await p.evaluate(() => !!document.activeElement.closest("#jobNow")), t("focus moves to the next step")); const v = await saved(p), a = v.pipeline.applications[0]; ok(a.company === "Lumen" && a.role === "PM" && a.status === "offer" && a.offer.baseSalary === 120000 && await p.inputValue("#ofBase") === "120,000", t("keeping it saves the job and leaves the form as it was"));

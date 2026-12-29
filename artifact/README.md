@@ -16,7 +16,12 @@ One HTML page that runs Career Compass inside claude.ai, with no install.
 Build: `npm run build:artifact` writes `artifact/dist/index.html` (ignored by
 git). Publish that file to the artifact. esbuild comes in through tsx.
 
-What differs from the plugin: no web search (find and company research give
+Find jobs (`src/find.js`, `src/findcore.js`) searches Indeed, Dice, ZipRecruiter, the web and,
+when ticked, Gmail or Outlook. Proof in 3D (`src/proof.js`) loads `proof/` from beside the page, so
+publish `dist/proof/` with `index.html`. The artifact must declare those connectors' read tools and
+`sample.webSearch`. Test: `artifact/test/find.e2e.cjs`.
+
+What differs from the plugin: Ask has no web search (company research gives
 searches to run), no local repos, dashboard or file paths, mail and calendar
 only through the viewer's connected Gmail, Google Calendar or Microsoft 365,
 calendar reminders as an .ics download, and the morning briefing is the Today

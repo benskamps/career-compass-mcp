@@ -70,17 +70,19 @@ function keptWork() {
   return state.work;
 }
 /** Saved or imported work, with anything that isn't in the shape the page draws left out. */
+const obj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+const cvLines = (b) => obj(b) && Array.isArray(b.lines) && b.lines.every((l) => obj(l) && typeof l.t === "string");
+const cvOk = (cv) => obj(cv) && Array.isArray(cv.jobs) && cv.jobs.every(cvLines) && Array.isArray(cv.more) && cv.more.every(cvLines) && (!cv.summary || typeof cv.summary.t === "string");
 function loadedWork(w) {
-  const obj = (x) => !!x && typeof x === "object" && !Array.isArray(x), out = {};
-  const lines = (b) => obj(b) && Array.isArray(b.lines) && b.lines.every((l) => obj(l) && typeof l.t === "string");
+  const out = {};
   if (obj(w)) for (const [id, x] of Object.entries(w)) {
     if (!obj(x)) continue;
-    const cv = obj(x.cv) && Array.isArray(x.cv.jobs) && x.cv.jobs.every(lines) && Array.isArray(x.cv.more) && x.cv.more.every(lines) && (!x.cv.summary || typeof x.cv.summary.t === "string") ? x.cv : undefined;
+    const cv = cvOk(x.cv) ? x.cv : undefined;
     out[id] = { ...(typeof x.posting === "string" ? { posting: x.posting } : {}), ...(obj(x.fit) ? { fit: x.fit } : {}), ...(cv ? { cv } : {}), ...(obj(x.prep) && obj(x.prep.sheet) ? { prep: x.prep } : {}) };
   }
   return out;
 }
-function packData(s) { return { v: { work: keptWork(), ...(state.noticed?.at || state.noticed?.off ? { noticed: state.noticed } : {}), ...(state.look ? { look: state.look } : {}), career: s.career, pipeline: s.pipeline, journal: s.journal, visits: keptVisits(s.visits), backups: s.backups, card: cardToSave(), privacy: PV.get() } }; }
+function packData(s) { const finds = find.saved(); return { v: { work: keptWork(), ...(finds ? { finds } : {}), ...(state.noticed?.at || state.noticed?.off ? { noticed: state.noticed } : {}), ...(state.look ? { look: state.look } : {}), career: s.career, pipeline: s.pipeline, journal: s.journal, visits: keptVisits(s.visits), backups: s.backups, card: cardToSave(), privacy: PV.get() } }; }
 function unpackData(v) { return { career: v?.career ?? {}, pipeline: v?.pipeline, journal: v?.journal ?? [], visits: v?.visits, backups: v?.backups }; }
 function joinLegacy(p) { return { career: p.career?.v ?? {}, pipeline: p.pipeline?.v, journal: p.journal?.v ?? [], visits: p.meta?.v?.visits, backups: p.meta?.v?.backups }; }
 function setSaveState(kind, text) {
@@ -130,7 +132,7 @@ function watchAccount(col) {
 }
 function adoptData(x) {
   const v = x.exists ? x.data().v || {} : {}; state.rev = x.exists ? x.data().rev ?? 0 : 0;
-  srv.setStore(x.exists ? unpackData(v) : null); state.card = loadedCard(v.card); state.work = loadedWork(v.work); state.noticed = v.noticed || null; savedLook(v.look); if (v.privacy) PV.load(v.privacy);
+  srv.setStore(x.exists ? unpackData(v) : null); state.card = loadedCard(v.card); state.work = loadedWork(v.work); state.noticed = v.noticed || null; if (v.finds || find.kept()) find.load(v.finds); savedLook(v.look); if (v.privacy) PV.load(v.privacy);
   renderAllData(); if (cur.view === "job") apply(cur, { still: true });
 }
 function conflict() {
@@ -156,7 +158,7 @@ async function loadAll() {
       chat = cs.exists ? cs.data().v ?? null : null; state.chatRev = cs.exists ? cs.data().rev ?? 0 : 0;
       if (ds.exists) {
         const v = ds.data().v || {}; state.rev = ds.data().rev ?? 0;
-        data = unpackData(v); state.card = loadedCard(v.card); state.work = loadedWork(v.work); state.noticed = v.noticed || null; savedLook(v.look); PV.load(v.privacy);
+        data = unpackData(v); state.card = loadedCard(v.card); state.work = loadedWork(v.work); state.noticed = v.noticed || null; find.load(v.finds); savedLook(v.look); PV.load(v.privacy);
         if (cs.exists && !v.privacy) state.legacyChat = true;
       } else {
         // Earlier builds kept one doc per section: fold them into cc-data, then remove them.
@@ -177,7 +179,7 @@ async function loadAll() {
     }
   }
   if (!state.hold && (!cap.db || !uid)) {
-    try { const raw = JSON.parse(localStorage.getItem(LS) || "null"); if (raw) { data = raw.store; chat = raw.chat; state.card = loadedCard(raw.card); state.work = loadedWork(raw.work); state.noticed = raw.noticed || null; PV.load(raw.privacy); } } catch { /* no storage */ }
+    try { const raw = JSON.parse(localStorage.getItem(LS) || "null"); if (raw) { data = raw.store; chat = raw.chat; state.card = loadedCard(raw.card); state.work = loadedWork(raw.work); state.noticed = raw.noticed || null; find.load(raw.finds); PV.load(raw.privacy); } } catch { /* no storage */ }
     setSaveState("local", "Saved in this browser only");
   }
   srv.setStore(data);
@@ -197,7 +199,7 @@ async function saveData() {
     const s = srv.getStore();
     // Right after Delete everything, opening a view must not quietly write an empty record back.
     const pv = PV.get();
-    if (state.wiped && isEmptyStore(s) && !state.card && pv.keepChat === null && pv.redact && !pv.privateMode && !state.look) { state.dirty = false; return true; }
+    if (state.wiped && isEmptyStore(s) && !state.card && pv.keepChat === null && pv.redact && !pv.privateMode && !state.look && !find.kept()) { state.dirty = false; return true; }
     state.wiped = false;
     // Private mode: only the choice itself is kept, never the data.
     const doc = { ...(PV.get().privateMode ? { v: { privacy: PV.get() } } : packData(s)), rev: state.rev + 1, by: TAB };
@@ -234,7 +236,7 @@ function keptChat(chat) {
 }
 function localSave() {
   const priv = PV.get().privateMode;
-  const out = priv ? { privacy: PV.get() } : { store: { ...srv.getStore(), visits: keptVisits(srv.getStore().visits) }, chat: PV.savedChat(keptChat(state.chat)) || [], card: cardToSave(), work: keptWork(), ...(state.noticed ? { noticed: state.noticed } : {}), privacy: PV.get() };
+  const out = priv ? { privacy: PV.get() } : { store: { ...srv.getStore(), visits: keptVisits(srv.getStore().visits) }, chat: PV.savedChat(keptChat(state.chat)) || [], card: cardToSave(), work: keptWork(), ...(state.noticed ? { noticed: state.noticed } : {}), ...(find.saved() ? { finds: find.saved() } : {}), privacy: PV.get() };
   try { localStorage.setItem(LS, JSON.stringify(out)); } catch { /* full or blocked */ }
 }
 /** The card is a copy of text already in the conversation (Claude's or the user's paste), kept beside it. */
@@ -334,7 +336,7 @@ function appNote() {
 2. Saving. The tools that write (save_career_section, pipeline_add, pipeline_update, capture_insight, and generate_rejection_response with an applicationId) show the user an Allow / Don't allow card in the app before anything is written: that card is the permission prompt. Offer first, as the skills say; after the user's yes, call the tool. If a result says the user declined, say in one line that nothing was saved and carry on; don't call it again unless they ask.
 3. The Career Compass card. This app remembers their history and applications between visits, so the card is never the closing offer here; the closing offers are saving and tracking, as in "Tools available" mode. Make a card only when they ask (it carries their search into an ordinary Claude chat), in the skill's card format, from the KB and pipeline. If they paste a card, follow "When a card is pasted", then offer once to save its roles (pipeline_add) and its Me/Proof lines (save_career_section).
 4. Morning briefing. Instead of the Routines offer, the one-time offer after their first tracked application is that the app's Today page shows that digest whenever they open it, and that "Add dates to my calendar" there (or offer_download with kind "calendar") gives them a calendar file of every interview, follow-up and offer deadline.
-5. No web. You can't search the web or open links here. Use the skills' no-web-search paths: for find, say so in one line and give the three ready-to-paste searches, then offer a fit check on any posting they paste; for company research, what to check and where. If they give only a link to a posting, ask them to paste its text.
+5. No web. You can't search the web or open links here. Use the skills' no-web-search paths: for find, say that Find jobs (on the Jobs page) can search for them, then give the three ready-to-paste searches, then offer a fit check on any posting they paste; for company research, what to check and where. If they give only a link to a posting, ask them to paste its text.
 6. Files. Files the user attaches arrive as blocks marked "Attached file", already turned into text (images come as images). Read them like pasted text. To give them a file, call offer_download: a finished résumé or letter as .docx (named <Name>-Resume-<Company>.docx), a reminder as .ics, notes as .md. Offer it once as a closing offer, not unasked, except a reminder they said yes to. List any open [confirm: ...] items above the download. The app shows a button; never say it downloaded or was saved to their computer.
 7. Mail and calendar. Only for the sweep, and only through the mail and calendar functions listed (Gmail, Outlook through Microsoft 365, Google Calendar), which read only. Show the exact search and run it after they say go. Each search shows them a card with the service and the exact search, and waits for Allow; opening a thread or item that an allowed search in this reply returned doesn't ask again, anything else does. The mail functions are offered only for a sweep or when the user's own words ask about their mail or calendar. If no mail function is listed, they haven't connected one to this app: ask them to paste the emails, as the sweep skill says, and add one line that they can connect Gmail or Microsoft 365 in claude.ai Settings, Connectors.
 8. Steps that don't apply. Where a skill says to call check_setup, skip that step: the tools are here. The sample (Alex Rivera) uses no tool at all: work from sample-profile.md and a posting you make up for one of Alex's target roles, labeled fictional like the profile, and save or track nothing. In a feedback report, "Where" is "claude.ai chat (the Career Compass app)" and "Version" is ${D.version}.
@@ -902,7 +904,7 @@ async function keepResume(resume, id = cur.id) {
 }
 function drawMemo() {
   const m = state.memo && cur.view === "job" && state.memo.id === cur.id ? state.memo : null;
-  put($("#jobMsg"), !m ? "" : m.busy ? `<div class="memo" role="status"><p>Copying your résumé into your history…</p></div>`
+  put($("#jobMsg"), state.reading && state.reading === cur.id && cur.view === "job" ? `<div class="memo" role="status"><p>Reading the full posting…</p></div>` : !m ? "" : m.busy ? `<div class="memo" role="status"><p>Copying your résumé into your history…</p></div>`
     : m.err ? `<div class="memo"><p><b>Your résumé didn't get remembered.</b> ${esc(m.err)}</p><button class="btn ghost small" data-memo="again">Try again</button></div>`
     : `<div class="memo"><p><b>Your résumé is remembered${PV.get().privateMode ? " until you close this page" : ""}.</b> Copied ${esc(m.done)}, word for word.${m.left ? ` ${m.left === 1 ? "One thing" : m.left + " things"} didn't match your résumé exactly, so ${m.left === 1 ? "it was" : "they were"} left out.` : ""}</p><a href="#you" data-go="you">Look it over</a><button class="link" data-memo="undo">Forget it</button></div>`);
 }
@@ -956,7 +958,9 @@ async function takeFiles(list, target) {
 // Three places (Today, Jobs, You), Add a job, and a page per job. Each has its own address and history
 // entry, so Back works. Ask is a panel over whichever is open.
 const DRAFT = "draft", OLD = { home: "today", board: "jobs", history: "you" };
-const NAMES = { today: "Today", jobs: "Jobs", you: "You", new: "Add a job" };
+const NAMES = { today: "Today", jobs: "Jobs", you: "You", new: "Add a job", find: "Find jobs", proof: "Proof in 3D" };
+/** The menu item a place sits under. */
+const under = (v) => (["job", "find", "proof"].includes(v) ? "jobs" : v);
 let cur = { view: "today", id: "", step: "", ask: false };
 // claude.ai passes only a plain #name between an artifact's link and its page, so a job's address is job-<id> or job-<id>-<step>.
 const addressOf = (r) => "#" + (r.view === "job" ? `job-${encodeURIComponent(r.id)}${r.step ? "-" + r.step : ""}` : r.view);
@@ -990,14 +994,15 @@ function apply(r, { still = false, y = 0 } = {}) {
     if (!findApp(r.id)) { r = { view: "jobs", id: "", step: "", ask: r.ask }; remember("replaceState", r); }
   }
   const was = cur; cur = r;
-  for (const v of ["today", "jobs", "new", "you"]) $("#v-" + v).classList.toggle("on", v === (r.view === "job" ? "jobs" : r.view));
-  $$("[data-go]").forEach((a) => { if (a.closest(".topnav, .bottombar") || a.matches(".top .btn")) a.dataset.go === (r.view === "job" ? "jobs" : r.view) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
-  for (const n of $$("header .needle")) n.style.transform = `rotate(${["today", "jobs", "job", "you", "new"].indexOf(r.view) * 72}deg)`;
+  for (const v of ["today", "jobs", "new", "you", "find", "proof"]) $("#v-" + v).classList.toggle("on", v === (r.view === "job" ? "jobs" : r.view));
+  $$("[data-go]").forEach((a) => { if (a.closest(".topnav, .bottombar") || a.matches(".top .btn")) a.dataset.go === under(r.view) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
+  for (const n of $$("header .needle")) n.style.transform = `rotate(${["today", "jobs", "job", "you", "new"].indexOf(r.view === "job" ? "job" : under(r.view)) * 72}deg)`;
   if (r.view !== "today") state.closed = [];
   if (r.view === "job") openApp(r.id, r.step); else closeApp();
   showAsk(r.ask); renderAllData(); renderComposerTop(); title();
   if (!still && (was.view !== r.view || was.id !== r.id)) { visibleH1()?.focus({ preventScroll: true }); window.scrollTo({ top: y }); }
   else if (!still && y) window.scrollTo({ top: y });
+  if (r.view === "find") find.enter(); if (r.view === "proof") proof.enter(); else proof.leave();
   lookAcross();
 }
 const visibleH1 = () => $$(".view.on h1").find((h) => h.offsetParent !== null);
@@ -1093,7 +1098,7 @@ const stepFor = (a) => CCLoops.step(a, job.facts(a), new Date());
 function renderJobs() {
   const box = $("#cols"), all = apps();
   $("#rankBtn").hidden = all.filter((a) => !CLOSED.includes(a.status)).length < 2;
-  if (!all.length) { box.innerHTML = `<p>No jobs yet. Add the first one, and each step shows up here.</p>`; return; }
+  if (!all.length) { box.innerHTML = `<p>No jobs yet. Add one you found, or have Claude <a href="#find" data-go="find">look for some</a>.</p>`; return; }
   const find = $("#jobFind").value.trim().toLowerCase(), open = all.filter((a) => !CLOSED.includes(a.status) && a.status !== "accepted");
   $("#findBox").hidden = open.length <= 12 && !find;
   const had = document.activeElement?.closest?.("#cols [data-app]")?.dataset.app, wasOpen = $("#cols details")?.open;
@@ -1515,11 +1520,11 @@ function summarize(sec, x) {
 // ─── Privacy: the panel, the keep-this-conversation ask, delete everything ──
 function renderPrivacy() {
   PV.renderPanel($("#privacyPanel"), {
-    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => cardToSave(), work: () => keptWork(), noticed: () => state.noticed, look: () => state.look, where: () => state.storage,
-    leavePrivate: () => { srv.setStore(null); state.work = {}; state.noticed = null; state.look = null; CCTheme.forget(); dropMemo(); state.card = null; state.storedCard = null; renderAllData(); },
+    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => cardToSave(), work: () => keptWork(), noticed: () => state.noticed, look: () => state.look, finds: () => find.saved(), where: () => state.storage,
+    leavePrivate: () => { srv.setStore(null); state.work = {}; state.noticed = null; state.look = null; find.forget(); proof.forget(); CCTheme.forget(); dropMemo(); state.card = null; state.storedCard = null; renderAllData(); },
     allowAlways: state.allowAlways,
     changed: () => { persist(); persistChat(); saveLabel(); renderAllData(); renderKeepAsk(); },
-    exportText: () => JSON.stringify({ exported: new Date().toISOString(), app: "Career Compass " + D.version, data: { ...srv.getStore(), work: keptWork(), noticed: state.noticed, look: state.look || undefined }, card: state.card, conversation: keptChat(state.chat).map(({ role, text, at }) => ({ role, text, at })), privacy: PV.get() }, null, 2),
+    exportText: () => JSON.stringify({ exported: new Date().toISOString(), app: "Career Compass " + D.version, data: { ...srv.getStore(), work: keptWork(), noticed: state.noticed, look: state.look || undefined, finds: find.saved() || undefined }, card: state.card, conversation: keptChat(state.chat).map(({ role, text, at }) => ({ role, text, at })), privacy: PV.get() }, null, 2),
     download: (f, btn) => doDownload(f, btn),
     wipe: wipeAll, confirm: confirmBox, import: importBox,
   });
@@ -1554,7 +1559,7 @@ async function wipeAll() {
   if (state.busy) state.abort?.abort(); // a running turn could write roles back afterwards
   clearTimeout(saveTimer); clearTimeout(chatTimer); state.dirty = false; state.conflict = false;
   state.loaded = false; // nothing may write while this runs
-  srv.setStore(null); state.chat = []; state.card = null; state.storedCard = null; PV.load(null); state.work = {}; dropDraft(); live = {}; state.looking?.abort(); state.looking = null; state.noticed = null; state.look = null; CCTheme.forget(); state.lookErr = ""; dropMemo(); state.closed = []; state.picking = []; state.allOf = {}; $("#jobFind").value = ""; for (const k of ["#resumeText", "#postingText"]) $(k).value = ""; tools.forget(); job.forget(); if (cur.view === "job") go("jobs", { replace: true }); hideUndo(); state.files = { resume: [], posting: [], ivResume: [] };
+  srv.setStore(null); state.chat = []; state.card = null; state.storedCard = null; PV.load(null); state.work = {}; dropDraft(); live = {}; state.looking?.abort(); state.looking = null; state.noticed = null; state.look = null; CCTheme.forget(); state.lookErr = ""; dropMemo(); state.closed = []; state.picking = []; state.allOf = {}; $("#jobFind").value = ""; for (const k of ["#resumeText", "#postingText"]) $(k).value = ""; tools.forget(); job.forget(); find.forget(); proof.forget(); if (cur.view === "job") go("jobs", { replace: true }); hideUndo(); state.files = { resume: [], posting: [], ivResume: [] };
   for (const k of Object.keys(state.allowAlways)) delete state.allowAlways[k];
   const left = [];
   try { localStorage.removeItem(LS); if (localStorage.getItem(LS) !== null) left.push("this browser's copy"); } catch { /* no storage here */ }
@@ -1823,10 +1828,40 @@ const tools = window.CCTools({ showUndo,
   srv: () => srv, saved: () => { persist(); renderAllData(); }, download: (f, b) => doDownload(f, b),
 });
 const job = window.CCJob({
-  $, esc, announce, talkFit, keepResume, showUndo, fmtDate, named, app: findApp, journal: () => srv.getStore().journal, work: workOf, setWork,
+  $, esc, announce, talkFit, keepResume, answers, showUndo, fmtDate, named, app: findApp, journal: () => srv.getStore().journal, work: workOf, setWork,
   moved: (id, step) => { cur = { ...cur, step }; remember("replaceState", cur, history.state?.opened ? { opened: true } : {}); placeTool(); drawTop(id); },
   changed: () => renderAllData(),
 }, tools);
+
+/** What the person answered under Make it stronger, kept in their history in their own words. Returns what went wrong, or "". */
+async function answers(said) {
+  const was = srv.getStore().career.narrative || [], date = localISO();
+  const r = await srv.call("save_career_section", { section: "narrative", data: [...was, ...said.map((x) => ({ topic: "other", text: `${x.q} ${x.a}`, updated: date }))] }).catch((e) => ({ isError: true, content: [{ text: String(e?.message || e) }] }));
+  if (r.isError) return plainLine(r) || "Couldn't save your answers."; persist(); toast("Saved to your history."); return "";
+}
+/** Adds a found job to the person's jobs and opens it. Returns its id. */
+async function keepFound({ company, role, url, text, source }, w, resume) {
+  const same = apps().find((a) => a.company.toLowerCase() === company.toLowerCase() && a.role.toLowerCase() === role.toLowerCase() && !CLOSED.includes(a.status)), had = new Set(apps().map((a) => a.id)); let id = same?.id;
+  if (!id) {
+    const r = await srv.call("pipeline_add", { company, role, status: "discovered", ...(url ? { postingUrl: url } : {}), ...(text ? { postingText: text } : {}), ...(source ? { source } : {}) }).catch((e) => ({ isError: true, content: [{ text: String(e?.message || e) }] }));
+    id = apps().find((a) => !had.has(a.id))?.id; if (r.isError || !id) { toast(plainLine(r) || "Couldn't keep it. Try again."); return ""; }
+  }
+  state.work[id] = { ...(state.work[id] || {}), ...w }; job.useResume(resume); persist(); go(`job-${id}`); toast(`${company} is in your jobs now.`); return id;
+}
+const connectors = CL.use("mcp").then((m) => (cap.mcp = m)).catch(() => null);
+let proof = { at: async () => {}, enter() {}, leave() {}, forget() {} };
+const find = window.CCFind({
+  $, esc, announce, fmtDate, showUndo, cvOk, persist, apps, here: () => cur.view === "find", isPrivate: () => PV.get().privateMode,
+  sample: async () => (cap.sample ||= await withTimeout(samplePromise, 20000).catch(() => null)), mcp: () => cap.mcp, ready: () => connectors,
+  keep: keepFound, reading: (id, on) => { state.reading = on ? id : ""; drawMemo(); },
+  posting: (id, text) => { if (findApp(id)) { setWork(id, { ...(workOf(id) || {}), posting: text }); renderAllData(); } },
+  room: (...a) => proof.at(...a).catch((e) => { if (e?.code === "cancelled") throw e; console.warn(e); }),
+}, tools);
+proof = window.CCProof({
+  $, esc, apps, work: workOf, here: () => cur.view === "proof", go, name: () => srv?.getStore().career.profile?.name || "",
+  canWrite: (id) => { const a = findApp(id); return !!a && job.hasResume() && !!(a.postingText || workOf(id)?.posting); },
+  write: (id) => job.run(findApp(id), "resume"),
+}, tools, find);
 
 // ─── Wiring ─────────────────────────────────────────────────────────────────
 $("#skip").onclick = (e) => { e.preventDefault(); $("#main").focus(); };
@@ -1870,9 +1905,9 @@ const importBox = () => textBox("Import", "Paste what's inside a file from “Do
   const bad = srv.validateStore(d);
   if (bad) { toast(`That isn't Career Compass data (${bad} doesn't fit). Nothing changed.`, 8000); return; }
   const prev = srv.getStore(), prevWork = state.work; clearTimeout(saveTimer);
-  srv.setStore(d); state.work = loadedWork(d.work); state.dirty = true;
+  const prevFinds = find.saved(); srv.setStore(d); state.work = loadedWork(d.work); find.load(d.finds); state.dirty = true;
   if (await saveData()) { renderAllData(); toast("Imported and saved."); }
-  else { srv.setStore(prev); state.work = prevWork; state.dirty = false; renderAllData(); toast("Couldn't save the import, so nothing changed.", 6000); }
+  else { srv.setStore(prev); state.work = prevWork; find.load(prevFinds); state.dirty = false; renderAllData(); toast("Couldn't save the import, so nothing changed.", 6000); }
 });
 
 // ─── Boot ───────────────────────────────────────────────────────────────────
@@ -1907,7 +1942,6 @@ const importBox = () => textBox("Import", "Paste what's inside a file from “Do
     // A click that timed out waiting may have shown the not-available notice; take it down.
     if ($("#askNotice").textContent.startsWith(NO_SAMPLE)) showNotice(null);
   });
-  CL.use("mcp").then((m) => (cap.mcp = m)).catch(() => {});
   CL.use("downloads").then((d) => (cap.downloads = d)).catch(() => {});
   CL.use("dictation").then((d) => { if (d) { cap.dictation = d; dict.start(d); } }).catch(() => {});
 })();

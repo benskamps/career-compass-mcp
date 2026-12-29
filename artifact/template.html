@@ -262,6 +262,26 @@ label.f{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
 .page{padding:clamp(28px,5vw,60px) 0 64px;outline:none}.page h1{outline:none}
 .jump{display:flex;flex-wrap:wrap;gap:0 22px;margin:-6px 0 18px}.jump .link{min-height:44px}#v-you [tabindex="-1"]:focus{outline:none}
 header.top .btn[aria-current]{background:var(--sunk);color:var(--ink);border-color:var(--ink)}
+/* Find jobs, and Proof in 3D */
+.findform{display:grid;gap:18px;max-width:720px;margin-top:26px}.findform>div>label.f,.findform .g2 label.f{margin-top:0}.findform .g2{gap:18px}.findform p{margin:4px 0 0}
+.fchecks{display:flex;flex-wrap:wrap;gap:0 26px}.fchecks>p,.fchecks>div{flex:1 1 100%}.findform .fchecks>p{margin:0;font-weight:600;font-size:14px}.fchecks>label{display:inline-flex;gap:8px;align-items:center;min-height:44px}
+.fsrc{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;padding:9px 0;min-height:44px}.fsrc input{width:20px;height:20px;margin:2px 0 0}.fsrc:has(input:disabled){opacity:.75}.fadd{display:inline-flex;align-items:center;min-height:44px;margin:-8px 0 0 32px}
+#findBody .acts,#shopBody .acts,.stronger .acts{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}#findBody .acts a{display:inline-flex;align-items:center;min-height:44px}
+.fsum{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;align-items:center;margin-top:18px}.fsum p{margin:0;max-width:60ch}
+.receipt{background:var(--sunk);border-radius:8px;padding:16px 18px;margin:20px 0;display:grid;gap:10px}.receipt p{margin:0}.receipt ul{list-style:none;margin:0;padding:0}.receipt li{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;padding:4px 0;overflow-wrap:anywhere}.receipt details li{display:block}.receipt summary,.far>summary,.find summary,.stronger>summary{cursor:pointer;display:list-item;padding:10px 0;line-height:24px;font-weight:600}.receipt .btn{justify-self:start}
+.finds{display:grid}.find{border-top:1px solid var(--rule);padding:22px 0;display:grid;gap:10px;overflow-wrap:anywhere}.find p{margin:0;max-width:68ch}.find.hit{border-top:4px solid var(--ink)}.fhead{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;justify-content:space-between}.fhead h3{margin:0;font-size:22px;line-height:1.2}.fhead h3:focus{outline:none}.fco{color:var(--soft)}
+.ftag{font-weight:600;color:var(--soft)}.ftag.good{color:var(--ink)}.ftag.sure{background:var(--ink);color:var(--bg);border-radius:6px;padding:2px 10px}
+.fneeds{list-style:none;margin:0;padding:0}.fneeds li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:4px 18px;padding:9px 0;border-bottom:1px solid var(--rule)}.fneeds span{color:var(--soft)}.far{border-top:1px solid var(--rule)}
+.stronger{border-top:1px solid var(--rule);margin-top:26px;padding-top:8px;max-width:720px}.stronger>div{margin-top:14px}
+.shopfloor{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,31%,400px);border:1px solid var(--rule);border-radius:12px;overflow:hidden;height:max(460px,min(72dvh,720px))}
+.floor{position:relative;overflow:hidden;background:#1d5a5e}#room{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+#shopWait{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#f4ead2;pointer-events:none}#shopWait[hidden]{display:none}
+#say{position:absolute;left:0;top:0;max-width:min(270px,70vw);padding:9px 13px;border-radius:14px 14px 14px 4px;background:#fffaf0;color:#17262a;font-size:15px;line-height:1.35;box-shadow:0 4px 14px #08191c59;pointer-events:none}
+#stops{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:2px;padding:4px;border-radius:12px;background:#0e2226db;max-width:calc(100% - 16px)}#stops button{min-width:70px;min-height:44px;padding:0 10px;border:0;border-radius:9px;background:none;color:#f4ead2;font-weight:600;font-size:15px}#stops button[aria-current=step]{background:#f6efdf;color:#17262a}
+#bell{position:absolute;right:12px;top:12px;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:#0e2226c7;color:#f4ead2;font-size:14px;font-weight:600}.floor :focus-visible{outline-color:#ffd36e;outline-offset:-3px}
+#shopPanel{overflow:auto;padding:20px 22px 26px;outline:none}#shopBody{display:grid;gap:14px;overflow-wrap:anywhere}#shopBody h2,#shopBody p{margin:0}#shopBody>button{justify-self:start}#shopBody .fneeds li{grid-template-columns:minmax(0,1fr)}
+.picks{list-style:none;margin:0;padding:0}.picks li{border-bottom:1px solid var(--rule)}.ppick{display:grid;gap:3px;justify-items:start;width:100%;border:0;background:none;color:inherit;padding:13px 0;text-align:left;font:inherit}.ppick b{font-size:18px;line-height:1.2}.ppick>span:not(.ftag){color:var(--soft)}
+@media(max-width:820px){.shopfloor{grid-template-columns:minmax(0,1fr);height:auto;overflow:visible}.floor{height:max(300px,46dvh);border-radius:11px 11px 0 0}#stops{left:8px;right:8px;bottom:8px;transform:none}#stops button{flex:1;min-width:0;padding:0 2px;font-size:14px}#bell{display:none}.fneeds li,.receipt li{grid-template-columns:minmax(0,1fr);gap:0}}
 .crumb{gap:6px;display:inline-flex;align-items:center;min-height:44px;margin-top:-18px}
 /* the one next step: it is the headline */
 .lead{display:grid;gap:14px;max-width:820px}.lead h1{font-size:clamp(34px,5.4vw,62px);line-height:1.02}.lead p{margin:0;font-size:19px;line-height:1.45;color:var(--soft);max-width:56ch}
@@ -282,7 +302,7 @@ header.top .btn[aria-current]{background:var(--sunk);color:var(--ink);border-col
 .easy{margin-top:clamp(36px,5vw,60px)}.easy ul{list-style:none;margin:0;padding:0}.easy li{padding:12px 0;border-top:1px solid var(--rule);display:flex;gap:4px 20px;flex-wrap:wrap;justify-content:space-between}.easy li span{color:var(--soft)}.easy a{color:var(--ink);font-weight:600}
 .weekline{margin-top:40px;color:var(--soft);display:flex;gap:4px 22px;flex-wrap:wrap;align-items:center}.weekline p{margin:0}
 /* first run: three ways in */
-.doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:34px;border-top:2px solid var(--ink)}
+.doors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:34px;border-top:2px solid var(--ink)}
 .doors a{display:grid;gap:8px;align-content:start;padding:22px 22px 28px;color:var(--ink);text-decoration:none;border-bottom:6px solid transparent}.doors a+a{border-left:1px solid var(--rule)}
 .doors a:hover,.doors a:focus-visible{border-bottom-color:var(--hl)}.doors b{font-size:clamp(21px,2.4vw,27px);font-weight:800;letter-spacing:-.015em;line-height:1.12}.doors span{color:var(--soft);line-height:1.45}
 .seeit{margin-top:clamp(36px,5vw,56px);max-width:760px}.seeit h2{font-size:19px;margin-bottom:12px}
@@ -396,6 +416,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
     <div id="hello"></div>
     <nav class="doors" aria-label="Ways to start">
       <a href="#new" data-go="new"><b>I found a job</b><span>Find out if you fit, and get the résumé if you do.</span></a>
+      <a href="#find" data-go="find"><b>Find jobs for me</b><span>Claude searches job sites and shows the ones you fit.</span></a>
       <a href="#job-draft-interview" data-go="job-draft-interview" data-start="interviewing"><b>I have an interview</b><span>Practice it out loud, one question at a time.</span></a>
       <a href="#job-draft-offer" data-go="job-draft-offer" data-start="offer"><b>I have an offer</b><span>Weigh it, then rehearse asking for more.</span></a>
     </nav>
@@ -442,12 +463,13 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
     <p class="muted small">What you paste goes only to Claude, to answer you. Nothing is saved until you keep the job.</p>
   </div>
   <section class="field fit" id="sampleFit" aria-label="Example" hidden></section>
+  <div class="justtrack"><p class="muted">Don't have one yet?</p><a class="link" href="#find" data-go="find">Have Claude find jobs</a></div>
   <div class="justtrack"><p class="muted">Already applied, or just want it on the list?</p><button class="link" id="addRole" aria-expanded="false" aria-controls="addForm">Track a job without a check</button></div>
   <div id="addForm" class="drawer" hidden></div>
 </section>
 
 <section class="view page" id="v-jobs">
-  <div class="pagehead"><h1 tabindex="-1">Jobs</h1><div class="acts"><button class="btn ghost" id="rankBtn">Which first?</button><button class="btn ghost" data-act="find">Find roles</button></div></div>
+  <div class="pagehead"><h1 tabindex="-1">Jobs</h1><div class="acts"><button class="btn ghost" id="rankBtn">Which first?</button><a class="btn ghost" href="#proof" data-go="proof">See them in 3D</a><a class="btn ghost" href="#find" data-go="find">Find jobs</a></div></div>
   <div id="findBox" hidden><label class="f" for="jobFind">Find a job</label><input type="text" id="jobFind" placeholder="Company or role"></div>
   <div class="pipe" id="cols"></div>
   <div id="drawer" hidden role="region" aria-labelledby="drTitle">
@@ -460,6 +482,19 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
     <div id="jobLive" hidden><button class="link" id="liveDone">Close practice</button></div>
     <div id="jobRec"></div>
   </div>
+</section>
+
+<section class="view page" id="v-find">
+  <a class="crumb" href="#jobs" data-go="jobs"><span aria-hidden="true">←</span> All jobs</a>
+  <section class="lead"><h1 tabindex="-1" id="findH">Find jobs that fit.</h1><p>Claude searches the places you choose, sets each job beside your history, and shows the best first.</p></section>
+  <div id="findBody"></div>
+</section>
+
+<section class="view page" id="v-proof">
+  <a class="crumb" href="#jobs" data-go="jobs"><span aria-hidden="true">←</span> All jobs</a>
+  <div class="pagehead"><h1 tabindex="-1">Proof in 3D</h1></div>
+  <div class="shopfloor"><div class="floor"><canvas id="room" tabindex="0" role="img" aria-label="A print shop with five stops: history, find, fit, tailor and yours. Drag or use the arrow keys to walk along it. The buttons below go to each stop."></canvas><div id="shopWait" role="status">Opening the shop</div><div id="say" hidden></div><button type="button" id="bell" aria-pressed="false">Bell off</button><nav id="stops" aria-label="Stops in the shop"></nav></div>
+  <div id="shopPanel" tabindex="-1"><div id="shopBody"></div></div></div>
 </section>
 
 <section class="view page" id="v-you">

@@ -26,7 +26,8 @@ telemetry ([Privacy](PRIVACY.md#in-the-career-compass-app)).
 
 Open it in Claude on the web or in the Claude desktop app. Claude's iPhone and Android apps
 don't let pages ask Claude yet, so the app can't answer there. Pages that ask Claude are
-still rolling out to Pro, Max and Ultra accounts. The app can't search the web, so for finding openings or researching a company it hands you
+still rolling out to Pro, Max and Ultra accounts. Find jobs searches the web, and Indeed, Dice or
+ZipRecruiter if you've connected them in Claude. For researching a company, the app hands you
 the searches to run. To check your inbox for recruiter replies, connect Gmail or Microsoft
 365 in Claude or paste the emails in. Follow-up reminders come as a calendar file you add
 yourself. If you'd rather have Career Compass in your everyday Claude chats, or keep your

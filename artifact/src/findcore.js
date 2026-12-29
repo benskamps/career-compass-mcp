@@ -1,0 +1,159 @@
+// Finding jobs, the pure part: reading what each job service sends, folding finds together, and ranking them.
+// No DOM, no network. Also loaded by artifact/test/find.test.cjs under Node.
+(function (root) {
+  const flat = (s) => String(s ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9+#]+/g, " ").trim();
+
+  /** Résumé text to numbered lines. Claude cites these numbers; the page looks the lines up. */
+  function resumeLines(text) {
+    const raw = String(text || "").replace(/\r/g, "").split("\n").map((s) => s.trim()), full = raw.filter(Boolean);
+    // A PDF breaks each paragraph at the page edge. Put those back together, so a cited line is a whole thought.
+    const lens = full.map((l) => l.length).sort((a, b) => a - b), wide = lens[Math.floor(lens.length * 0.9)] || 0;
+    if (full.length < 12 || wide < 60 || wide > 170 || lens.filter((n) => n >= wide * 0.85 && n <= wide * 1.1).length < full.length * 0.3) return full;
+    const out = []; let open = false;
+    for (const l of raw) {
+      if (!l) { open = false; continue; }
+      const starts = /^[-•●▪◦*–]\s/.test(l) || (l === l.toUpperCase() && /[A-Z]{3}/.test(l) && l.length < 50);
+      const prev = out[out.length - 1];
+      if (open && !starts && !(/[.!?]$/.test(prev) && /^[A-Z]/.test(l) && prev.length > wide * 1.8)) out[out.length - 1] = /[a-z0-9]-$/i.test(prev) ? prev + l : `${prev} ${l}`;
+      else out.push(l);
+      open = l.length >= wide * 0.85;
+    }
+    return out;
+  }
+  const numbered = (lines) => lines.map((l, i) => `${i + 1}| ${l}`).join("\n");
+  const cite = (lines, nums) => [...new Set((Array.isArray(nums) ? nums : [nums]).map(Number))]
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= lines.length).map((n) => lines[n - 1]);
+
+  /** Swap every web address for [link N], so Claude can only point at a real one, never write one. */
+  function hideLinks(text, links) {
+    return String(text || "").replace(/https?:\/\/[^\s<>"'\\)\]}]+/g, (u) => {
+      const url = u.replace(/[.,;:!?]+$/, "");
+      let i = links.indexOf(url); if (i < 0) i = links.push(url) - 1;
+      return `[link ${i + 1}]` + u.slice(url.length);
+    });
+  }
+  const linkAt = (links, n) => { const u = links[Number(n) - 1]; return u && /^https:\/\//.test(u) ? u : ""; };
+
+  /** One line of text. A long one ends at a word, never inside it. */
+  const str = (v, max = 200) => { const t = (typeof v === "string" || typeof v === "number" ? String(v) : "").replace(/\s+/g, " ").trim(); return t.length > max ? t.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : t; };
+  const digits = (s) => (String(s).match(/\d[\d,]*(?:\.\d+)?/g) || []).map((n) => n.replace(/,/g, "").replace(/\.0+$/, ""));
+
+  /** Keep only openings whose title and company really are in the text Claude read. */
+  function checkFound(list, source, links) {
+    const hay = " " + flat(source) + " ", nums = new Set(digits(source)), kept = []; let dropped = 0;
+    for (const j of Array.isArray(list) ? list : []) {
+      const title = str(j?.title), company = str(j?.company, 120);
+      const inText = (s) => s && hay.includes(" " + flat(s) + " ");
+      if (!inText(title) || !inText(company)) { dropped++; continue; }
+      const pay = str(j.pay, 80), ref = str(j.ref, 200);
+      kept.push({ title, company, location: str(j.location, 100), mode: /^(remote|hybrid|on-?site)$/i.test(str(j.mode)) ? str(j.mode).toLowerCase().replace("onsite", "on-site") : "",
+        pay: pay && digits(pay).every((n) => nums.has(n)) ? pay : "", posted: /^\d{4}-\d\d-\d\d$/.test(str(j.posted)) ? str(j.posted) : "",
+        link: linkAt(links, j.link), ref: ref && String(source).includes(ref) ? ref : "", about: str(j.about, 600) });
+    }
+    return { kept, dropped };
+  }
+
+  const key = (j) => flat(j.company).replace(/ (inc|llc|ltd|corp|corporation|co)$/, "") + "|" + flat(j.title);
+  /** Fold new finds into the pipeline. A role already there gains the new source, and keeps its stage. */
+  function merge(existing, found, now, newId) {
+    const byKey = new Map(Object.values(existing).map((j) => [key(j), j])), added = [], touched = [];
+    for (const f of found) {
+      const old = byKey.get(key(f));
+      if (old) {
+        const via = [...new Set([...(old.via || []), ...f.via])];
+        const next = { ...old, via, link: old.link || f.link, pay: old.pay || f.pay, ref: old.ref || f.ref, location: old.location || f.location };
+        if (JSON.stringify(next) !== JSON.stringify(old)) { byKey.set(key(f), next); if (!added.some((a, i) => a.id === old.id && (added[i] = next))) { const t = touched.findIndex((x) => x.id === old.id); if (t < 0) touched.push(next); else touched[t] = next; } }
+        continue;
+      }
+      const j = { ...f, id: newId(), stage: "found", foundAt: now }; byKey.set(key(j), j); added.push(j);
+    }
+    return { added, touched };
+  }
+
+  function score(j) { const n = j.needs || []; return n.length ? n.filter((x) => x.proof?.length).length / n.length : null; }
+  function band(j) { const s = score(j); return s === null ? "none" : s >= 0.75 ? "strong" : s >= 0.45 ? "stretch" : "long"; }
+  /** Worth opening the full posting to find out. */
+  const mayHit = (j) => !!(j.sure && !j.watch && (score(j) ?? 0) >= 0.8);
+  function cleanNeeds(list, lines) {
+    return (Array.isArray(list) ? list : []).slice(0, 8).map((n) => ({ need: str(n?.need, 160), proof: cite(lines, n?.lines ?? []) })).filter((n) => n.need);
+  }
+  /** With only a title to go on, Claude's first impression orders the list. It never counts as a score. */
+  const worth = (j) => score(j) ?? ({ good: 0.62, maybe: 0.3, no: 0 })[j.guess] ?? -1;
+  /** A listing this old is usually gone. */
+  const stale = (j, now) => !!j.posted && j.posted < addDays(now, -120);
+  const rank = (a, b) => !!b.hit - !!a.hit || worth(b) - worth(a) || (b.needs?.length || 0) - (a.needs?.length || 0) || String(b.posted || b.foundAt).localeCompare(String(a.posted || a.foundAt));
+
+  /** Fill a job service's own search form from what the person asked for, using only fields it has. */
+  const FIELDS = { role: ["keyword", "job_role", "search", "query", "keywords", "what", "q"], place: ["location", "where"], country: ["country_code", "country_admin_code", "country"], count: ["jobs_per_page", "limit"], pay: ["salary_min"], mode: ["workplace_types", "location_types", "work_type"], fresh: ["posted_date"], minutes: ["max_posted_minutes_ago"] };
+  const DEFAULTS = {
+    Indeed: { required: ["search", "location", "country_code"], properties: { search: { type: "string" }, location: { type: "string" }, country_code: { type: "string" } } },
+    Dice: { required: ["keyword"], properties: { keyword: { type: "string" }, location: { type: "string" }, jobs_per_page: { type: "integer" }, workplace_types: { type: "array" } } },
+    ZipRecruiter: { properties: { job_role: { type: "string" }, location: { type: "string" }, salary_min: { type: "number" }, max_posted_minutes_ago: { type: "number" }, location_types: { type: "array", items: { enum: ["PHYSICAL", "REMOTE", "HYBRID"] } }, country_admin_code: { type: "string" } } },
+  };
+  const COUNTRY = { US: "United States", CA: "Canada", GB: "United Kingdom", IE: "Ireland", AU: "Australia", NZ: "New Zealand", IN: "India", DE: "Germany", FR: "France", NL: "Netherlands" };
+  function jobInput(server, schema, want, role) {
+    const s = schema?.properties ? schema : DEFAULTS[server], p = s.properties, need = new Set(s.required || []), out = {};
+    const set = (f, v) => { const k = FIELDS[f].find((x) => p[x]); if (k && v !== undefined && v !== "" && v !== null) out[k] = [].concat(p[k].type).includes("array") ? [].concat(v) : v; return k; };
+    set("role", role);
+    const k = FIELDS.place.find((x) => p[x]), remote = want.modes?.length === 1 && want.modes[0] === "remote";
+    if (want.where && !(remote && k && !need.has(k))) set("place", remote ? "remote" : want.where); // a city would hide remote jobs listed elsewhere
+    else if (k && need.has(k)) out[k] = remote ? "remote" : COUNTRY[want.country] || "United States";
+    const ck = FIELDS.country.find((x) => p[x]); if (ck && (need.has(ck) || out[k])) set("country", want.country || "US");
+    set("count", 15); if (want.minPay) set("pay", Math.min(want.minPay, 300000)); set("minutes", 30 * 1440);
+    const m = FIELDS.mode.find((x) => p[x]), en = m && (p[m].items?.enum || p[m].enum || (m === "workplace_types" ? ["Remote", "On-Site", "Hybrid"] : null));
+    if (en && want.modes?.length) { const v = en.filter((e) => want.modes.some((w) => flat(w).replace(/ /g, "") === flat(e).replace(/ /g, "").replace("physical", "onsite"))); if (v.length) set("mode", [].concat(p[m].type).includes("array") ? v : v[0]); }
+    return out;
+  }
+  function gmailQuery(days) {
+    return `newer_than:${days}d -in:sent {from:linkedin.com from:indeed.com from:ziprecruiter.com from:dice.com from:glassdoor.com from:wellfound.com from:greenhouse.io from:lever.co from:ashbyhq.com subject:hiring subject:opening subject:recruiter subject:"job alert" subject:opportunity}`;
+  }
+  /** Every text block of a connector's answer, parsed where it's JSON. */
+  function blocks(r) {
+    const t = (r?.content || []).filter((c) => c.type === "text").map((c) => { try { return JSON.parse(c.text); } catch { return c.text; } });
+    return t.length ? t : r?.payload !== undefined ? [r.payload] : r?.structuredContent ? [r.structuredContent] : [];
+  }
+  function mails(r, kind) {
+    if (kind === "Gmail") return blocks(r).flatMap((b) => b?.threads || []).map((t) => { const m = t.messages?.[0] || {}; return { id: t.id, from: str(m.sender, 120), subject: str(m.subject), bit: str(m.snippet, 300), view: t.viewUrl || m.viewUrl || "" }; });
+    return blocks(r).flatMap((b) => (Array.isArray(b) ? b : b?.value || b?.results || b?.emails || [b])).filter((m) => m && typeof m.uri === "string" && m.uri.startsWith("mail:///"))
+      .map((m) => ({ id: m.uri, from: str(typeof m.sender === "string" ? m.sender : m.sender?.address || m.from, 120), subject: str(m.subject), bit: str(m.summary || m.bodyPreview || m.preview, 300), view: m.webLink || "" }));
+  }
+  const MONTHS = "january february march april may june july august september october november december".split(" ");
+  const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
+  const ago = (days, today) => { const d = new Date(today); d.setDate(d.getDate() - days); return day(d); };
+  const plain = (h) => String(h || "").replace(/<(?:br|\/p|\/li|\/h\d|\/div|\/strong)[^>]*>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#0?39;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+  const https = (u) => (/^https:\/\//.test(u || "") ? u : "");
+  /** Each job service answers in its own shape. These read them as sent, with no guessing. */
+  const READ = {
+    Indeed(r) {
+      const t = blocks(r).map((b) => (typeof b === "string" ? b : b?.result || "")).join("\n");
+      return t.split(/(?=\*\*Job Title:\*\*)/).filter((x) => x.startsWith("**Job Title:**")).map((x) => {
+        const g = (k) => { const v = (x.match(new RegExp(`\\*\\*${k}:\\*\\*[ \\t]*([^\\n]*)`)) || [])[1]?.trim() || ""; return v === "N/A" ? "" : v; };
+        const d = g("Posted on").match(/^(\w+) (\d+), (\d{4})$/), m = d ? MONTHS.indexOf(d[1].toLowerCase()) + 1 : 0;
+        return { title: str(g("Job Title")), company: str(g("Company"), 120), location: str(g("Location"), 100), mode: /remote/i.test(g("Location")) ? "remote" : "", pay: str(g("Compensation"), 80), posted: m ? `${d[3]}-${String(m).padStart(2, "0")}-${d[2].padStart(2, "0")}` : "", link: https(g("View Job URL")), ref: g("Job Id"), about: "" };
+      }).filter((j) => j.title && j.company);
+    },
+    Dice(r) {
+      return blocks(r).flatMap((b) => b?.data || []).map((j) => ({ title: str(j.title), company: str(j.companyName, 120), location: str(j.jobLocation?.displayName, 100), mode: j.isRemote ? "remote" : str(j.workplaceTypes?.[0]).toLowerCase(), pay: /\d/.test(j.salary || "") ? str(j.salary, 80) : "", posted: str(j.postedDate).slice(0, 10), link: https(j.detailsPageUrl), ref: str(j.guid), about: str(plain(j.summary), 600) })).filter((j) => j.title && j.company);
+    },
+    ZipRecruiter(r, today) {
+      return blocks(r).flatMap((b) => b?.results || []).map((j) => {
+        const a = j.salary?.min_annual, top = j.salary?.max_annual, z = a && top > a * 4 ? 0 : top, // a slipped digit, not a salary
+           kind = str(j.job_type);
+        return { title: str(j.title), company: str(j.company, 120), location: str(j.location, 100), mode: j.is_remote ? "remote" : (kind.match(/remote|hybrid|on-site/i) || [""])[0].toLowerCase(), pay: a && z ? `${money(a)} to ${money(z)}` : a ? `From ${money(a)}` : z ? `Up to ${money(z)}` : "", posted: Number.isFinite(j.days_ago) ? ago(j.days_ago, today || new Date()) : "", link: https(j.job_redirect_url), ref: str(j.listing_key), about: str([kind, j.benefits && "Benefits: " + j.benefits].filter(Boolean).join(". "), 300) };
+      }).filter((j) => j.title && j.company);
+    },
+  };
+  /** The full posting out of a details answer, or "" when it isn't the job asked for. */
+  function details(server, r, job) {
+    if (server === "Dice") { const b = blocks(r).find((x) => x?.description); return b ? plain(b.description) : ""; }
+    const t = blocks(r).map((b) => (typeof b === "string" ? b : b?.result || "")).join("\n");
+    return flat(t).includes(flat(job.title)) && flat(t).includes(flat(job.company)) ? plain(t.replace(/^\s*\*\*(?:View Job URL|Job Id):.*$/gm, "")) : "";
+  }
+  /** What to show for pay: the posting's own words, and never a guess at what the number covers. */
+  const pay = (j) => j.pay || "Pay not stated";
+  const payUnclear = (j) => /\d/.test(j.pay || "") && !/base|total|salary|ote|hour|\bhr\b|equity|bonus|commission|not stated/i.test(j.pay);
+  const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number), t = new Date(y, m - 1, d + n); return day(t); };
+  const day = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+
+  root.CCFindCore = { flat, resumeLines, numbered, cite, hideLinks, linkAt, str, checkFound, key, merge, score, band, mayHit, cleanNeeds, rank, worth, stale, jobInput, gmailQuery, blocks, mails, READ, details, plain, pay, payUnclear, addDays, day };
+})(typeof window === "undefined" ? globalThis : window);

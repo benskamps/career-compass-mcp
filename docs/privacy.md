@@ -5,7 +5,7 @@ permalink: /privacy
 
 # Privacy Policy — Career Compass MCP
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 **Applies to:** the `career-compass-mcp` MCP server, its bundled local dashboard, and the
 Career Compass plugin's skills in every Claude app, and the Career Compass app page, all versions.
 
@@ -149,6 +149,11 @@ There:
 - if you have connected Gmail, Google Calendar or Microsoft 365 in Claude and allow the page
   to use them, it searches and reads messages and events to find replies and interviews. It
   does not send mail or change your calendar;
+- if you use Find jobs, it searches only the places you tick, and only when you press Find. The
+  job sites you have connected in Claude (Indeed, Dice, ZipRecruiter) and Claude's web search
+  get the job titles, places, employers and filters being searched for, never your history.
+  Gmail or Outlook is read there only if you tick it. What it finds lasts for the visit unless
+  you choose to have it remembered with your other saved data;
 - if you use your own copy of the app (Claude's "Make your own" or "Duplicate"), the copy and
   everything it saves sit only in your own Claude account. The original's
   owner sees none of it;
