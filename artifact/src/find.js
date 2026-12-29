@@ -70,7 +70,7 @@ function explain(e, who) {
     selection_required: `You have more than one ${who} connection. Choose one when claude.ai asks, then look again.`,
     approval_required: `You didn't allow ${who} this time, so nothing was read.`, consent_required: `You didn't allow ${who} this time, so nothing was read.`,
     not_granted: `${who} isn't allowed for this page, so nothing was read.`, not_in_manifest: `${who} isn't allowed for this page, so nothing was read.`, blocked_by_policy: `Your organization doesn't allow ${who} here.`,
-    rate_limited: `${who} is busy. Try again in a few minutes.`, timeout: `${who} took too long to answer.`, server_unavailable: `${who} didn't answer.`,
+    rate_limited: `${who} is busy right now.`, timeout: `${who} took too long to answer.`, server_unavailable: `${who} didn't answer.`,
     cancelled: "Stopped.", no_claude: "Claude isn't available in this view.",
   })[c] || (e?.name === "AbortError" ? "Stopped." : e?.message && !c ? e.message : `${who} couldn't finish that.`);
 }

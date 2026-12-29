@@ -17,7 +17,7 @@ const longDate = (d = new Date()) => d.toLocaleDateString("en-US", { weekday: "l
 // Node and every résumé download threw. The .ics folding now measures with TextEncoder.
 let srv = null;
 const cap = { sample: null, db: null, user: null, mcp: null, downloads: null, dictation: null };
-const state = { chat: [], card: null, work: {}, draft: null, draftWork: undefined, closed: [], picking: [], allOf: {}, noticed: null, look: null, looking: null, lookErr: "", memo: null, notAbout: "", loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [], ivResume: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false, rev: 0, chatRev: 0, wroteData: false, wroteChat: false };
+const state = { chat: [], starter: null, jotted: {}, card: null, work: {}, draft: null, draftWork: undefined, closed: [], picking: [], allOf: {}, noticed: null, look: null, looking: null, lookErr: "", memo: null, notAbout: "", loaded: false, busy: false, cmd: null, pending: [], files: { resume: [], posting: [], ivResume: [] }, allowAlways: {}, abort: null, storage: "loading", migrate: false, rev: 0, chatRev: 0, wroteData: false, wroteChat: false };
 const REDUCED = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const scrollMode = () => (REDUCED?.matches ? "auto" : "smooth");
 /** One polite live region for the page: the finished reply, Allow prompts, copies and saves. */
@@ -675,6 +675,8 @@ async function send({ text = "", api = null, display = null, cmd = null, files =
     // Bring the finished reply into view: its start, under the header, when it begins below the fold.
     const el = $(`.msg.bot[data-i="${state.chat.indexOf(turn)}"]`);
     if (el && cur.ask && el.getBoundingClientRect().top > window.innerHeight * 0.6) el.scrollIntoView({ block: "start", behavior: scrollMode() });
+    // Send was switched off while Claude wrote, which drops the keyboard's place: a phone goes to the reply, so no keyboard opens.
+    if (el && cur.ask && document.activeElement === document.body) { el.tabIndex = -1; (phoneWide.matches ? el : $("#input")).focus({ preventScroll: true }); }
     // A card in Claude's reply becomes "Your card" only when the person asked for a card,
     // never because pasted text (a posting, an email) contained one.
     const askedCard = /\bcard\b/i.test(pasted ? "" : (display ?? typed));
@@ -830,16 +832,28 @@ function pickAction(id) {
   if (!state.chat.length) { state.chat.push({ role: "bot", text: a.cmd ? `**${a.label}.** ${a.d}\n\n${a.hint}${a.go ? "" : ", then press Send"}.` : `**${a.label}.** ${a.d}`, log: [], lines: [], downloads: [], asks: [], local: true }); renderThread(); showChat(); }
   const inp = $("#input");
   if (a.cmd) { state.cmd = a.cmd; inp.placeholder = a.hint; } else { state.cmd = null; inp.value = a.text; inp.placeholder = "Ask anything about your job search"; }
-  renderComposerTop(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+  state.starter = { cmd: a.cmd || null, text: a.cmd ? "" : a.text }; renderComposerTop(); renderSuggestions(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+}
+const clearAsk = () => { state.cmd = null; state.starter = null; $("#input").value = ""; $("#input").placeholder = "Ask anything about your job search"; $("#input").style.height = ""; };
+/** Closing Ask: a starter nobody added to goes; notes about one job wait with that job until this tab closes. */
+function settleAsk() {
+  const st = state.starter, text = $("#input").value; if (!st || state.pending.length) return;
+  if (text.trim() === st.text.trim()) clearAsk();
+  else if (st.id) { state.jotted[st.id] = { cmd: state.cmd, text, starter: st }; clearAsk(); }
+}
+/** Notes left half-written for this job come back when Ask opens on its page. */
+function resumeJot() {
+  const id = jobInView()?.id, j = state.jotted[id]; if (!j || $("#input").value.trim() || state.cmd) return;
+  delete state.jotted[id]; state.cmd = j.cmd; state.starter = j.starter; $("#input").value = j.text; renderComposerTop(); autosize();
 }
 function renderComposerTop() {
   const top = $("#composerTop");
   const pills = state.cmd ? `<span class="pill">${esc(CMD_LABEL[state.cmd])}<button aria-label="Clear command" id="clearCmd">×</button></span>` : "";
   const files = state.pending.map((f, i) => `<span class="chipfile">${esc(f.name)}<button aria-label="Remove ${esc(f.name)}" data-rm="${i}">×</button></span>`).join("");
   const on = jobInView(), about = on ? `<span class="chipfile about">About ${esc(on.company)}<button aria-label="Don't mention ${esc(on.company)}" id="clearAbout">×</button></span>` : "";
-  top.innerHTML = about + pills + files;
+  top.innerHTML = about + pills + files + (state.cmd === "debrief" ? `<p class="cmdhint">Jot what they asked and how it went, then press Send.</p>` : "");
   $("#clearAbout")?.addEventListener("click", () => { state.notAbout = cur.id; renderComposerTop(); renderSuggestions(); $("#input").focus(); });
-  $("#clearCmd")?.addEventListener("click", () => { state.cmd = null; $("#input").placeholder = "Ask anything about your job search"; renderComposerTop(); });
+  $("#clearCmd")?.addEventListener("click", () => { if (state.starter && $("#input").value.trim() === state.starter.text.trim()) clearAsk(); else { state.cmd = null; state.starter = null; $("#input").placeholder = "Ask anything about your job search"; } renderComposerTop(); renderSuggestions(); $("#input").focus(); });
   $$("[data-rm]", top).forEach((b) => b.onclick = () => { state.pending.splice(+b.dataset.rm, 1); renderComposerTop(); });
 }
 async function submit() {
@@ -849,7 +863,7 @@ async function submit() {
   if (state.busy || !(await canAsk())) return;
   // Drop the local hint bubble before the first real message.
   if (state.chat.length && state.chat.every((m) => m.local)) state.chat = [];
-  const files = state.pending; state.pending = []; const cmd = state.cmd; state.cmd = null;
+  const files = state.pending; state.pending = []; const cmd = state.cmd; state.cmd = null; state.starter = null;
   inp.value = ""; inp.placeholder = "Ask anything about your job search"; renderComposerTop(); autosize();
   // The app's own note about the page they're on: the name is trimmed to plain words, and the id finds the job.
   const on = jobInView(), plain = (t) => String(t).replace(/[<>()[\]\n\r]/g, " ").slice(0, 80);
@@ -1043,7 +1057,7 @@ function showAsk(on) {
   // Over the whole screen it's a dialog; beside the page it's one more part of it.
   if (cover) { $("#ask").setAttribute("role", "dialog"); $("#ask").setAttribute("aria-modal", "true"); } else { $("#ask").removeAttribute("role"); $("#ask").removeAttribute("aria-modal"); }
   for (const el of [$("header.top"), $("#main"), $(".bottombar")]) el.inert = cover;
-  if (on) { showChat(); renderSuggestions(); }
+  if (on) { resumeJot(); showChat(); renderSuggestions(); } else settleAsk();
 }
 phoneWide.addEventListener?.("change", () => showAsk(cur.ask));
 /** A few starts that fit what's on screen; they step aside once a conversation is going. */
@@ -1056,7 +1070,7 @@ const STEP_ASKS = {
 function renderSuggestions() {
   const on = jobInView();
   $("#askEmpty").textContent = on ? "Ask about this job, or paste an email they sent." : "Ask about your search, or paste an email you got.";
-  $("#minichips").hidden = state.chat.some((m) => !m.local);
+  $("#minichips").hidden = state.cmd === "debrief" || state.chat.some((m) => !m.local); if (state.cmd === "debrief") $("#askEmpty").textContent = "";
   $("#minichips").innerHTML = on ? [...STEP_ASKS[job.stepOf(on)].map(([k, l]) => `<button class="chip" data-for="${k}">${l}</button>`), `<button class="chip" data-act="email">Recruiter email</button>`].join("")
     : ["email", "which", "rejection", "find"].map((id) => ACTIONS.find((a) => a.id === id)).map((a) => `<button class="chip" data-act="${a.id}">${esc(a.label)}</button>`).join("");
 }
@@ -1313,9 +1327,11 @@ function matter(a) {
   if (x.resume) out.push(`My résumé:\n${PV.untrusted("pasted résumé", x.resume)}`);
   return out.length ? "\n\n" + out.join("\n\n") : "";
 }
-function ready(cmd, value = "") {
-  setAsk(true); if (cmd) { state.cmd = cmd; $("#input").placeholder = ACTIONS.find((x) => x.id === cmd)?.hint || ""; }
-  $("#input").value = value; renderComposerTop(); autosize(); $("#input").focus(); $("#input").setSelectionRange(value.length, value.length);
+function ready(cmd, value = "", id = "") {
+  setAsk(true); if (id && state.starter?.id === id && state.cmd === cmd) { $("#input").focus(); return; } // their notes are already here
+  const j = state.jotted[id]; if (j) { delete state.jotted[id]; state.cmd = j.cmd; state.starter = j.starter; $("#input").value = j.text; renderComposerTop(); renderSuggestions(); autosize(); $("#input").focus(); return; }
+  settleAsk(); state.starter = { cmd, text: value, id }; if (cmd) { state.cmd = cmd; $("#input").placeholder = ACTIONS.find((x) => x.id === cmd)?.hint || ""; }
+  $("#input").value = value; renderComposerTop(); renderSuggestions(); autosize(); $("#input").focus(); $("#input").setSelectionRange(value.length, value.length);
 }
 function doFor(id, what) {
   const a = findApp(id); if (!a) return;
@@ -1328,7 +1344,7 @@ function doFor(id, what) {
     rejection: () => say(`Help me reply to the rejection for ${it}.`), wrap: () => say(`I accepted ${it}. Help me thank the people who helped and step out of anything still open.`),
     gap: () => say(`How should I handle the gaps between my history and ${it}?`), fitwhy: () => say(`Is ${it} worth applying for?`), referral: () => say(`Help me ask someone for a referral for ${it}.`),
     thanks: () => say(`Write a thank-you note for my interview for ${it}.`), negotiate: () => say(`What could I ask for in the offer for ${it}?`),
-    debrief: () => ready("debrief", `${a.company}, ${a.role}. My notes: `), answer: () => ready("answer"),
+    debrief: () => ready("debrief", `${a.company}, ${a.role}. My notes: `, id), answer: () => ready("answer"),
     deadline: () => openRecord(id, "#dDecide"), date: () => openRecord(id, "#dRoundType"),
   };
   by[what]?.();
@@ -1570,7 +1586,7 @@ async function wipeAll() {
   if (state.busy) state.abort?.abort(); // a running turn could write roles back afterwards
   clearTimeout(saveTimer); clearTimeout(chatTimer); state.dirty = false; state.conflict = false;
   state.loaded = false; // nothing may write while this runs
-  srv.setStore(null); state.chat = []; state.card = null; state.storedCard = null; PV.load(null); state.work = {}; dropDraft(); live = {}; state.looking?.abort(); state.looking = null; state.noticed = null; state.look = null; CCTheme.forget(); state.lookErr = ""; dropMemo(); state.closed = []; state.picking = []; state.allOf = {}; $("#jobFind").value = ""; for (const k of ["#resumeText", "#postingText"]) $(k).value = ""; tools.forget(); job.forget(); find.forget(); proof.forget(); if (cur.view === "job") go("jobs", { replace: true }); hideUndo(); state.files = { resume: [], posting: [], ivResume: [] };
+  srv.setStore(null); state.chat = []; state.jotted = {}; clearAsk(); state.card = null; state.storedCard = null; PV.load(null); state.work = {}; dropDraft(); live = {}; state.looking?.abort(); state.looking = null; state.noticed = null; state.look = null; CCTheme.forget(); state.lookErr = ""; dropMemo(); state.closed = []; state.picking = []; state.allOf = {}; $("#jobFind").value = ""; for (const k of ["#resumeText", "#postingText"]) $(k).value = ""; tools.forget(); job.forget(); find.forget(); proof.forget(); if (cur.view === "job") go("jobs", { replace: true }); hideUndo(); state.files = { resume: [], posting: [], ivResume: [] };
   for (const k of Object.keys(state.allowAlways)) delete state.allowAlways[k];
   const left = [];
   try { localStorage.removeItem(LS); if (localStorage.getItem(LS) !== null) left.push("this browser's copy"); } catch { /* no storage here */ }
@@ -1833,7 +1849,7 @@ dict.bind($("#micBtn"), "#input");
 // ─── The tools on a job's page (tools.js) and its steps (job.js) ────────────
 /** A draft learns its company and role from the posting, or from what's typed to practice. */
 function named({ role, company }, id = cur.id) { const d = state.draft; if (id !== DRAFT || !d) return; d.role ||= role || ""; d.company ||= company || ""; if (cur.view === "job") { drawTop(DRAFT); title(); } }
-const tools = window.CCTools({ showUndo,
+const tools = window.CCTools({ showUndo, fmtDate,
   $, esc, dict, toast, announce, scrollMode, named,
   use: (n) => Promise.resolve(CL.use(n)).catch(() => null),
   sample: async () => (cap.sample ||= await withTimeout(samplePromise, 20000).catch(() => null)),
@@ -1898,7 +1914,7 @@ $("#sendBtn").onclick = submit;
 $("#stopBtn").onclick = () => state.abort?.abort();
 $("#input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });
 $("#input").addEventListener("input", autosize);
-$("#newChat").onclick = () => { if (state.busy) return; state.chat = []; state.cmd = null; state.pending = []; renderComposerTop(); renderThread(); showChat(); renderSuggestions(); persistChat(); $("#input").focus(); };
+$("#newChat").onclick = () => { if (state.busy) return; state.chat = []; state.cmd = null; state.starter = null; state.pending = []; renderComposerTop(); renderThread(); showChat(); renderSuggestions(); persistChat(); $("#input").focus(); };
 $("#attachBtn").onclick = () => { fileTarget = "chat"; $("#fileIn").click(); };
 $$("[data-attach]").forEach((b) => b.onclick = () => { fileTarget = b.dataset.attach; $("#fileIn").click(); });
 $("#fileIn").onchange = async (e) => { const fl = [...e.target.files]; e.target.value = ""; await takeFiles(fl, fileTarget); };

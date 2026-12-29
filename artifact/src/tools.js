@@ -24,6 +24,10 @@ const plain = (v, max) => {
   const end = Math.max(...[...t.slice(0, max).matchAll(/[.?!]["'”’)]*(?=\s)/g)].map((m) => m.index + m[0].length), 0);
   return end > max * .4 ? t.slice(0, end) : str(t, max);
 };
+/** The same, as HTML, with each thing left to fill in marked. */
+const GAP = /\(check: [^()]*(?:\([^()]*\)[^()]*)*\)/g;
+const marked = (v, max) => esc(plain(v, max)).replace(GAP, (m) => `<mark class="fill">${m}</mark>`);
+const gapsIn = (t) => (t.match(GAP) || []).length;
 /** Pasted text can't close our tags and pose as instructions. */
 const fence = (t) => String(t || "").replace(/<\s*\/?\s*(resume|job_posting|transcript|call_so_far|offer_details|answer|known_gaps)/gi, "‹$1");
 const PROMPT_MAX = 240000;
@@ -53,6 +57,12 @@ function errCopy(e) {
   if (c === "session_expired") return ["Your claude.ai sign-in has expired.", "Sign in again, then reload this page."];
   return ["Something went wrong asking Claude" + (typeof c === "string" ? ` (${c})` : "") + ".", "Try again. What you typed is still here."];
 }
+/** Shows a message where the person tapped, when the setup form that usually holds it is out of sight. */
+function nearby(from, to) {
+  const a = $(from), b = $(to); if (!b || a.hidden) return;
+  b.className = a.className; b.setAttribute("role", a.getAttribute("role")); b.hidden = false; b.innerHTML = a.innerHTML; notice(from, null);
+  if (b.classList.contains("bad")) requestAnimationFrame(() => b.isConnected && b.scrollIntoView({ block: "center", behavior: A.scrollMode() }));
+}
 const quiet = (e) => e?.code === "cancelled" || e?.name === "AbortError" || e?.code === "no_sample";
 function fail(sel, e) { if (quiet(e)) return; const [a, b] = errCopy(e); notice(sel, a, b, true); }
 /** Claude for this page, or null after saying why not beside the button that was pressed. */
@@ -72,7 +82,10 @@ const think = (msg) => `<div class="think" role="status"><i></i>${esc(msg)}</div
 async function copyText(btn, t) { const was = btn.textContent; try { await navigator.clipboard.writeText(t); btn.textContent = "Copied"; A.announce("Copied."); setTimeout(() => (btn.textContent = was), 1600); } catch { btn.textContent = "Couldn't copy here"; } }
 const narrow = () => matchMedia("(max-width:860px)").matches;
 /** After a new question or line: on a phone show the card (no keyboard over it); elsewhere focus the answer box. */
-function showNext(cardSel, boxSel) { if (narrow()) $(cardSel)?.scrollIntoView({ behavior: A.scrollMode(), block: "start" }); else $(boxSel)?.focus(); }
+function showNext(cardSel, boxSel) {
+  if (!narrow()) { $(boxSel)?.focus(); return; }
+  $(cardSel + " .qtext")?.focus({ preventScroll: true }); $(cardSel)?.scrollIntoView({ behavior: A.scrollMode(), block: "start" });
+}
 const sendOnCtrlEnter = (el, fn) => el.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); fn(); } });
 
 // ─── Voice: read a line aloud, only after the person turns it on ────────────
@@ -329,7 +342,7 @@ function fbHTML(fb) {
   const c = isObj(fb.checks) ? fb.checks : {};
   const one = (k, name) => { const x = isObj(c[k]) ? c[k] : {}; const ok = x.ok === true; return `<div class="${ok ? "y" : "n"}"><b>${ok ? "✓" : "✗"} ${name}</b>${esc(str(x.note, 120))}</div>`; };
   return `<p><b>How it lands:</b> ${esc(str(fb.landing, 300))}</p><div class="checks">${one("situation", "Situation")}${one("action", "Your action")}${one("result", "Result")}</div>
-    ${str(fb.drift) ? `<p><b>Off the question:</b> ${esc(str(fb.drift, 300))}</p>` : ""}${str(fb.tighter) ? `<p><b>Tighter, in your words</b></p><p class="tight">${esc(str(fb.tighter, 1500))}</p>` : ""}`;
+    ${str(fb.drift) ? `<p><b>Off the question:</b> ${esc(str(fb.drift, 300))}</p>` : ""}${str(fb.tighter) ? `<p><b>Tighter, in your words</b></p><p class="tight">${marked(fb.tighter, 1500)}</p>` : ""}`;
 }
 function renderIv() {
   A.dict.stop();
@@ -350,21 +363,22 @@ function renderIv() {
   }
   const t = I.cur;
   field.innerHTML = `${pips(I.n)}<div class="qcard"><p class="who">Interviewer · ${esc(I.setup.round)}${I.setup.company ? " · " + esc(I.setup.company) : ""}${t?.followup ? ` <span class="ftag">Follow-up</span>` : ""}<button type="button" class="btn small" id="ivVoice" aria-pressed="false" hidden>Read aloud</button></p>
-      <p class="qtext">${t ? esc(t.q) : "That was the last question. Press Finish for your wrap-up."}</p>${I.n === 1 && !t?.followup ? `<p class="small">Rough answers are fine. Press Next question or Finish any time.</p>` : ""}</div>
+      <p class="qtext" tabindex="-1">${t ? esc(t.q) : "That was the last question. Press Finish for your wrap-up."}</p>${I.n === 1 && !t?.followup ? `<p class="small">Rough answers are fine. Press Next question or Finish any time.</p>` : ""}</div>
     <div><label class="f" for="ivAnswer">Your answer</label><textarea id="ivAnswer" rows="5" placeholder="Answer as you would out loud."></textarea>
-      <div class="acts">${t ? `<button class="btn go" data-i="send">Send answer</button>` : ""}<button type="button" class="btn mic" id="ivMic" aria-pressed="false" hidden>Speak</button>${t && I.n < MAX ? `<button class="btn" data-i="skip">Next question</button>` : ""}<button class="btn" data-i="end">Finish</button></div></div>
+      <div class="acts">${t ? `<button class="btn go" data-i="send">Send answer</button>` : ""}<button type="button" class="btn mic" id="ivMic" aria-pressed="false" hidden>Speak</button>${t && I.n < MAX ? `<button class="btn" data-i="skip">Next question</button>` : ""}<button class="btn" data-i="end">Finish</button></div><div id="ivSay" class="tnotice" hidden></div></div>
     <div id="ivFb"></div>`;
   bindVoice($("#ivVoice"), () => I.cur?.q);
   A.dict.bind($("#ivMic"), "#ivAnswer");
   sendOnCtrlEnter($("#ivAnswer"), answer);
+  nearby("#ivNotice", "#ivSay");
   if (t) say(t.q);
 }
 $("#ivField").addEventListener("click", (e) => {
   if (e.target.closest("[data-stop]")) { I.ctl?.abort(); return; }
   const b = e.target.closest("[data-i]"); if (!b) return;
   const k = b.dataset.i;
-  if (k === "send") answer(); if (k === "skip") nextMain("They skipped this question."); if (k === "end") finishIv(); if (k === "new") resetIv();
-  if (k === "copy") { const w = I.wrap || {}; copyText(b, [`Practice interview: ${I.setup.role}${I.setup.company ? " at " + I.setup.company : ""}, ${I.setup.round}`, ...I.turns.map((x) => `${x.followup ? "Follow-up" : "Q"}: ${x.q}\nMy answer: ${x.skipped ? "(skipped)" : x.a || ""}${str(x.fb?.tighter) ? `\nTighter: ${str(x.fb.tighter, 1500)}` : ""}`), `Strongest: ${str(w.strongest, 600)}\nRework: ${str(w.rework, 800)}\nMissing story: ${str(w.missing, 600)}`].join("\n\n")); }
+  if (k === "send") answer(); if (k === "skip") nextMain("They skipped this question."); if (k === "end") finishIv(); if (k === "new") clearIv();
+  if (k === "copy") { const w = I.wrap || {}; copyText(b, [`Practice interview: ${I.setup.role}${I.setup.company ? " at " + I.setup.company : ""}, ${I.setup.round}`, ...I.turns.map((x) => `${x.followup ? "Follow-up" : "Q"}: ${x.q}\nMy answer: ${x.skipped ? "(skipped)" : x.a || ""}${str(x.fb?.tighter) ? `\nTighter: ${plain(x.fb.tighter, 1500)}` : ""}`), `Strongest: ${str(w.strongest, 600)}\nRework: ${str(w.rework, 800)}\nMissing story: ${str(w.missing, 600)}`].join("\n\n")); }
   if (k === "journal") journal(b, { type: "interview_insight", company: I.setup.company, role: I.setup.role, summary: `Practice interview: rework ${str(I.wrap?.rework, 220)}`, detail: `Strongest: ${str(I.wrap?.strongest, 600)}\nStill missing: ${str(I.wrap?.missing, 600)}`, source: "prepare_interview", origin: "inferred" });
 });
 async function journal(b, entry) {
@@ -381,7 +395,7 @@ function renderIvLog() {
 }
 /** Work in progress with a Stop button; nothing in the field can be pressed twice. */
 function busy(X, field, box, msg) { field.hidden = false;
-  A.dict.stop(); X.busy = true;
+  A.dict.stop(); X.busy = true; field.querySelectorAll(".tnotice").forEach((x) => (x.hidden = true));
   field.querySelectorAll("button,textarea").forEach((x) => (x.disabled = true));
   ($(box) || field).innerHTML = think(msg);
 }
@@ -492,7 +506,7 @@ JSON: {"landing":"","checks":{"situation":{"ok":true,"note":""},"action":{"ok":t
     I.cur = { q: nq, followup: fu }; renderIv();
     $("#ivFb").innerHTML = `<div class="fcard"><h3>On your last answer</h3>${fbHTML(r)}</div>`;
     A.announce("Feedback ready. Next: " + nq); showNext("#ivField .qcard", "#ivAnswer");
-  } catch (e) { fail("#ivNotice", e); renderIv(); $("#ivAnswer").value = a; $("#ivAnswer").focus(); }
+  } catch (e) { fail("#ivNotice", e); renderIv(); $("#ivAnswer").value = a; $("#ivAnswer").focus({ preventScroll: true }); }
 }
 async function finishIv() {
   if (I.busy) return;
@@ -512,6 +526,25 @@ function resetIv() {
   Object.assign(I, { turns: [], n: 0, cur: null, phase: "sample", wrap: null, busy: false, trimNoted: false });
   $("#ivForm").hidden = false; $("#ivStart").disabled = false; $("#ivSum").hidden = true; notice("#ivNotice", null); renderIvLog(); renderIv();
 }
+/** Clears a practice and offers it back, with a half-typed answer. A newer session is never overwritten. */
+function clearWithUndo(X, box, reset, restore) {
+  const typed = $(box)?.value || "", had = X.turns.length || typed.trim() || X.phase === "wrap" || X.phase === "final";
+  const { ctl, gen, busy: working, ...was } = X;
+  if (working && X.turns.at(-1) === X.cur) { was.turns = X.turns.slice(0, -1); } // a skip still on its way
+  reset(); if (!had) return;
+  const at = X.gen;
+  A.showUndo("Practice cleared.", () => {
+    if (X.gen !== at) { A.toast("A newer practice has started, so the old one can't come back."); return; }
+    X.gen++; X.ctl?.abort(); if (was.cur) delete was.cur.skipped; Object.assign(X, was, { busy: false }); restore(); if ($(box)) $(box).value = typed;
+  });
+}
+const clearIv = () => { clearWithUndo(I, "#ivAnswer", resetIv, () => { ivOpen(); renderIvLog(); renderIv(); if (!I.cur && I.phase === "live") nextMain(""); $("#ivField .qtext, #ivWrap")?.focus({ preventScroll: true }); $("#ivField").scrollIntoView({ block: "nearest" }); }); $("#ivStart").focus({ preventScroll: true }); };
+/** The one-line summary that stands in for the form during a practice. */
+function ivOpen() {
+  notice("#ivNotice", null); $("#ivForm").hidden = true; const sum = $("#ivSum"); sum.hidden = false;
+  sum.innerHTML = `<span><b>${esc(I.setup.role)}</b>${I.setup.company ? " · " + esc(I.setup.company) : ""} · ${esc(I.setup.round)}</span><button type="button" class="link" id="ivOver">Start over</button>`;
+  $("#ivOver").onclick = clearIv;
+}
 async function startIv() {
   if ($("#ivStart").disabled) return;
   const role = $("#ivRole").value.trim(), company = $("#ivCompany").value.trim();
@@ -523,9 +556,7 @@ async function startIv() {
   I.setup = { role: role.slice(0, 120), company: company.slice(0, 120), round: $("#ivRound").value, posting: $("#ivPosting").value.trim(), resume, gaps: picked?.gaps || [] };
   A.named({ role, company });
   I.phase = "live";
-  $("#ivForm").hidden = true; const sum = $("#ivSum"); sum.hidden = false;
-  sum.innerHTML = `<span><b>${esc(I.setup.role)}</b>${I.setup.company ? " · " + esc(I.setup.company) : ""} · ${esc(I.setup.round)}</span><button type="button" class="link" id="ivOver">Start over</button>`;
-  $("#ivOver").onclick = resetIv;
+  ivOpen();
   $("#ivField").innerHTML = `<div id="ivFb"></div>`;
   if (narrow()) $("#ivField").scrollIntoView({ behavior: A.scrollMode(), block: "start" });
   nextMain("");
@@ -550,7 +581,7 @@ function bars(b, a) {
 }
 function coachHTML(c) {
   c = isObj(c) ? c : {};
-  return `<p><b>What worked:</b> ${esc(str(c.worked, 300))}</p><p><b>What to change:</b> ${esc(str(c.change, 300))}</p>${str(c.tighter) ? `<p><b>A tighter line</b></p><p class="tight">${esc(str(c.tighter, 800))}</p>` : ""}`;
+  return `<p><b>What worked:</b> ${esc(str(c.worked, 300))}</p><p class="chg"><b>What to change:</b> ${esc(str(c.change, 300))}</p>${str(c.tighter) ? `<p><b>A tighter line</b></p><p class="tight">${marked(c.tighter, 800)}</p>` : ""}`;
 }
 let timer = 0;
 const noLabel = (t) => t.replace(/^\s*(practice\s+)?(pushback|recruiter)\s*(\d+)?\s*:\s*/i, "");
@@ -568,19 +599,21 @@ function renderOf() {
   }
   if (O.phase === "final") {
     const f = O.final || {}; clearInterval(timer);
-    field.innerHTML = `<h2 id="ofDone" tabindex="-1">Your script</h2><div class="fcard"><p class="script">${esc(str(f.script, 2500))}</p></div><div class="fcard"><h3>If you need time</h3><p>${esc(str(f.need_time, 400))}</p></div>
+    const n = gapsIn(plain(f.script, 2500)) + gapsIn(plain(f.need_time, 400));
+    field.innerHTML = `<h2 id="ofDone" tabindex="-1">Your script</h2>${n ? `<p class="tofill"><b>Fill in ${n} ${n === 1 ? "thing" : "things"} before you call.</b> ${n === 1 ? "It's" : "They're"} marked below, and stay${n === 1 ? "s" : ""} marked when you copy.</p>` : ""}<div class="fcard"><p class="script">${marked(f.script, 2500)}</p></div><div class="fcard"><h3>If you need time</h3><p>${marked(f.need_time, 400)}</p></div>
       <div class="acts"><button class="btn go" data-o="copy">Copy the script</button><button class="btn" data-o="journal">Save it to my journal</button><button class="btn" data-o="again">Run it again</button><button class="btn" data-o="new">New offer</button></div>`;
     $("#ofDone").focus({ preventScroll: true }); return;
   }
   const s = O.setup, prev = O.turns[O.turns.length - 1];
-  field.innerHTML = `<div class="qcard"><p class="who">Practice call · ${esc(s.company || "the recruiter")} <span id="ofClock">00:00</span><button type="button" class="btn small" id="ofVoice" aria-pressed="false" hidden>Read aloud</button></p>${bars(s.base, s.ask)}
-      <p class="who">Recruiter${O.turns.length ? ` · pushback ${O.turns.length} of ${ROUNDS - 1}` : ""}</p><p class="qtext">${esc(O.cur || "")}</p></div>
+  field.innerHTML = `<div class="qcard"><p class="who">Practice call · ${esc(s.company || "the recruiter")} <span id="ofClock">00:00</span><button type="button" class="btn small" id="ofVoice" aria-pressed="false" hidden>Read aloud</button></p>${str(prev?.coach?.change) ? `<p class="chgnow"><b>What to change:</b> ${esc(str(prev.coach.change, 300))}</p>` : ""}${bars(s.base, s.ask)}
+      <p class="who">Recruiter${O.turns.length ? ` · pushback ${O.turns.length} of ${ROUNDS - 1}` : ""}</p><p class="qtext" tabindex="-1">${esc(O.cur || "")}</p></div>
     <div><label class="f" for="ofReply">You say</label><textarea id="ofReply" rows="4" placeholder="Say it the way you will on the call."></textarea>
-      <div class="acts"><button class="btn go" data-o="say">Say it</button><button type="button" class="btn mic" id="ofMic" aria-pressed="false" hidden>Speak</button>${O.turns.length ? `<button class="btn" data-o="end">Give me the script</button>` : ""}</div></div>
+      <div class="acts"><button class="btn go" data-o="say">Say it</button><button type="button" class="btn mic" id="ofMic" aria-pressed="false" hidden>Speak</button>${O.turns.length ? `<button class="btn" data-o="end">Give me the script</button>` : ""}</div><div id="ofSay" class="tnotice" hidden></div></div>
     <div id="ofFb">${prev ? `<div class="fcard"><h3>On your last line</h3>${coachHTML(prev.coach)}</div>` : ""}</div>`;
   bindVoice($("#ofVoice"), () => O.cur);
   A.dict.bind($("#ofMic"), "#ofReply");
   sendOnCtrlEnter($("#ofReply"), reply);
+  nearby("#ofNotice", "#ofSay");
   if (!O.t0) O.t0 = Date.now();
   say(O.cur); clock();
 }
@@ -588,9 +621,9 @@ $("#ofField").addEventListener("click", (e) => {
   if (e.target.closest("[data-stop]")) { O.ctl?.abort(); return; }
   const b = e.target.closest("[data-o]"); if (!b) return;
   const k = b.dataset.o, f = O.final || {};
-  if (k === "say") reply(); if (k === "end") finishOf(); if (k === "again") beginOf(); if (k === "new") resetOf();
-  if (k === "copy") copyText(b, `${str(f.script, 2500)}\n\nIf I need time: ${str(f.need_time, 400)}`);
-  if (k === "journal") journal(b, { type: "offer_reflection", company: O.setup.company, summary: `Offer call script${O.setup.ask ? `, asking for ${money(O.setup.ask)}` : ""}`, detail: `${str(f.script, 2500)}\n\nIf I need time: ${str(f.need_time, 400)}`, source: "evaluate_offer", origin: "inferred" });
+  if (k === "say") reply(); if (k === "end") finishOf(); if (k === "again") clearWithUndo(O, "#ofReply", beginOf, ofBack); if (k === "new") clearOf();
+  if (k === "copy") copyText(b, `${plain(f.script, 2500)}\n\nIf I need time: ${plain(f.need_time, 400)}`);
+  if (k === "journal") journal(b, { type: "offer_reflection", company: O.setup.company, summary: `Offer call script${O.setup.ask ? `, asking for ${money(O.setup.ask)}` : ""}`, detail: `${plain(f.script, 2500)}\n\nIf I need time: ${plain(f.need_time, 400)}`, source: "evaluate_offer", origin: "inferred" });
 });
 function renderOfLog() { $("#ofLog").innerHTML = O.turns.map((t) => `<details><summary>Recruiter: ${esc(t.r)}</summary><p class="muted">You: ${esc(t.a)}</p>${coachHTML(t.coach)}</details>`).join(""); }
 function ofBase() {
@@ -648,7 +681,7 @@ JSON: {"coach":{"worked":"","change":"","tighter":""},"recruiter":""}`);
     O.turns.push({ r: said, a: ans, coach: r.coach }); renderOfLog();
     if (end) return finishOf();
     O.cur = noLabel(str(r.recruiter, 600)) || "Let me take that back to the team."; renderOf(); A.announce("Recruiter: " + O.cur); showNext("#ofField .qcard", "#ofReply");
-  } catch (e) { fail("#ofNotice", e); renderOf(); $("#ofReply").value = a; $("#ofReply").focus(); }
+  } catch (e) { fail("#ofNotice", e); renderOf(); $("#ofReply").value = a; $("#ofReply").focus({ preventScroll: true }); }
 }
 async function finishOf() {
   if (O.busy || !O.turns.length) return;
@@ -665,6 +698,13 @@ function resetOf() {
   Object.assign(O, { turns: [], cur: null, phase: "sample", final: null, busy: false });
   $("#ofForm").hidden = false; $("#ofStart").disabled = false; $("#ofSum").hidden = true; notice("#ofNotice", null); renderOfLog(); renderOf();
 }
+function ofOpen() {
+  const s = O.setup; notice("#ofNotice", null); $("#ofForm").hidden = true; const sum = $("#ofSum"); sum.hidden = false;
+  sum.innerHTML = `<span><b>${esc(s.company || "Your offer")}</b>${s.base ? " · " + money(s.base) : ""}</span><button type="button" class="link" id="ofOver">Change the offer</button>`;
+  $("#ofOver").onclick = clearOf;
+}
+const ofBack = () => { ofOpen(); renderOfLog(); renderOf(); $("#ofField .qtext, #ofDone")?.focus({ preventScroll: true }); $("#ofField").scrollIntoView({ block: "nearest" }); };
+const clearOf = () => { clearWithUndo(O, "#ofReply", resetOf, ofBack); $("#ofStart").focus({ preventScroll: true }); };
 async function startOf() {
   if ($("#ofStart").disabled) return;
   const v = (id) => $(id).value.trim(), num = (id) => { const n = Number(v(id).replace(/[$,\s]/g, "").replace(/^([\d.]+)k$/i, (_, x) => String(x * 1000))); return n > 0 && isFinite(n) ? n : 0; };
@@ -675,9 +715,7 @@ async function startOf() {
   if (!(await need("#ofNotice")) || gen !== O.gen) { $("#ofStart").disabled = false; return; }
   A.named(splitJob(v("#ofCompany")));
   O.setup = { company: v("#ofCompany").slice(0, 160), offer: clipBytes(offer, 6000), base, ask: num("#ofAsk"), deadline: v("#ofDeadline").slice(0, 80), why: clipBytes(v("#ofWhy"), 6000), else: v("#ofElse").slice(0, 300) };
-  $("#ofForm").hidden = true; const sum = $("#ofSum"); sum.hidden = false;
-  sum.innerHTML = `<span><b>${esc(O.setup.company || "Your offer")}</b>${base ? " · " + money(base) : ""}</span><button type="button" class="link" id="ofOver">Change the offer</button>`;
-  $("#ofOver").onclick = resetOf;
+  ofOpen();
   if (narrow()) $("#ofField").scrollIntoView({ behavior: A.scrollMode(), block: "start" });
   beginOf();
 }
@@ -700,7 +738,7 @@ function openInterview(j) {
 }
 function openOffer(a) {
   realOffer = a.id !== "draft"; resetOf(); const o = a.offer || {}; $("#ofCompanyBox").hidden = realOffer;
-  $("#ofCompany").value = [a.company, a.role].filter(Boolean).join(", "); $("#ofDeadline").value = o.expiresDate || "";
+  $("#ofCompany").value = [a.company, a.role].filter(Boolean).join(", "); $("#ofDeadline").value = A.fmtDate(o.expiresDate);
   $("#ofBase").value = o.baseSalary || ""; $("#ofAsk").value = "";
   const cur = o.currency && o.currency !== "USD" ? ` ${o.currency}` : "";
   $("#ofOffer").value = [o.baseSalary && `Base ${o.baseSalary.toLocaleString("en-US")}${cur}`, o.bonus && `Bonus ${o.bonus.toLocaleString("en-US")}${cur}`, o.equity && `Equity ${o.equity}`, ...(o.benefits || []), o.startDate && `Start ${o.startDate}`, o.notes].filter(Boolean).join("\n");
