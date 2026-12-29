@@ -103,3 +103,7 @@ here:
 
 The point isn't the cron. It's the commitment: this package gets tended on a
 rhythm, not rescued in a panic.
+
+## After a release
+
+Run `npm run doors`. It reads every public front door (npm, the MCP Registry, the latest GitHub release, the project site, the brokenbranch.dev page and its `llms.txt`) and says which ones do not name the release in `package.json`. It is read-only and is not part of CI, because the outside doors lag a release by design. A door it lists is a page to update, in whichever repo owns it.
