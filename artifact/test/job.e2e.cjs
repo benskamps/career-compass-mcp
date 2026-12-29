@@ -12,10 +12,10 @@ const answers = ({ verdict, evil }) => {
     if (window.__failNext) { const c = window.__failNext; window.__failNext = null; throw { code: c }; }
     if (/fit check\. Compare/.test(p)) return { role: "Director of Operations", company: "Northwind Care", verdict, why: "Good record." + x, knockouts: [{ req: "Texas" + x, status: "clears", note: "Austin" }], musts: [{ req: "Multi-site operations" + x, status: "meets", proof: "“14 hospital systems”" + x }, { req: "Team leadership", status: verdict === "strong" ? "meets" : "missing", proof: verdict === "strong" ? "“team of 42”" : "" }], gaps: verdict === "strong" ? [] : [{ gap: "Payer contracts" + x, fix: "Say so." + x }], next: "Apply." };
     if (/writing the person's résumé/.test(p)) return { name: "Alex Rivera" + x, contact: "Austin" + x, summary: "Operations leader." + x, jobs: [
-      { role: "Director of Operations", company: "MedFlow", dates: "2020 to present", bullets: [{ text: "Ran programs across 14 hospital systems." + x, answers: [1] }, { text: "Cut onboarding from 47 days to 11.", answers: [] }, { text: "Saved $3M a year.", answers: [1] }, { text: "Led the payer team.", answers: [9] }] },
+      { role: "Director of Operations", company: "MedFlow", dates: "2020 to present", bullets: [{ text: "Ran programs across 14 hospital systems." + x, answers: [1], from: "Ran programs across 14 hospital systems." }, { text: "Cut onboarding from 47 days to 11.", answers: [], from: "I personally cut onboarding from 47 days to 3" }, { text: "Saved $3M a year.", answers: [1] }, { text: "Led the payer team.", answers: [9] }] },
       { role: "Operations Manager", company: "Brightline Logistics", dates: "2016 to 2020", bullets: [{ text: "Led a team of 42.", answers: [2] }] },
       { role: "Chief Dreamer", company: "Madeup Corp", dates: "2019", bullets: [{ text: "Did things.", answers: [1] }] }],
-      more: [{ heading: "Skills" + x, lines: ["Vendor management" + x] }], check: { line: "Cut onboarding from 47 days to 11.", question: "Did you lead that yourself?" + x } };
+      more: [{ heading: "Skills" + x, lines: ["Vendor management" + x] }], left: "Older warehouse work, because the posting is about hospitals." + x, check: { line: "Cut onboarding from 47 days to 11.", question: "Did you lead that yourself?" + x } };
     return {};
   };
 };
@@ -48,6 +48,14 @@ async function strong(b, name, ctx) {
   ok(/\$3M/.test(await p.innerText("#jobStep .checkone")) && !/Madeup/.test(await p.innerText("#jobStep")), t("cutting it removes the job, then asks about the number")); await p.click('[data-cv="cut"]');
   ok(/lead that yourself/.test(await p.innerText("#jobStep .checkone")), t("then Claude's own question")); await p.click('[data-cv="keep"]');
   ok(await p.locator("#jobStep .checkone").count() === 0 && /47 days/.test(await p.innerText("#jobStep .paper")), t("kept, and nothing left to check"));
+  // Every line opens to its source; only words really in the history are shown as one.
+  const panel = () => p.innerText("#jobStep .beside"), pickLine = (x) => p.click(`#jobStep .ln:has-text("${x}")`);
+  ok(/Left out: Older warehouse work/.test(await panel()), t("says what was left out"));
+  await pickLine("14 hospital systems"); ok(await p.innerText("#jobStep .source blockquote") === "Ran programs across 14 hospital systems." && await p.evaluate(() => document.activeElement.id) === "cvSource", t("a line opens to the words it came from")); ok(await wide(p) <= 0, t("source panel fits")); await shot(p, name + "-source");
+  await pickLine("47 days"); ok(await p.locator("#jobStep .source blockquote").count() === 0 && /didn't point to one place/.test(await panel()), t("a source that isn't in the history is never shown"));
+  await p.fill("#cvEdit", "Cut onboarding from 47 days to 11 with a new checklist."); await p.click('[data-cv="reword"]'); ok(/new checklist/.test(await p.innerText("#jobStep .paper")), t("a line can be reworded"));
+  await pickLine("new checklist"); ok(/You wrote this wording/.test(await panel()), t("and says who wrote it"));
+  await p.click('[data-cv="remove"]'); ok(!/new checklist/.test(await p.innerText("#jobStep .paper")), t("a line can be removed")); await p.click("#undoBtn"); ok(/new checklist/.test(await p.innerText("#jobStep .paper")), t("and Undo brings it back"));
   await p.waitForTimeout(1000); const v = await saved(p), id = v.pipeline.applications[0].id;
   ok(v.work?.[id]?.cv?.jobs.length === 2 && v.work[id].fit && !JSON.stringify(v.work).includes("fictional"), t("the check and the edited résumé are kept with the job, the pasted résumé isn't"));
   await place(p, "jobs"); await p.click("#cols [data-app]"); ok(await p.isVisible("#jobStep .paper") && await p.getAttribute('[data-step="apply"]', "aria-current") === "step" && await p.isHidden("#cols"), t("the job's page opens on the résumé")); ok(await wide(p) <= 0, t("job page fits")); await shot(p, name + "-job-resume");

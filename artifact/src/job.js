@@ -131,7 +131,8 @@ function draw(id) {
   const s = stepOf(a), small = labels(a), typed = ["jPosting", "jResume"].map((k) => [k, $("#" + k)?.value]);
   $("#jobSteps").innerHTML = STEPS.map(([k, name]) => `<a href="#job-${esc(id)}-${k}" data-go="job-${esc(id)}-${k}" data-step="${k}"${small[k] ? ` class="done"` : ""}${k === s ? ` aria-current="step"` : ""}><b>${name}</b><small>${esc(small[k] || blank(a, k))}</small></a>`).join("");
   if (box.dataset.of === id) for (const [k, v] of typed) if (v !== undefined) (drafts[id] ||= {})[k] = v;
-  box.dataset.of = id; box.innerHTML = panel(a); for (const [k, v] of Object.entries(drafts[id] || {})) if ($("#" + k)) $("#" + k).value = v;
+  const ed = box.dataset.of === id && $("#cvEdit"), was = ed && { at: ed.dataset.at, v: ed.value };
+  box.dataset.of = id; box.innerHTML = panel(a); if (was && $("#cvEdit")?.dataset.at === was.at) $("#cvEdit").value = was.v; for (const [k, v] of Object.entries(drafts[id] || {})) if ($("#" + k)) $("#" + k).value = v;
   box.classList.toggle("fresh", fresh === id && s === "fit" && !!work(id).fit); if (s === "fit" && work(id).fit && !running[id]) fresh = "";
   box.setAttribute("aria-label", STEPS.find(([k]) => k === s)[1]);
 }
@@ -186,7 +187,7 @@ function click(e, id) {
   if (q === "talk") A.talkFit({ resume, posting: posting(a), check: T.fitText(T.readFit(work(id).fit)) });
   if (q === "save") A.keepResume(resume, id);
   const b = e.target.closest("[data-cv]");
-  if (b) T.cvClick(b, work(id).cv, a.company, (cv) => { A.setWork(id, { ...work(id), cv }); draw(id); A.changed(id); ($("#jobStep [data-cv=keep]") || $("#jobStep [data-cv=word]"))?.focus({ preventScroll: true }); }, () => run(a, "resume"));
+  if (b) T.cvClick(b, work(id).cv, a.company, (cv) => { A.setWork(id, { ...work(id), cv }); draw(id); A.changed(id); ($("#jobStep [data-cv=keep]") || $("#jobStep [data-cv=word]"))?.focus({ preventScroll: true }); }, () => run(a, "resume"), () => draw(id));
   return !!(j || b || ["recheck", "talk", "save", "prep"].includes(q));
 }
 /** A draft was kept: what was typed or is still running goes on under its new id. */

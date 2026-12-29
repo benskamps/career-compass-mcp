@@ -17,6 +17,13 @@ function clipBytes(s, max) {
   for (let i = 0; i < 8 && bytes(s) > max; i++) s = s.slice(0, Math.floor((s.length * max) / bytes(s) * 0.97));
   return s;
 }
+/** What Claude wrote, fit to show: a [confirm: x] note reads as "(check: x)", and a long text ends at a sentence, not mid-word. */
+const plain = (v, max) => {
+  const t = str(v, 4000).replace(/\[\s*confirm\b\s*:?\s*([^\]]*)\]?/gi, (_, x) => (x.trim() ? `(check: ${x.trim()})` : "")).trim();
+  if (t.length <= max) return t;
+  const end = Math.max(...[...t.slice(0, max).matchAll(/[.?!]["'”’)]*(?=\s)/g)].map((m) => m.index + m[0].length), 0);
+  return end > max * .4 ? t.slice(0, end) : str(t, max);
+};
 /** Pasted text can't close our tags and pose as instructions. */
 const fence = (t) => String(t || "").replace(/<\s*\/?\s*(resume|job_posting|transcript|call_so_far|offer_details|answer|known_gaps)/gi, "‹$1");
 const PROMPT_MAX = 240000;
@@ -119,15 +126,15 @@ function koStatus(v) { const c = clean(v); return /^(not|doesn|does not|fail)/.t
 function mustStatus(v) { const c = clean(v); return /^(not|doesn|does not|missing|no\b|fail)/.test(c) ? "missing" : /^(meet|met\b|yes)/.test(c) ? "meets" : "unclear"; }
 /** Claude's answer held to the page's own rules, whatever it wrote. */
 function readFit(r) {
-  const ks = objs(r.knockouts).slice(0, 6).map((k) => ({ req: str(k.req, 140), status: koStatus(k.status), note: str(k.note, 200) })).filter((k) => k.req);
-  const ms = objs(r.musts).slice(0, 8).map((m) => ({ req: str(m.req, 140), status: mustStatus(m.status), proof: str(m.proof, 300) })).filter((m) => m.req);
-  const gs = objs(r.gaps).slice(0, 2).map((g) => ({ gap: str(g.gap, 120), fix: str(g.fix, 400) })).filter((g) => g.gap);
+  const ks = objs(r.knockouts).slice(0, 6).map((k) => ({ req: plain(k.req, 200), status: koStatus(k.status), note: plain(k.note, 420) })).filter((k) => k.req);
+  const ms = objs(r.musts).slice(0, 8).map((m) => ({ req: plain(m.req, 200), status: mustStatus(m.status), proof: plain(m.proof, 420) })).filter((m) => m.req);
+  const gs = objs(r.gaps).slice(0, 2).map((g) => ({ gap: plain(g.gap, 200), fix: plain(g.fix, 700) })).filter((g) => g.gap);
   const n = (s) => ms.filter((m) => m.status === s).length;
   let v = verdictOf(r.verdict) || "stretch", rule = "";
   if (ks.some((k) => k.status === "fails")) { if (v !== "long shot") rule = "Set to long shot: a knockout fails."; v = "long shot"; }
   else if (v === "strong" && (!ms.length || n("missing") >= n("meets"))) { v = "stretch"; rule = "Set to stretch: the must-haves don't back a strong fit."; }
   const counts = ms.length ? `Meets ${n("meets")} of ${ms.length} must-haves${n("unclear") ? `, ${n("unclear")} unclear` : ""}` : "";
-  return { ks, ms, gs, v, rule, counts, why: str(r.why, 300), next: str(r.next, 300), role: str(r.role, 100), company: str(r.company, 80) };
+  return { ks, ms, gs, v, rule, counts, why: plain(r.why, 420), next: plain(r.next, 420), role: str(r.role, 100), company: str(r.company, 80) };
 }
 const cvs = window.CCResume({ esc, str, isObj, objs, fence, TRUTH, AFTER });
 const insight = window.CCInsight({ str, isObj, objs, fence, TRUTH, AFTER });
@@ -141,7 +148,7 @@ function fitBody(f, { sample = false } = {}) {
   return `${sample ? `<p class="ftag">Sample: Alex Rivera and Northwind Care are made up</p>` : ""}
     <div class="dial v-${f.v.replace(" ", "-")}">
       <div><p class="vword">${esc(f.v)}</p><p class="why">${esc(f.why)}</p>${f.rule ? `<p><b>${esc(f.rule)}</b></p>` : ""}</div>${f.ms.length ? `<div class="asks" aria-hidden="true">${f.ms.map((m) => `<i class="${m.status}"></i>`).join("")}</div>` : ""}${f.counts ? `<p><b>${esc(f.counts)}</b></p>` : ""}</div>
-    ${f.gs.length ? `<h3>${f.gs.length > 1 ? "The two gaps" : "The gap"} to fix</h3><div class="pairs">${f.gs.map((g) => `<div class="fcard"><b>${esc(g.gap)}</b><p>${esc(g.fix)}</p></div>`).join("")}</div>` : ""}
+    ${f.gs.length ? `<h3>${f.v === "long shot" ? (f.gs.length > 1 ? "The two biggest gaps" : "The biggest gap") : (f.gs.length > 1 ? "The two gaps to fix" : "The gap to fix")}</h3><div class="pairs">${f.gs.map((g) => `<div class="fcard"><b>${esc(g.gap)}</b><p>${esc(g.fix)}</p></div>`).join("")}</div>` : ""}
     <div class="pairs">${f.ms.length ? `<div class="fcard"><h3>Must-haves</h3>${list(f.ms, "proof")}</div>` : ""}
     ${f.ks.length ? `<div class="fcard"><h3>Knockouts</h3><p class="muted small">Requirements a screening question can reject on before anyone reads your résumé.</p>${list(f.ks, "note")}</div>` : ""}</div>
     ${f.next ? `<p><b>Next:</b> ${esc(f.next)}</p>` : ""}
@@ -152,10 +159,11 @@ const fitPrompt = (resume, posting) => `You are Career Compass's fit check. Comp
 ${TRUTH}
 
 Method:
-- knockouts: only hard requirements the posting states that a screening question could reject on automatically: work authorization or sponsorship, onsite location, a license, certification or clearance, minimum years, a degree stated as required. Mark each clears, fails or unknown. Unknown is a question to ask, never a fail. Any fail makes the verdict "long shot" and is the reason in "why".
-- musts: the posting's must-have requirements, at most 8, in its own terms. meets = quote the résumé line that proves it, in curly quotes, under 20 words. unclear = the history suggests it but the résumé doesn't say it in the posting's terms: name the real line to reword. missing = proof is "".
+- knockouts: only hard requirements the posting states in words that a screening question could reject on automatically: work authorization or sponsorship, onsite location, a license, certification or clearance, minimum years, a degree stated as required. If the posting doesn't state one, leave it out: never list a requirement only to say the posting is silent on it. Mark each clears, fails or unknown. Unknown is a question to ask, never a fail. note: one sentence, under 25 words; for unknown, make it the one question the user should answer. Any fail makes the verdict "long shot" and is the reason in "why".
+- musts: the posting's must-have requirements, at most 8, in its own terms. meets = quote the résumé line that proves it, in curly quotes, under 20 words. unclear = the history suggests it but the résumé doesn't say it in the posting's terms: name the real line to reword. missing = proof is "". req: under 15 words. proof: at most two short sentences.
 - verdict: strong, stretch or long shot. why: one sentence.
-- gaps: the top two, each with how to address it truthfully in the application.
+- gaps: the top two. gap: a short name for it, 3 to 8 words, not a sentence. fix: how to address it truthfully in the application, at most three short sentences.
+- Speak to the user as "you". Where a detail is missing, ask for it in a plain question instead of writing a [confirm] note.
 - next: one short next step.
 
 The JSON shape (you reply with it after reading the blocks below):
@@ -189,8 +197,18 @@ async function claude() { const s = await A.sample(); if (!s) throw { code: "no_
 const runFit = async ({ resume, posting, signal }) => fitCall(await claude(), resume || savedResume(), posting, signal);
 const runCv = async ({ resume, posting, fit: r, signal }) => cvCall(await claude(), resume, posting, r, signal);
 /** Keep, cut, download, copy or write again: the same buttons wherever a résumé shows. */
-function cvClick(b, cv, company, changed, again) {
-  const k = b.dataset.cv;
+function cvClick(b, cv, company, changed, again, redraw) {
+  const k = b.dataset.cv, i = Number(b.dataset.i), copy = () => JSON.parse(JSON.stringify(cv));
+  if (k === "pick") {
+    const open = cvs.pick(cv, i); redraw();
+    const to = open ? $("#cvSource") : document.querySelector(`.paper [data-i="${i}"]`);
+    to?.focus({ preventScroll: true }); (open ? to?.parentNode : to)?.scrollIntoView({ block: "nearest" });
+  }
+  if (k === "reword" || k === "remove") {
+    const next = k === "remove" ? cvs.remove(copy(), i) : cvs.reword(copy(), i, $("#cvEdit")?.value);
+    if (next) { changed(next); A.showUndo(k === "remove" ? "Line removed." : "Wording saved.", () => changed(cv)); }
+    else if (k === "reword") { cvs.pick(cv, i); redraw(); }
+  }
   if (k === "keep" || k === "cut") changed(cvs.settle(JSON.parse(JSON.stringify(cv)), k === "keep"));
   if (k === "word") A.download(cvs.file(cv, company), b);
   if (k === "copy") copyText(b, cvs.text(cv).replace(/^#+ /gm, ""));

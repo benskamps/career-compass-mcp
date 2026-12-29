@@ -1815,7 +1815,7 @@ dict.bind($("#micBtn"), "#input");
 // ─── The tools on a job's page (tools.js) and its steps (job.js) ────────────
 /** A draft learns its company and role from the posting, or from what's typed to practice. */
 function named({ role, company }, id = cur.id) { const d = state.draft; if (id !== DRAFT || !d) return; d.role ||= role || ""; d.company ||= company || ""; if (cur.view === "job") { drawTop(DRAFT); title(); } }
-const tools = window.CCTools({
+const tools = window.CCTools({ showUndo,
   $, esc, dict, toast, announce, scrollMode, named,
   use: (n) => Promise.resolve(CL.use(n)).catch(() => null),
   sample: async () => (cap.sample ||= await withTimeout(samplePromise, 20000).catch(() => null)),
