@@ -15,13 +15,15 @@ How to write it:
 - Each bullet is one plain sentence, at most 28 words. At most 5 bullets a job, fewer for older ones. Leave a line out rather than writing a [confirm: …] note.
 - "answers": the numbers of the must-haves below that this bullet proves. Use [] when it proves none.
 - "check": at most one line of yours whose wording claims something the history leaves unclear, such as who led the work. Copy that bullet exactly into "line" and ask about it in "question". Leave both "" when nothing is unclear.
+- "from": the passage of the history this line rests on, copied word for word, at most 40 words. Use "" when no single passage shows it.
+- "left": one plain sentence on what you left out and why. Use "" when you left nothing out.
 - contact: only what the history states. Leave out anything it doesn't.
 
 Must-haves:
 ${fence(f.ms.map((m, i) => `${i + 1}. ${m.req} (${m.status === "meets" ? "proven" : m.status === "unclear" ? "unclear in the history" : "not in the history, so never claim it"})`).join("\n")) || "(none listed)"}
 
 The JSON shape (you reply with it after reading the blocks below):
-{"name":"","contact":"","summary":"","jobs":[{"role":"","company":"","dates":"","bullets":[{"text":"","answers":[1]}]}],"more":[{"heading":"Skills","lines":[""]}],"check":{"line":"","question":""}}
+{"name":"","contact":"","summary":"","summaryFrom":"","jobs":[{"role":"","company":"","dates":"","bullets":[{"text":"","answers":[1],"from":""}]}],"more":[{"heading":"Skills","lines":[""]}],"left":"","check":{"line":"","question":""}}
 
 <resume>
 ${resume}
@@ -40,14 +42,16 @@ function read(r, source, f, profile) {
   if (!isObj(r)) return null;
   const known = new Set(nums(source)), text = ` ${flat(source)} `;
   const newNum = (t) => nums(t).find((n) => !known.has(n));
-  const line = (t, m) => {
-    const n = newNum(t);
-    return { t, ...(n ? { x: `Your history doesn't show the number ${n}. Keep this line only if it's true.` } : m ? { m: true } : {}) };
+  // A source is shown only when those words really are in the history.
+  const passage = (v) => { const s = str(v, 320).replace(/^["“”\s]+|["“”\s]+$/g, ""), k = flat(s); return k.split(" ").length > 1 && text.includes(` ${k} `) ? s : ""; };
+  const line = (t, m, from) => {
+    const n = newNum(t), s = passage(from);
+    return { t, ...(s ? { s } : {}), ...(n ? { x: `Your history doesn't show the number ${n}. Keep this line only if it's true.` } : m ? { m: true } : {}) };
   };
   const proven = (a) => (Array.isArray(a) ? a : []).some((i) => f.ms[Number(i) - 1]?.status === "meets");
   const jobs = objs(r.jobs).slice(0, 10).map((j) => {
     const company = str(j.company, 100), role = str(j.role, 120), dates = str(j.dates, 60);
-    const lines = objs(j.bullets).slice(0, 8).map((b) => ({ t: str(b.text, 400), m: proven(b.answers) })).filter((b) => b.t).map((b) => line(b.t, b.m));
+    const lines = objs(j.bullets).slice(0, 8).map((b) => ({ t: str(b.text, 400), m: proven(b.answers), s: b.from })).filter((b) => b.t).map((b) => line(b.t, b.m, b.s));
     const made = [company, role].find((x) => x && !text.includes(` ${flat(x)} `));
     return { company, role, dates: newNum(dates) ? "" : dates, lines, ...(made ? { x: `Your history doesn't say “${made}” in those words. Keep this job only if it's right.` } : {}) };
   }).filter((j) => (j.company || j.role) && (j.lines.length || j.dates));
@@ -57,7 +61,7 @@ function read(r, source, f, profile) {
   const p = profile || {};
   // Saved contact details never go to Claude: the page adds them here.
   const contact = profile ? [p.location, p.email, p.phone, p.linkedIn].map((x) => str(x, 120)).filter(Boolean).join(" · ") : (newNum(str(r.contact, 240)) ? "" : str(r.contact, 240));
-  const cv = { name: str(p.name || r.name, 100), contact, summary: summary ? line(summary) : null, jobs, more };
+  const cv = { name: str(p.name || r.name, 100), contact, summary: summary ? line(summary, false, r.summaryFrom) : null, jobs, more, ...(str(r.left, 400) ? { left: str(r.left, 400) } : {}) };
   const c = isObj(r.check) ? r.check : {}, q = str(c.question, 300), at = str(c.line, 400);
   if (q && at && lines(cv).some((l) => l.t === at && !l.x)) cv.q = { t: at, q };
   return cv;
@@ -87,6 +91,23 @@ function settle(cv, keep) {
   if (cv.q && !lines(cv).some((l) => l.t === cv.q.t)) delete cv.q;
   return cv;
 }
+/** The line whose source is open: its place, and its words so a rewritten résumé never opens the wrong one. */
+let picked = null;
+const pick = (cv, i) => { const l = lines(cv)[i]; picked = l && !(picked?.i === i && picked.t === l.t) ? { i, t: l.t } : null; return picked; };
+const chosen = (cv) => (picked && lines(cv)[picked.i]?.t === picked.t ? picked.i : -1);
+/** The person's own wording is theirs to vouch for, so nothing is held or marked on it any more. */
+function reword(cv, i, t) {
+  const l = lines(cv)[i], was = l?.t; t = str(t, 700); if (!l || !t || t === was) return null;
+  l.t = t; l.e = true; delete l.x; delete l.m; if (cv.q?.t === was) delete cv.q; picked = null; return cv;
+}
+function remove(cv, i) {
+  const l = lines(cv)[i]; if (!l) return null;
+  if (cv.summary === l) cv.summary = null;
+  for (const b of [...cv.jobs, ...cv.more]) b.lines = b.lines.filter((x) => x !== l);
+  cv.more = cv.more.filter((s) => s.lines.length);
+  if (cv.q && !lines(cv).some((x) => x.t === cv.q.t)) delete cv.q;
+  picked = null; return cv;
+}
 /** The file's text, in the shape makeDocx reads. Held lines stay out. */
 function text(cv) {
   const ls = (xs) => xs.filter((l) => !l.x).map((l) => `- ${l.t}`);
@@ -97,17 +118,22 @@ function text(cv) {
 const slug = (s) => String(s || "").normalize("NFKD").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 const file = (cv, company) => ({ kind: "docx", filename: `${[slug(cv.name), "Resume", slug(company)].filter(Boolean).join("-")}.docx`, content: text(cv) });
 function html(cv, { company, arrive, sample, url } = {}) {
-  const li = (l, held) => `<li>${l.x || held === true ? `<span class="gapt">${esc(l.t)}</span>` : l.m ? `<span class="hl">${esc(l.t)}</span>` : esc(l.t)}</li>`;
+  const at = lines(cv), on = chosen(cv), sel = at[on];
+  const ln = (l, held) => `<button type="button" class="ln" data-cv="pick" data-i="${at.indexOf(l)}" aria-pressed="${l === sel}">${l.x || held === true ? `<span class="gapt">${esc(l.t)}</span>` : l.m ? `<span class="hl">${esc(l.t)}</span>` : esc(l.t)}</button>`;
+  const li = (l, held) => `<li>${ln(l, held)}</li>`;
+  const source = sel ? `<section class="source" aria-labelledby="cvSource"><h3 id="cvSource" tabindex="-1">Where this line comes from</h3>${sel.s ? `<blockquote>${esc(sel.s)}</blockquote>` : ""}${sel.e ? `<p>You wrote this wording.</p>` : sel.s ? "" : `<p>Claude didn't point to one place in your history for this. Check it before you send it.</p>`}${sel.x ? `<p>${esc(sel.x)}</p>` : ""}
+      <label class="f" for="cvEdit">Wording</label><textarea id="cvEdit" rows="4" maxlength="700" data-at="${esc(`${on} ${sel.t}`)}">${esc(sel.t)}</textarea><div class="acts"><button class="btn small" data-cv="reword" data-i="${on}">Save wording</button><button class="btn ghost small" data-cv="remove" data-i="${on}">Remove line</button><button class="link small" data-cv="pick" data-i="${on}">Close</button></div></section>`
+    : `<p class="small">Select any line to see where it came from, or to change it.</p>`;
   const c = nextCheck(cv), held = cv.jobs.some((j) => j.x) || lines(cv).some((l) => l.x), marked = lines(cv).some((l) => l.m);
   const mark = marked ? " Marked lines answer a must-have." : "";
   return `${arrive ? `<section class="arrive"><h2 id="cvTitle" tabindex="-1">This one's yours. Here's the résumé.</h2><p>Your history proves everything they ask for, so Claude wrote it without waiting.${mark}</p></section>`
     : `<section class="wrote"><h2 id="cvTitle" tabindex="-1">Your résumé${company ? ` for ${esc(company)}` : ""}</h2><p>Written from your own history.${mark}</p></section>`}
-  <div class="arrived${arrive ? "" : " plain"}"><article class="paper" aria-label="Résumé"><h3>${esc(cv.name || "Résumé")}</h3>${cv.contact ? `<p>${esc(cv.contact)}</p>` : ""}${cv.summary ? `<p${cv.summary.x ? ` class="gapt"` : ""}>${esc(cv.summary.t)}</p>` : ""}
+  <div class="arrived${arrive ? "" : " plain"}"><article class="paper" aria-label="Résumé"><h3>${esc(cv.name || "Résumé")}</h3>${cv.contact ? `<p>${esc(cv.contact)}</p>` : ""}${cv.summary ? `<p>${ln(cv.summary)}</p>` : ""}
     ${cv.jobs.map((j) => `<h4${j.x ? ` class="gapt"` : ""}>${esc([j.role, j.company].filter(Boolean).join(", "))}</h4>${j.dates ? `<p class="when">${esc(j.dates)}</p>` : ""}${j.lines.length ? `<ul>${j.lines.map((l) => li(l, !!j.x)).join("")}</ul>` : ""}`).join("")}
     ${cv.more.map((s) => `<h4>${esc(s.h)}</h4><ul>${s.lines.map((l) => li(l)).join("")}</ul>`).join("")}</article>
-  <aside class="beside" aria-label="What to do with it">${c ? `<div class="checkone"><h3>One thing to check</h3><p class="said">“${esc(c.t)}”</p><p>${esc(c.q)}</p><div class="acts"><button class="btn small" data-cv="keep">Yes, keep it</button><button class="btn ghost small" data-cv="cut">Cut it</button></div></div>` : ""}
+  <aside class="beside" aria-label="What to do with it">${source}${c ? `<div class="checkone"><h3>One thing to check</h3><p class="said">“${esc(c.t)}”</p><p>${esc(c.q)}</p><div class="acts"><button class="btn small" data-cv="keep">Yes, keep it</button><button class="btn ghost small" data-cv="cut">Cut it</button></div></div>` : ""}
     <button class="btn go" data-cv="word">Download for Word</button><button class="btn ghost" data-cv="copy">Copy as text</button>${url ? `<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open the posting to apply</a>` : ""}
-    ${held ? `<p class="small">Lines in red stay out of the file until you say they're true.</p>` : ""}<p class="muted small">Read it through before you send it. You send it: Claude never applies for you.</p>${sample ? "" : `<button class="link small" data-cv="again">Write it again</button>`}</aside></div>`;
+    ${held ? `<p class="small">Lines in red stay out of the file until you say they're true.</p>` : ""}${cv.left ? `<p class="small"><b>Left out:</b> ${esc(cv.left)}</p>` : ""}<p class="muted small">Read it through before you send it. You send it: Claude never applies for you.</p>${sample ? "" : `<button class="link small" data-cv="again">Write it again</button>`}</aside></div>`;
 }
-return { prompt, read, nextCheck, settle, text, file, html };
+return { prompt, read, nextCheck, settle, pick, reword, remove, text, file, html };
 };

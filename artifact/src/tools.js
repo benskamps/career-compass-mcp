@@ -197,8 +197,18 @@ async function claude() { const s = await A.sample(); if (!s) throw { code: "no_
 const runFit = async ({ resume, posting, signal }) => fitCall(await claude(), resume || savedResume(), posting, signal);
 const runCv = async ({ resume, posting, fit: r, signal }) => cvCall(await claude(), resume, posting, r, signal);
 /** Keep, cut, download, copy or write again: the same buttons wherever a résumé shows. */
-function cvClick(b, cv, company, changed, again) {
-  const k = b.dataset.cv;
+function cvClick(b, cv, company, changed, again, redraw) {
+  const k = b.dataset.cv, i = Number(b.dataset.i), copy = () => JSON.parse(JSON.stringify(cv));
+  if (k === "pick") {
+    const open = cvs.pick(cv, i); redraw();
+    const to = open ? $("#cvSource") : document.querySelector(`.paper [data-i="${i}"]`);
+    to?.focus({ preventScroll: true }); (open ? to?.parentNode : to)?.scrollIntoView({ block: "nearest" });
+  }
+  if (k === "reword" || k === "remove") {
+    const next = k === "remove" ? cvs.remove(copy(), i) : cvs.reword(copy(), i, $("#cvEdit")?.value);
+    if (next) { changed(next); A.showUndo(k === "remove" ? "Line removed." : "Wording saved.", () => changed(cv)); }
+    else if (k === "reword") { cvs.pick(cv, i); redraw(); }
+  }
   if (k === "keep" || k === "cut") changed(cvs.settle(JSON.parse(JSON.stringify(cv)), k === "keep"));
   if (k === "word") A.download(cvs.file(cv, company), b);
   if (k === "copy") copyText(b, cvs.text(cv).replace(/^#+ /gm, ""));
