@@ -106,3 +106,5 @@ textarea,input[type=text],input[type=date],select{border-color:light-dark(#75817
 @media (max-width:600px){.arrive{padding-bottom:256px}.arrive::before{width:310px;bottom:-66px;right:-80px}}
 /* the saved prep sheet */
 .prepsheet{background:var(--paper);border:1px solid var(--rule);border-radius:16px;padding:6px 22px 14px;margin-top:14px}.prepsheet[open]{padding-bottom:22px}.prepsheet h4{font-weight:700}.prepsheet li b,.prepsheet li strong{font-weight:600}
+/* Find jobs: the sure hit */
+.find.hit{background:light-dark(#d3eadf,#0d2a20);border-radius:18px}

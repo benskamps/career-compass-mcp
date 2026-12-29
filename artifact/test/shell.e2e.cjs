@@ -111,7 +111,7 @@ async function first(b, name, ctx) {
   await p.fill("#postingText", "Fernway needs a Head of Ops. ".repeat(8)); await p.fill("#resumeText", "Sam Doe, Director, MedFlow, 2020. Ran 14 systems."); await p.click("#checkFit"); await p.waitForSelector("#jobStep .vword"); await p.waitForSelector('[data-j="see"]');
   ok(await h1(p) === "Head of Ops" && /Fernway/.test(await p.innerText("#jobHead")) && await hash(p) === "#job-draft-fit", t("the posting names the job")); await shot(p, name + "-verdict"); ok(await wide(p) <= 0, t("verdict fits"));
   await p.click('[data-j="see"]'); ok(await p.isVisible("#jobStep .paper"), t("the résumé is already there")); await p.click('[data-draft="keep"]'); const k = await saved(p); ok(k.pipeline.applications[0].postingText && k.work[k.pipeline.applications[0].id].cv && !JSON.stringify(k).includes("Ran 14 systems. Sam") && await p.isVisible("#jobStep .paper"), t("kept with its check and résumé"));
-  await p.click('[data-step="fit"]'); ok(await p.isVisible('[data-q="save"]'), t("offers to save the history so it's asked once")); await nav(p, "today"); ok(/Did your Fernway résumé go out/.test(await p.innerText("#plan")), t("Today asks whether it went out"));
+  await p.click('[data-step="fit"]'); ok(await p.isVisible('[data-q="save"]'), t("offers to save the history so it's asked once")); await nav(p, "today"); ok(/Your Fernway résumé is ready/.test(await p.innerText("#plan")), t("Today says it's ready to send"));
   ok(!p.errs.length, t("no errors " + p.errs.join(" | "))); await p.context().close();
 }
 // A long search: 45 jobs, twenty of them quiet for a month.

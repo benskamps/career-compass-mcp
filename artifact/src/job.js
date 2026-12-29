@@ -48,7 +48,7 @@ function blank(a, k) {
 /** What the next-step rules need to know about a job. */
 function facts(a) {
   const w = work(a.id), co = a.company.toLowerCase(), last = (a.interviewRounds || []).at(-1)?.date;
-  return { fit: w.fit ? T.readFit(w.fit).v : "", cv: w.cv ? (T.cvs.nextCheck(w.cv) ? "check" : "ready") : "", prep: !!w.prep, file: w.cv ? T.cvs.file(w.cv, a.company).filename : "",
+  return { fit: w.fit ? T.readFit(w.fit).v : "", cv: w.cv ? (T.cvs.nextCheck(w.cv) ? "check" : "ready") : "", cvNew: !!w.cv && w.cv.at === today(), prep: !!w.prep, file: w.cv ? T.cvs.file(w.cv, a.company).filename : "",
     debriefed: !!last && (A.journal() || []).some((e) => e.type === "interview_insight" && String(e.company || "").toLowerCase() === co && String(e.date || "").slice(0, 10) >= last) };
 }
 const thinking = (id) => `<div class="think" role="status"><i></i>${esc(running[id].msg)}</div><button type="button" class="btn" data-j="stop">Stop</button>`;
@@ -105,7 +105,7 @@ function panel(a) {
     const more = also([["letter", "Cover letter", "Short, built from two things you really did"], ["answer", "Application questions", "Paste the form's questions and get answers that fit"]]);
     if (run) return thinking(id);
     if (w.cv && needs[id] && !T.hasSaved() && !resume) return `<h2>Your résumé, to write from</h2><p>Your pasted résumé wasn't saved, so paste it once more.</p>${asks(a)}${trouble(id)}<div class="acts"><button class="btn go" data-j="write">Write it again</button></div>`;
-    if (w.cv) return `${trouble(id)}${T.cvs.html(w.cv, { company: a.company, arrive: !!w.fit && T.surefire(T.readFit(w.fit)), url: httpsUrl(a.postingUrl), saves: T.hasSaved() })}${more}`;
+    if (w.cv) return `${trouble(id)}${T.cvs.html(w.cv, { company: a.company, arrive: !!w.fit && T.surefire(T.readFit(w.fit)), url: httpsUrl(a.postingUrl), saves: T.hasSaved(), sent: id !== "draft" && a.status === "discovered" && facts(a).cv === "ready" && facts(a).cvNew ? id : "" })}${more}`;
     // Already sent: say so first, and don't ask for anything.
     if (a.status !== "discovered" && !boxed[id] && !failed[id]) return `<h2>${a.dateApplied ? `Sent ${esc(A.fmtDate(a.dateApplied))}.` : "Already sent."}</h2><p>${a.tailoredResumeVersion ? `You sent ${esc(a.tailoredResumeVersion)}.` : "The résumé you used isn't saved here."}</p><div class="acts"><button class="link" data-j="boxes">Write a résumé for it anyway</button></div>${more}`;
     return `<h2>Your résumé for this job</h2><p>Claude rewords your real history toward this posting and marks every line that answers a must-have. Nothing is invented${w.fit ? "." : ", and your fit is checked first so the marks mean something."}</p>${asks(a)}${trouble(id)}<div class="acts"><button class="btn go" data-j="write">${w.fit ? "Write my résumé" : "Check my fit and write it"}</button></div>${more}`;
@@ -122,7 +122,7 @@ function panel(a) {
   }
   const o = a.offer || {}, cur = o.currency && o.currency !== "USD" ? ` ${o.currency}` : "", n = (x) => Number(x).toLocaleString("en-US") + cur;
   const known = [o.baseSalary && ["Base", n(o.baseSalary)], o.bonus && ["Bonus", n(o.bonus)], o.equity && ["Equity", o.equity], o.startDate && ["Start", A.fmtDate(o.startDate)], o.expiresDate && ["Answer by", A.fmtDate(o.expiresDate)]].filter(Boolean);
-  return `<h2>${known.length || ["offer", "negotiating", "accepted"].includes(a.status) ? "Before you say yes" : "No offer yet"}</h2><p>${known.length ? "What's saved with this job:" : "When one comes, say your counter out loud first. Claude plays the recruiter and hands you the script."}</p>
+  return `<h2>${known.length || ["offer", "negotiating", "accepted"].includes(a.status) ? "Before you say yes" : "No offer yet"}</h2><p>${known.length ? "What's saved with this job:" : `${["offer", "negotiating", "accepted"].includes(a.status) ? "Say" : "When one comes, say"} your counter out loud first. Claude plays the recruiter and hands you the script.`}</p>
     ${known.length ? `<ul class="facts">${known.map(([k, v]) => `<li><span>${esc(k)}</span><b>${esc(v)}</b></li>`).join("")}</ul>` : ""}
     <div class="acts"><button class="btn go" data-q="offer">Rehearse the call</button></div>
     ${also([["weigh", "Weigh the whole offer", "Total pay, benefits and what matters to you"]])}`;
@@ -157,7 +157,7 @@ async function run(a, want, given = "") {
   if (p) A.setWork(id, { ...work(id), posting: p });
   delete failed[id];
   at[id] ||= stepOf(a); // the page stays on this step when a result changes where the job would open
-  const mine = gen, ctl = new AbortController(), text = p || posting(a);
+  const mine = gen, ctl = new AbortController(), text = p || posting(a), was = work(id).cv;
   const say = (what, msg) => { running[id] = { ctl, msg, what, to: (n) => { id = n; } }; draw(id); };
   const kept = () => mine === gen && !!app(id); // not after Delete everything, or once the job is gone
   if (want === "resume") move(id, "apply");
@@ -166,13 +166,14 @@ async function run(a, want, given = "") {
     if (!fit) {
       say("fit", "Reading the posting against your history…");
       fit = (await T.runFit({ resume, posting: text, signal: ctl.signal })).r; if (!kept()) return;
-      const f = T.readFit(fit); A.setWork(id, { ...work(id), fit, cv: undefined }); A.named({ role: f.role, company: f.company }, id);
+      const f = T.readFit(fit); A.setWork(id, { ...work(id), fit }); A.named({ role: f.role, company: f.company }, id);
       fresh = id; A.announce(`Verdict: ${f.v}. ${f.why}`);
-      if (want === "fit" && !T.surefire(f)) return;
+      if (want === "fit" && (was || !T.surefire(f))) return; // a résumé already here stays as it is
     }
     say("cv", want === "fit" ? "You prove every must-have, so Claude is already writing the résumé…" : "Writing your résumé from your real history…");
-    const cv = await T.runCv({ resume, posting: text, fit, signal: ctl.signal }); if (!kept()) return;
+    const cv = await T.runCv({ resume, posting: text, fit, signal: ctl.signal, was }); if (!kept()) return;
     A.setWork(id, { ...work(id), cv }); A.announce("Your résumé is ready.");
+    if (was) A.showUndo(T.cvs.own(was).length ? "Written again, with your own wording kept." : "Written again.", () => { A.setWork(id, { ...work(id), cv: was }); draw(id); A.changed(id); });
   } catch (e) { if (kept() && !T.quiet(e)) failed[id] = T.errCopy(e); }
   finally { if (mine === gen) { delete running[id]; draw(id); A.changed(id); if (want === "resume" || !work(id).cv) focusResult(id); } }
 }

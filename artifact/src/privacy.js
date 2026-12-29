@@ -297,16 +297,21 @@ window.CCPrivacy = (() => {
     if (!el) return;
     const p = prefs; const where = ctx.where();
     const rows = inventory({ store: ctx.store(), chat: ctx.chat(), card: ctx.card(), work: ctx.work?.(), noticed: ctx.noticed?.(), look: ctx.look?.(), finds: ctx.finds?.() });
+    const kept = rows.filter((r) => r.bytes);
     const always = Object.keys(ctx.allowAlways || {}).filter((k) => ctx.allowAlways[k]);
     const place = p.privateMode ? "Private mode is on: nothing you do here is saved, only this setting."
       : where === "account" ? "Saved privately to your Claude account, under your own id. Other visitors can't see it, and this app's code never sends it anywhere."
       : "Saved in this browser only. It won't follow you to another device, and clearing site data removes it.";
     el.innerHTML = `<section class="privacy" aria-labelledby="pvH">
   <h3 id="pvH">Privacy</h3>
-  <p class="small">${esc(place)} Career Compass has no telemetry. Your text goes only to Claude, when you ask something. On Today, Claude also looks across the jobs you saved, at most once a day, unless you turn that off there. In Ask, your mail or calendar is searched only after you press Allow on each search. Find jobs searches only the places you tick, when you press Find: job sites (Indeed, Dice, ZipRecruiter) and web search get the job titles, places and employers it looks for, never your history, and email is read only if you tick it. The page loads its PDF and Word readers from public code libraries (cdnjs, jsDelivr) when you use them; those services see that a page was opened, not what you typed.</p>
-  <table class="pvt"><thead><tr><th scope="col">What's kept</th><th scope="col">Now</th><th scope="col" class="num">Size</th></tr></thead><tbody>
-  ${rows.map((r) => `<tr><td>${esc(r.what)}</td><td>${esc(r.detail)}</td><td class="num">${r.bytes ? esc(kb(r.bytes)) : "–"}</td></tr>`).join("")}
-  </tbody></table>
+  <p class="small">${esc(place)} Career Compass has no telemetry. Your text goes only to Claude, when you ask something.</p>
+  <ul class="small pvwhen"><li><b>Today:</b> Claude also looks across the jobs you saved, at most once a day, unless you turn that off there.</li>
+  <li><b>Ask:</b> your mail or calendar is searched only after you press Allow on each search.</li>
+  <li><b>Find jobs:</b> searches only the places you tick, when you press Find. Job sites (Indeed, Dice, ZipRecruiter) and web search get the job titles, places and employers it looks for, never your history. Email is read only if you tick it.</li>
+  <li><b>Files:</b> the PDF and Word readers load from public code libraries (cdnjs, jsDelivr) when you use them. Those services see that a page was opened, not what you typed.</li></ul>
+  ${kept.length ? `<table class="pvt"><thead><tr><th scope="col">What's kept</th><th scope="col">Now</th><th scope="col" class="num">Size</th></tr></thead><tbody>
+  ${kept.map((r) => `<tr><td>${esc(r.what)}</td><td>${esc(r.detail)}</td><td class="num">${r.bytes ? esc(kb(r.bytes)) : "–"}</td></tr>`).join("")}
+  </tbody></table>${kept.length < rows.length ? `<p class="small muted">Nothing else is kept.</p>` : ""}` : `<p><b>Nothing of yours is saved yet.</b></p>`}
   <div class="pvopts">
     <label class="small"><input type="checkbox" data-pv="keepChat" ${p.keepChat === true ? "checked" : ""} ${p.privateMode ? "disabled" : ""}> Keep my conversation (and the roles I looked at lately) so I can pick it up next time</label>
     <label class="small"><input type="checkbox" data-pv="redact" ${p.redact ? "checked" : ""} ${p.privateMode ? "disabled" : ""}> Leave email addresses, phone numbers and profile links out of the saved conversation and card (most formats)</label>

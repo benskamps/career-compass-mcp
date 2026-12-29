@@ -4,7 +4,9 @@
   const flat = (s) => String(s ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9+#]+/g, " ").trim();
 
   /** Résumé text to numbered lines. Claude cites these numbers; the page looks the lines up. */
-  function resumeLines(text) {
+  /** A résumé pasted as one block becomes sentences, so a proof quotes the one that shows it. */
+  const resumeLines = (text) => joined(text).flatMap((l) => (l.length <= 200 ? [l] : l.split(/(?<=[a-z0-9)%][.!?]) +(?=[A-Z])/).reduce((out, s) => { const last = out[out.length - 1]; if (last && last.length < 40) out[out.length - 1] = `${last} ${s}`; else out.push(s); return out; }, [])));
+  function joined(text) {
     const raw = String(text || "").replace(/\r/g, "").split("\n").map((s) => s.trim()), full = raw.filter(Boolean);
     // A PDF breaks each paragraph at the page edge. Put those back together, so a cited line is a whole thought.
     const lens = full.map((l) => l.length).sort((a, b) => a - b), wide = lens[Math.floor(lens.length * 0.9)] || 0;

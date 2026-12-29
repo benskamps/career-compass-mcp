@@ -17,7 +17,7 @@ const LOOK = Object.keys(SOURCES), KEEP = 12, SAVED_MAX = 60;
 const COUNTRIES = { US: "United States", CA: "Canada", GB: "United Kingdom", IE: "Ireland", AU: "Australia", NZ: "New Zealand", IN: "India", DE: "Germany", FR: "France", NL: "Netherlands" };
 const blank = () => ({ roles: "", love: "", where: "", country: "US", modes: [], minPay: "", avoid: "", days: 30, auto: true, src: {} });
 const fresh = () => ({ keep: false, want: blank(), jobs: {}, passed: [] });
-let S = fresh(), resume = "", conn = null, web = false, busy = null, log = null, note = "", fresh1 = new Set(), formOpen = null, gen = 0;
+let S = fresh(), resume = "", conn = null, web = false, busy = null, log = null, note = "", fresh1 = new Set(), formOpen = null, gen = 0, connBad = false, checking = null, moreOpen = false, logOpen = false, sitesOpen = null, asked = false, noClaude = false;
 const today = () => C.day(new Date()), newId = () => "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const all = () => Object.values(S.jobs).filter((j) => !j.kept).sort(C.rank);
 const count = (n, s) => `${n} ${s}${n === 1 ? "" : "s"}`;
@@ -45,7 +45,7 @@ function saved() {
   if (!S.keep) return null;
   return { want: S.want, passed: S.passed.slice(-200), jobs: Object.fromEntries(all().slice(0, SAVED_MAX).map((j) => [j.id, j])) };
 }
-const changed = () => { if (S.keep) A.persist(); draw(); };
+const changed = () => { if (S.keep) A.persist(); draw(); A.news(); };
 function put(j) { S.jobs[j.id] = j; }
 
 // ─── Claude and the connectors ──────────────────────────────────────────────
@@ -57,7 +57,10 @@ const live = () => { if (!busy || busy.signal.aborted) throw { code: "cancelled"
 const claude = async () => { const s = await A.sample(); if (!s) throw { code: "no_claude" }; return s; };
 const askJson = async (input, more = {}) => { const s = await claude(); return turn(() => s.json(input, { cache: false, signal: busy.signal, ...more })); };
 const askWeb = async (input) => { const s = await claude(), signal = busy.signal; return turn(() => s(input, { webSearch: true, signal })); };
-const call = async (k, tool, input, ms = 240000) => { const m = A.mcp(); if (!m) throw { code: "server_not_connected" }; return within(m.callTool(SOURCES[k].server, tool, input), ms); };
+const call = async (k, tool, input, ms = 240000) => {
+  const m = A.mcp(), go = () => within(m.callTool(SOURCES[k].server, tool, input), ms); if (!m) throw { code: "server_not_connected" };
+  try { return await go(); } catch (e) { if (e?.code !== "server_unavailable") throw e; await new Promise((r) => setTimeout(r, 1500)); live(); return go(); } // one more try: these are often brief
+};
 function explain(e, who) {
   const c = e?.code;
   if (!who) return T.quiet(e) ? "Stopped." : e?.message && !c ? e.message : T.errCopy(e).join(" ");
@@ -71,18 +74,20 @@ function explain(e, who) {
     cancelled: "Stopped.", no_claude: "Claude isn't available in this view.",
   })[c] || (e?.name === "AbortError" ? "Stopped." : e?.message && !c ? e.message : `${who} couldn't finish that.`);
 }
-async function connections() {
+const connections = () => (checking ||= check().finally(() => { checking = null; }));
+async function check() {
   await A.ready(); const m = A.mcp(), s = await A.sample();
   try { web = !!(s && (await s.limits()).webSearch); } catch { web = false; }
-  let list = []; if (m) { try { list = (await within(m.listTools(), 8000)).servers || []; } catch { /* shown as not connected */ } }
-  conn = Object.fromEntries(list.map((x) => [x.server, x.authStatus === "needs_reauth" ? "needs_reauth" : (x.tools || []).length ? "ok" : ""])); drawSources();
+  let list = []; connBad = false; if (m) { try { list = (await within(m.listTools(), 8000)).servers || []; } catch { connBad = true; } }
+  conn = Object.fromEntries(list.map((x) => [x.server, x.authStatus === "needs_reauth" ? "needs_reauth" : (x.tools || []).length ? "ok" : "down"])); if ($("#findForm")) readForm(); drawSources();
 }
 function sourceState(k) {
   if (k === "web") return { on: web, off: !web, note: web ? "" : "Web search isn't available in this view." };
   const c = conn?.[SOURCES[k].server];
-  if (!conn) return { on: false, off: false, note: "Checking the connection." };
-  if (!c) return { on: false, off: true, add: true, note: "Not connected yet." };
-  if (c === "needs_reauth") return { on: false, off: true, add: true, note: "Sign in again to use it." };
+  if (!conn) return { on: false, off: true, note: "Checking the connection." };
+  if (!c) return { on: false, off: true, add: true };
+  if (c === "needs_reauth") return { on: false, off: true, fix: true, note: "Its sign-in has expired." };
+  if (c === "down") return { on: false, off: true, note: "Connected, but not answering right now." };
   return { on: SOURCES[k].kind !== "mail", off: false, note: "" }; // email is read only when the person ticks it
 }
 const isOn = (k) => { const s = sourceState(k); return !s.off && (S.want.src[k] ?? s.on); };
@@ -254,22 +259,23 @@ async function serve(ids) {
   }
   return n;
 }
-const closest = (keep) => { const j = keep.map((k) => S.jobs[k.id]).filter((x) => x && C.worth(x) > 0).sort(C.rank)[0]; return j ? ` No sure hit this time. ${j.company} came closest.` : ""; };
-/** One look, start to finish. */
-async function look() {
-  if (busy) return; readForm(); note = "";
+const closest = (keep) => { const j = keep.map((k) => S.jobs[k.id]).filter((x) => x?.needs?.length && C.worth(x) > 0).sort(C.rank)[0]; return j ? ` No sure hit this time. ${j.company} came closest.` : ""; };
+/** One look, start to finish. With `only`, just the place that failed last time, keeping what the others said. */
+async function look(only) {
+  if (busy) return; if (!conn) { await connections(); if (busy) return; } readForm(); note = "";
   if (!T.hasSaved() && C.resumeLines(resume).join(" ").length < 80) { formOpen = true; note = "Paste your résumé first, so Claude can tell which jobs fit."; draw(); $("#fdResume")?.focus(); return; }
-  const on = LOOK.filter(isOn); if (!on.length) { formOpen = true; note = "Tick at least one place for Claude to look."; draw(); $("#fdSources input:not(:disabled)")?.focus(); return; }
-  const mine = gen, ctl = (busy = new AbortController()); log = { rows: {}, read: [], note: "", left: [] }; fresh1 = new Set(); formOpen = false; draw(); $("#findStop")?.focus({ preventScroll: true }); A.room("find"); let hits = 0;
+  if (resume) A.pasted(resume);
+  const on = only ? [only] : LOOK.filter(isOn), rows0 = only && log ? log.rows : {}; if (!on.length) { formOpen = true; note = "Tick at least one place for Claude to look."; sitesOpen = true; draw(); $("#fdSources input:not(:disabled)")?.focus(); return; }
+  const mine = gen, ctl = (busy = new AbortController()); log = { rows: { ...rows0 }, read: [], note: "", left: [] }; fresh1 = new Set(); formOpen = false; draw(); A.news(); $("#findStop")?.focus({ preventScroll: true }); A.room("find"); let hits = 0;
   try {
     if (!(await A.sample())) throw { code: "no_claude" };
     try { await plan(); } catch (e) { if (!roles().length || T.quiet(e) || e?.code === "no_claude") throw e; }
     if (log.chose) tell(`Looking for ${log.chose}${S.want.where ? ` near ${S.want.where}` : ""}. You can change this.`); else tell("");
     const found = [];
-    await Promise.all(on.map(async (k) => { try { say(k, "Starting"); found.push(...await (SOURCES[k].kind === "jobs" ? lookJobs(k) : k === "web" ? lookWeb(k) : lookMail(k))); } catch (e) { say(k, explain(e, k === "web" ? "Claude" : SOURCES[k].name), T.quiet(e) ? "ok" : "bad"); } }));
+    await Promise.all(on.map(async (k) => { try { say(k, "Starting"); found.push(...await (SOURCES[k].kind === "jobs" ? lookJobs(k) : k === "web" ? lookWeb(k) : lookMail(k))); } catch (e) { say(k, explain(e, k === "web" ? "Claude" : SOURCES[k].name), T.quiet(e) ? "ok" : "bad"); log.rows[k].code = e?.code || ""; } }));
     live();
     const known = new Set([...S.passed, ...A.apps().map((a) => C.key({ company: a.company, title: a.role }))]);
-    const { added, touched } = C.merge(S.jobs, found.filter((f) => !known.has(C.key(f))), today(), newId); touched.forEach(put);
+    const { added, touched } = C.merge(S.jobs, found.filter((f) => !known.has(C.key(f))), today(), newId); touched.forEach(put); const had = found.filter((f) => known.has(C.key(f))).length + touched.length;
     let keep = added;
     if (added.length) {
       tell(`Choosing the best of ${count(added.length, "new opening")}`);
@@ -279,12 +285,13 @@ async function look() {
     log.left = added.filter((j) => !keep.includes(j)).map((j) => ({ t: `${j.title}, ${j.company}`, u: j.link || j.mail }));
     for (const j of keep) { fresh1.add(j.id); put(j); } changed();
     if (keep.length) { tell(`Weighing ${keep.length} against your history`); A.room("fit"); await weigh(keep); await dig(keep.map((j) => j.id)); hits = await serve(keep.map((j) => j.id)); }
-    const cut = added.length - keep.length;
+    const cut = added.length - keep.length, bad = Object.entries(log.rows).filter(([, r]) => r.state === "bad").map(([k]) => SOURCES[k].name);
     tell(keep.length ? `${count(keep.length, "new job")} found${cut ? `, ${count(cut, "weaker match").replace("matchs", "matches")} left out` : ""}.${hits ? ` ${hits > 1 ? `${hits} were sure hits, so their résumés are` : "One was a sure hit, so its résumé is"} written.` : closest(keep)}`
-      : Object.values(log.rows).every((r) => r.state === "bad") ? "Nothing could be searched. See why above." : "Nothing new this time. Try another job title, or a wider place.");
+      : Object.values(log.rows).every((r) => r.state === "bad") ? "Nothing could be searched. Here's why:" : had ? `Nothing new. ${had === 1 ? "The one job found is one" : `All ${had} found are ones`} you've already seen or saved.` : bad.length ? `${bad.length} of ${Object.keys(log.rows).length} places didn't answer, so this isn't the full picture. Try again in a few minutes.` : "Nothing came up this time. Try another job title, or a wider place.");
+    const failed = keep.length || had ? bad : []; if (failed.length && failed.length < Object.keys(log.rows).length) tell(`${log.note} ${failed.join(" and ")} couldn't be searched.`);
   } catch (e) { if (mine === gen) tell(explain(e) + (all().some((j) => fresh1.has(j.id) && !j.needs) ? " Some jobs weren't weighed yet." : "")); }
   if (mine !== gen) return; // Delete everything ran meanwhile
-  log.done = true; if (busy === ctl) busy = null; changed(); A.announce(log.note); A.room(hits ? "rest" : "none"); if (document.activeElement === document.body) $("#findH")?.focus({ preventScroll: true });
+  log.done = true; asked = false; if (busy === ctl) busy = null; changed(); A.announce(log.note); A.room(hits ? "rest" : "none"); if (document.activeElement === document.body) $("#findH")?.focus({ preventScroll: true });
 }
 /** Weighs what a stopped or interrupted look left unweighed. */
 async function reweigh() {
@@ -325,36 +332,52 @@ function card(j) {
   return `<article class="find${j.hit ? " hit" : ""}" data-find="${id}"><div class="fhead"><h3 tabindex="-1">${esc(j.title)}</h3><span class="ftag ${cls}">${t}</span></div>
     <p class="fco">${esc([j.company, j.location, C.pay(j)].filter(Boolean).join(" · "))}</p>${C.payUnclear(j) ? `<p class="muted small">The listing doesn't say if that's base or total pay.</p>` : ""}
     ${j.why ? `<p>${esc(j.why)}</p>` : ""}${j.watch ? `<p><b>Check first:</b> ${esc(j.watch)}</p>` : ""}
-    ${j.needs?.length ? `<details><summary>Your history shows ${yes} of ${j.needs.length} things they ask for</summary><ul class="fneeds">${j.needs.map((n) => `<li><b${n.proof.length ? "" : ` class="gapt"`}>${esc(n.need)}</b><span>${n.proof.length ? esc(n.proof[0]) : "Not in your history"}</span></li>`).join("")}</ul><p class="muted small">${j.full ? "Read from the full posting." : "Read from a short listing, so check the full posting."}</p></details>` : ""}
-    <div class="acts"><button class="btn${j.cv ? " go" : ""}" data-f="keep">${j.cv ? "Keep it and see your résumé" : "Keep this job"}</button><button class="btn ghost" data-f="pass">Pass</button>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${j.link ? "Open the posting" : "Open the email"}</a>` : ""}</div>
+    ${j.hit ? `<div class="acts"><button class="btn${j.cv ? " go" : ""}" data-f="keep">${j.cv ? "Keep it and see your résumé" : "Keep this job"}</button><button class="btn ghost" data-f="pass">Pass</button>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${j.link ? "Open the posting" : "Open the email"}</a>` : ""}</div>` : ""}
+    ${j.needs?.length ? `<details${j.hit ? " open" : ""}><summary>Your history shows ${yes} of ${j.needs.length} things they ask for</summary><ul class="fneeds">${j.needs.map((n) => `<li><b${n.proof.length ? "" : ` class="gapt"`}>${esc(n.need)}</b><span>${n.proof.length ? esc(n.proof[0]) : "Not in your history"}</span></li>`).join("")}</ul><p class="muted small">${j.full ? "Read from the full posting." : "Read from a short listing, so check the full posting."}</p></details>` : ""}
+    ${j.hit ? "" : `<div class="acts"><button class="btn${j.cv ? " go" : ""}" data-f="keep">${j.cv ? "Keep it and see your résumé" : "Keep this job"}</button><button class="btn ghost" data-f="pass">Pass</button>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${j.link ? "Open the posting" : "Open the email"}</a>` : ""}</div>`}
     <p class="muted small">From ${esc(from || "your search")}${j.posted ? `, posted ${esc(day(j.posted))}` : ""}</p></article>`;
 }
+const SETUP = ["needs_reauth", "server_not_connected", "server_not_found", "selection_required"];
+const settings = (t) => `<a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">${t}</a>`;
 function receiptHTML() {
   if (!log) return "";
-  const rows = Object.entries(log.rows);
-  return `<section class="receipt" aria-label="What Claude looked at"><p role="status"><b>${esc(log.note || (log.done ? "Done." : "Looking"))}</b></p>${rows.length ? `<ul>${rows.map(([k, v]) => `<li><span>${SOURCES[k].name}</span><span class="${v.state === "bad" ? "" : "muted"}">${esc(v.text)}</span></li>`).join("")}</ul>` : ""}
-    ${log.done && log.read.length ? `<details><summary>${count(log.read.length, "message")} opened</summary><ul>${log.read.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}${log.done && log.left.length ? `<details><summary>${count(log.left.length, "opening")} left out</summary><ul>${log.left.map((x) => `<li>${x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">${esc(x.t)}</a>` : esc(x.t)}</li>`).join("")}</ul></details>` : ""}
-    ${log.rows.dice ? `<p class="muted small">Dice results come from its AI-powered search.</p>` : ""}${busy ? `<button class="btn ghost small" id="findStop" data-f="stop">Stop</button>` : ""}</section>`;
+  const rows = Object.entries(log.rows), row = ([k, v]) => `<li${log.done ? "" : ` class="${v.state}"`}><span>${v.state === "busy" && !log.done ? `<i class="spin" aria-hidden="true"></i>` : ""}${SOURCES[k].name}</span><span class="${v.state === "bad" ? "" : "muted"}">${esc(v.text)}${v.state === "bad" && log.done ? ` ${SETUP.includes(v.code) ? settings("Open settings") : ""} <button class="link" data-f="retry" data-k="${k}" aria-label="Try ${SOURCES[k].name} again">Try again</button>` : ""}</span></li>`;
+  const note = `<p role="status"><b>${esc(log.note || (log.done ? "Done." : "Looking"))}</b></p>`, list = (a) => (a.length ? `<ul>${a.map(row).join("")}</ul>` : "");
+  if (!log.done) return `<section class="receipt" aria-label="What Claude is looking at">${note}${list(rows)}<p class="muted small">You can use the rest of the app while Claude looks.</p>${busy ? `<button class="btn ghost small" id="findStop" data-f="stop">Stop</button>` : ""}</section>`;
+  // Done: the jobs come first, so the log folds away. A place that failed stays in view with its way forward.
+  const more = `${list(rows.filter(([, v]) => v.state !== "bad"))}${log.read.length ? `<p><b>${count(log.read.length, "message")} opened</b></p><ul>${log.read.map((x) => `<li class="one">${esc(x)}</li>`).join("")}</ul>` : ""}${log.left.length ? `<p><b>${count(log.left.length, "opening")} left out</b></p><ul>${log.left.map((x) => `<li class="one">${x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">${esc(x.t)}</a>` : esc(x.t)}</li>`).join("")}</ul>` : ""}${log.rows.dice ? `<p class="muted small">Dice results come from its AI-powered search.</p>` : ""}`;
+  return `<section class="receipt done" aria-label="What Claude looked at">${note}${list(rows.filter(([, v]) => v.state === "bad"))}
+    ${conn && log.rows.web && !Object.keys(log.rows).some((k) => SOURCES[k].kind === "jobs") && !["indeed", "dice", "zip"].some((k) => conn[SOURCES[k].server] === "ok") ? `<p class="small">Only the web was searched. Connecting Indeed, Dice or ZipRecruiter usually finds more. ${settings("Connect a job site")}</p>` : ""}
+    ${more ? `<details id="findLog"${logOpen ? " open" : ""}><summary>What Claude looked at</summary>${more}</details>` : ""}</section>`;
 }
 const drawReceipt = () => { const el = $("#findReceipt"); if (!el) return; const had = document.activeElement?.id === "findStop"; el.innerHTML = receiptHTML(); if (had) $("#findStop")?.focus({ preventScroll: true }); A.room("sync"); };
+/** Places Claude can look, as ticks. What isn't connected yet is one line, not a row of dead boxes. */
 function sourcesHTML() {
-  const none = conn && !LOOK.some((k) => SOURCES[k].server && !sourceState(k).off);
-  return `${none ? `<p class="muted small">No job site or email is connected yet. ${web ? "Claude can still search the web." : "Connect one to start."}</p>` : ""}${LOOK.map((k) => { const s = sourceState(k); return `<label class="fsrc"><input type="checkbox" data-src="${k}" ${isOn(k) ? "checked" : ""} ${s.off ? "disabled" : ""}><span><b>${SOURCES[k].name}</b> <span class="muted">${esc(s.note || SOURCES[k].say)}</span></span></label>${s.add ? `<a class="small fadd" href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">Connect ${SOURCES[k].name}</a>` : ""}`; }).join("")}`;
+  const st = Object.fromEntries(LOOK.map((k) => [k, sourceState(k)])), add = LOOK.filter((k) => st[k].add).map((k) => SOURCES[k].name), sites = LOOK.some((k) => SOURCES[k].server && conn && !st[k].off);
+  const names = add.length > 1 ? `${add.slice(0, -1).join(", ")} or ${add.at(-1)}` : add[0];
+  return `${LOOK.filter((k) => !st[k].add).map((k) => { const s = st[k]; return `<label class="fsrc"><input type="checkbox" data-src="${k}" ${isOn(k) ? "checked" : ""} ${s.off ? "disabled" : ""}><span><b>${SOURCES[k].name}</b> <span class="muted">${esc(s.note || SOURCES[k].say)}</span></span></label>${s.fix ? `<p class="small fadd">${settings(`Sign in to ${SOURCES[k].name} again`)}</p>` : ""}`; }).join("")}
+    ${connBad ? `<p class="small fmore">Claude couldn't check which job sites you've connected. <button class="link" data-f="check">Check again</button></p>` : add.length ? `<p class="small fmore">${sites ? "" : "<b>No job site is connected yet.</b> "}${sites ? "You can also connect" : "Searches find more when you connect"} ${names}. ${settings("Connect in Claude")}<span class="muted"> Then come back here: it shows up by itself.</span></p>` : ""}`;
 }
-const drawSources = () => { const el = $("#fdSources"); if (el) el.innerHTML = sourcesHTML(); };
+const placesNow = () => { const on = LOOK.filter(isOn).map((k) => SOURCES[k].name); return !conn && !on.length ? "Checking what's connected" : on.length ? esc(on.join(", ")) : "Nothing yet"; };
+const anySite = () => !conn || (!connBad && ["indeed", "dice", "zip"].some((k) => conn[SOURCES[k].server] === "ok"));
+/** Nowhere to look, or no Claude here: said before the form is filled in, with the way that still works. */
+const stuck = () => (noClaude ? ["Claude isn't available in this view.", "Open this page in Claude while signed in to search for jobs."] : conn && !connBad && LOOK.every((k) => sourceState(k).off) ? ["Claude has nowhere to look yet.", "Connect a job site and come back, or paste a job you've found."] : null);
+const stuckHTML = () => { const s = stuck(); return s ? `<div class="tnotice"><b>${s[0]}</b> <span>${s[1]}</span><div class="acts">${noClaude ? "" : settings("Connect a job site")}<a href="#new" data-go="new">Paste a job instead</a></div></div>` : ""; };
+const drawSources = () => { const el = $("#fdSources"), at = $("#fdPlacesNow"), st = $("#fdStuck"); if (el) el.innerHTML = sourcesHTML(); if (at) at.textContent = placesNow(); if (st) st.innerHTML = stuckHTML(); if (sitesOpen === null && !anySite() && $("#fdSites")) $("#fdSites").open = true; };
 function formHTML() {
   const w = S.want, f = (id, label, v, hint, ph = "") => `<div><label class="f" for="${id}">${label}</label><input type="text" id="${id}" value="${esc(v)}" placeholder="${ph}"${hint ? ` aria-describedby="${id}H"` : ""}>${hint ? `<p class="muted small" id="${id}H">${hint}</p>` : ""}</div>`;
-  return `<div id="findForm" class="findform" role="group" aria-label="What to look for">
-    ${T.hasSaved() ? "" : `<div><label class="f" for="fdResume">Your résumé</label><textarea id="fdResume" rows="6" placeholder="Paste your résumé. It's used for this visit and not saved.">${esc(resume)}</textarea></div>`}
+  return `<div id="findForm" class="findform" role="group" aria-label="What to look for"><div id="fdStuck">${stuckHTML()}</div>
+    ${T.hasSaved() ? "" : `<div><label class="f" for="fdResume">Your résumé</label><textarea id="fdResume" rows="6" placeholder="Paste your résumé, or attach a PDF or Word file. It's used for this visit and not saved.">${esc(resume)}</textarea><div id="findResumeErr" hidden></div><div class="row"><button class="btn ghost small" data-f="attach">Attach a file</button></div></div>`}
     ${f("fdRoles", "Job titles", w.roles, "Up to 3, with commas. Leave it empty and Claude picks from your history.", "Operations Manager, Program Director")}
-    <div><label class="f" for="fdLove">What would you love to do all day? (optional)</label><textarea id="fdLove" rows="2">${esc(w.love)}</textarea></div>
     <div class="g2">${f("fdWhere", "City or region", w.where, "", "Austin, TX")}<div><label class="f" for="fdCountry">Country</label><select id="fdCountry">${Object.entries(COUNTRIES).map(([k, n]) => `<option value="${k}"${w.country === k ? " selected" : ""}>${n}</option>`).join("")}</select></div></div>
     <div class="fchecks" role="group" aria-labelledby="fdModes"><p class="f" id="fdModes">Where you'd work</p>${["remote", "hybrid", "on-site"].map((m) => `<label><input type="checkbox" data-mode="${m}" ${w.modes.includes(m) ? "checked" : ""}> ${m[0].toUpperCase() + m.slice(1)}</label>`).join("")}</div>
+    <div><label class="f" for="fdLove">What would you love to do all day? (optional)</label><textarea id="fdLove" rows="2">${esc(w.love)}</textarea></div>
+    <details id="fdSites"${sitesOpen ?? !anySite() ? " open" : ""}><summary>Where Claude looks <span class="muted" id="fdPlacesNow">${placesNow()}</span></summary><div class="fchecks" role="group" aria-label="Where Claude looks"><div id="fdSources">${sourcesHTML()}</div></div></details>
+    <details id="fdMore"${moreOpen ? " open" : ""}><summary>Pay, things to skip, and what's remembered</summary><div class="findform">
     <div class="g2">${f("fdPay", "Lowest yearly pay (optional)", w.minPay, "", "120000")}${f("fdAvoid", "Skip (optional)", w.avoid, "", "Agencies, heavy travel")}</div>
     <div><label class="f" for="fdDays">Posted or sent in the last</label><select id="fdDays">${[7, 14, 30, 60].map((n) => `<option value="${n}"${Number(w.days) === n ? " selected" : ""}>${n} days</option>`).join("")}</select></div>
-    <div class="fchecks" role="group" aria-labelledby="fdPlaces"><p class="f" id="fdPlaces">Where Claude looks</p><div id="fdSources">${sourcesHTML()}</div></div>
-    <label class="fsrc"><input type="checkbox" id="fdAuto" ${w.auto ? "checked" : ""}><span>When one is a sure hit, write my résumé for it without asking</span></label>
-    <label class="fsrc"><input type="checkbox" id="fdKeep" ${S.keep ? "checked" : ""} ${A.isPrivate() ? "disabled" : ""}><span>Remember this search and what it finds <span class="muted">${A.isPrivate() ? "Private mode is on, so it lasts for this visit." : "Saved privately with your jobs. Otherwise it lasts for this visit."}</span></span></label>
+    <div><label class="fsrc"><input type="checkbox" id="fdAuto" ${w.auto ? "checked" : ""}><span>When one is a sure hit, write my résumé for it without asking</span></label>
+    <label class="fsrc"><input type="checkbox" id="fdKeep" ${S.keep ? "checked" : ""} ${A.isPrivate() ? "disabled" : ""}><span>Remember this search and what it finds <span class="muted">${A.isPrivate() ? "Private mode is on, so it lasts for this visit." : "Saved privately with your jobs. Otherwise it lasts for this visit."}</span></span></label></div></div></details>
     ${note ? `<p class="starthint" role="alert">${esc(note)}</p>` : ""}
     <div class="acts"><button class="btn go" type="button" id="findGo" data-f="look">Find my jobs</button></div>
     <p class="muted small">Claude only reads. Nothing is sent, and nobody hears from you. Job sites see the titles and place you search for, never your history.</p></div>`;
@@ -366,24 +389,33 @@ function readForm() {
   w.modes = [...document.querySelectorAll("#findForm [data-mode]")].filter((x) => x.checked).map((x) => x.dataset.mode); w.auto = $("#fdAuto").checked; w.days = Number($("#fdDays").value) || 30;
   document.querySelectorAll("#fdSources [data-src]").forEach((b) => { if (!b.disabled) w.src[b.dataset.src] = b.checked; });
 }
-let shown = "";
+/** Finds last for the visit unless they're kept, so say so while they can still be kept. */
+const lastHTML = (n) => (!n || S.keep || busy || asked ? "" : A.isPrivate() ? `<p class="muted small lastq">Private mode is on, so ${n === 1 ? "this lasts" : "these last"} until you close the page.</p>` : `<div class="lastq"><p><b>Keep ${n === 1 ? "this one" : `these ${n}`} for next time?</b> Otherwise ${n === 1 ? "it's" : "they're"} gone when you close the page.</p><div class="acts"><button class="btn ghost small" data-f="keepall">Keep ${n === 1 ? "it" : "them"}</button><button class="link" data-f="notnow">Not now</button></div></div>`);
+/** One line for Today and Jobs, so what was found isn't out of sight. */
+function newsHTML() {
+  const j = all(), h = j.filter((x) => x.hit), n = j.length;
+  if (busy && !busy.signal.aborted && log && !log.done) return `<div class="fnews"><p role="status"><i class="spin" aria-hidden="true"></i><b>Claude is looking for jobs.</b></p><a href="#find" data-go="find">See how it's going</a></div>`;
+  return n ? `<div class="fnews"><p><b>Claude found ${count(n, "job")} for you.</b> ${h.length ? `${h.length === 1 ? `${esc(h[0].company)} is a sure hit${h[0].cv ? ", and its résumé is written" : ""}` : `${h.length} are sure hits`}.` : "Keep the ones you like."}</p><a href="#find" data-go="find">See ${n === 1 ? "it" : "them"}</a></div>` : "";
+}
 function draw() {
   A.room("sync"); const box = $("#findBody"); if (!box || !A.here()) return;
   const jobs = all(), open = formOpen ?? !jobs.length, good = jobs.filter((j) => !j.needs || C.worth(j) >= 0.45 || C.worth(j) < 0 || j.hit), far = jobs.filter((j) => !good.includes(j)), left = busy ? 0 : jobs.filter((j) => !j.needs).length;
   // A redraw while someone is typing or reading must not take it away.
   if (box.contains(document.activeElement) && open && $("#findForm")) readForm();
   const f = document.activeElement, focus = box.contains(f) ? (f.id ? `#${f.id}` : f.dataset.f && f.closest("[data-find]") ? `[data-find="${f.closest("[data-find]").dataset.find}"] [data-f="${f.dataset.f}"]` : f.dataset.src ? `[data-src="${f.dataset.src}"]` : f.dataset.mode ? `[data-mode="${f.dataset.mode}"]` : "") : "", at = f?.selectionStart, opened = [...box.querySelectorAll("[data-find] details[open]")].map((d) => d.closest("[data-find]").dataset.find), farOpen = $("#findFar")?.open;
-  box.innerHTML = `${open && !busy ? formHTML() : `<div class="fsum"><p>${esc([S.want.roles || "Roles picked from your history", S.want.where, S.want.modes.join(" or ")].filter(Boolean).join(" · "))}</p>${busy ? "" : `<div class="acts"><button class="btn" data-f="look">Look again</button><button class="link" data-f="form">Change the search</button></div>`}</div>`}
+  box.innerHTML = `${open && !busy ? formHTML() : `<div class="fsum"><p>${esc([S.want.roles || "Roles picked from your history", S.want.where, S.want.modes.join(" or ")].filter(Boolean).join(" · "))}</p>${busy ? "" : `<div class="acts"><button class="btn${jobs.length ? " ghost" : ""}" data-f="look">Look again</button><button class="link" data-f="form">Change the search</button></div>`}</div>`}
     <div id="findReceipt">${receiptHTML()}</div>
     ${left ? `<div class="acts"><button class="btn ghost" data-f="weigh">Weigh ${count(left, "job")}</button></div>` : ""}
-    ${good.length ? `<section class="finds" aria-label="Jobs found, best first">${good.map(card).join("")}</section>` : ""}
+    ${good.length ? `<section class="finds" aria-label="Jobs found, best first">${good.filter((j) => j.hit).map(card).join("")}${lastHTML(jobs.length)}${good.filter((j) => !j.hit).map(card).join("")}</section>` : lastHTML(jobs.length)}
     ${far.length ? `<details class="far" id="findFar"${farOpen ? " open" : ""}><summary>${count(far.length, "long shot")}</summary><section class="finds">${far.map(card).join("")}</section></details>` : ""}`;
   for (const id of opened) { const d = box.querySelector(`[data-find="${CSS.escape(id)}"] details`); if (d) d.open = true; }
   if (focus) { const el = box.querySelector(focus); el?.focus({ preventScroll: true }); if (at != null && el?.setSelectionRange) try { el.setSelectionRange(at, at); } catch { /* not a text box */ } }
 }
 $("#findBody").addEventListener("click", (e) => {
   const k = e.target.closest("[data-f]")?.dataset.f, id = e.target.closest("[data-find]")?.dataset.find; if (!k) return;
-  if (k === "look") look(); if (k === "stop") stop(); if (k === "weigh") reweigh(); if (k === "keep") keep(id); if (k === "pass") pass(id);
+  if (k === "look") look(); if (k === "retry") look(e.target.closest("[data-k]").dataset.k); if (k === "check") connections(); if (k === "attach") { readForm(); A.attach("findResume"); } if (k === "stop") stop(); if (k === "weigh") reweigh(); if (k === "keep") keep(id); if (k === "pass") pass(id);
+  if (k === "keepall") { S.keep = true; changed(); A.persist(); A.showUndo("Kept with your jobs, along with this search.", () => { S.keep = false; A.persist(); draw(); }); $("#findH")?.focus({ preventScroll: true }); }
+  if (k === "notnow") { asked = true; draw(); $("#findH")?.focus({ preventScroll: true }); }
   if (k === "form") { formOpen = true; draw(); $("#fdRoles").focus(); }
 });
 // No form element: the page's sanitizer leaves those out. Enter in a one-line box still searches.
@@ -392,11 +424,14 @@ $("#findBody").addEventListener("change", (e) => {
   if (!e.target.closest("#findForm")) return; readForm();
   if (e.target.id === "fdKeep") { S.keep = e.target.checked; A.persist(); A.announce(S.keep ? "This search will be saved." : "This search is no longer saved."); } else if (S.keep) A.persist();
 });
+$("#findBody").addEventListener("toggle", (e) => { if (e.target.id === "fdMore") moreOpen = e.target.open; if (e.target.id === "findLog") logOpen = e.target.open; if (e.target.id === "fdSites") sitesOpen = e.target.open; }, true);
+// Connecting a site happens in another tab, so look again when the person comes back.
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && conn && !busy && A.here() && $("#findForm") && LOOK.some((k) => sourceState(k).off)) connections(); });
 const stop = () => { busy?.abort(); };
-function enter() { if (!conn) connections(); draw(); }
+function enter() { if (!conn) connections(); A.sample().then((s) => { if (noClaude !== !s) { noClaude = !s; drawSources(); } }); if (!resume) resume = A.pasted(); draw(); }
 return {
-  load, saved, draw, look, stop, enter, keep, pass, tag, all, get want() { return S.want; }, get busy() { return !!busy; }, get log() { return log; }, get resume() { return resume; }, isOn, LOOK, connections,
-  setResume(t) { resume = t; }, size: () => (S.keep ? Object.keys(S.jobs).length : 0), kept: () => S.keep,
-  forget() { gen++; busy?.abort(); busy = null; S = fresh(); resume = ""; log = null; note = ""; formOpen = null; draw(); },
+  load, saved, newsHTML, draw, look, stop, enter, keep, pass, tag, all, get want() { return S.want; }, get busy() { return !!busy; }, get log() { return log; }, get resume() { return resume; }, isOn, LOOK, connections,
+  setResume(t) { resume = t; if ($("#fdResume")) $("#fdResume").value = t; }, size: () => (S.keep ? Object.keys(S.jobs).length : 0), kept: () => S.keep,
+  forget() { gen++; busy?.abort(); busy = null; S = fresh(); resume = ""; log = null; note = ""; formOpen = null; asked = false; draw(); A.news(); },
 };
 };
