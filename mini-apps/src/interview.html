@@ -16,7 +16,7 @@
 .qcard{background:#0b0b10;color:#fff;border-radius:18px;padding:clamp(20px,3vw,32px);position:relative}
 .qcard .who{display:flex;align-items:center;gap:10px;font-size:14px;color:#c9ccd4;margin-bottom:14px;flex-wrap:wrap}
 .qcard .who svg{width:30px;height:30px}
-.qtext{font:600 clamp(22px,2.6vw,30px)/1.2 "Space Grotesk",Inter,sans-serif;letter-spacing:-.015em;text-wrap:pretty}
+.qtext{font:600 clamp(22px,2.6vw,30px)/1.2 "Barlow Semi Condensed","Arial Narrow",sans-serif;letter-spacing:-.015em;text-wrap:pretty}
 .qcard .tag{background:rgba(255,255,255,.14);color:#fff}
 .qcard button{border-color:#fff;color:#fff;min-height:40px;font-size:14px;padding:0 12px}
 .ans textarea{min-height:130px}
@@ -45,7 +45,7 @@
   <div class="hd">
     <h1>Practice the interview out loud</h1>
     <p class="lede">Claude plays the interviewer for your role and round: five questions, one at a time, honest feedback after each, and the follow-up a real interviewer would ask.</p>
-    <button type="button" class="jump jump-top" data-jump>Skip the sample: practise with your role</button>
+    <button type="button" class="jump jump-top" data-jump>Skip the sample: practice with your role</button>
   </div>
   <div class="side">
     <form id="setup" novalidate>
@@ -107,7 +107,7 @@ function renderField() {
     field.innerHTML = `<p class="tag">Sample: Alex Rivera and Northwind Clinics are made up</p>${pips(1)}
       <div class="qcard"><div class="who">${robot}<span>Interviewer · ${esc(x.setup.round)} · ${esc(x.setup.role)}</span></div><p class="qtext">${esc(x.q)}</p></div>
       <div class="card"><p class="note" style="margin-bottom:6px">Alex answered:</p><p style="margin-bottom:14px">${esc(x.a)}</p>${fbHTML(x.fb, true)}</div>
-      <div class="qcard sm-hide"><div class="who">${robot}<span>Follow-up</span></div><p class="qtext">${esc(x.fb.next_question)}</p></div>${jumpHTML("Practise with your role")}`;
+      <div class="qcard sm-hide"><div class="who">${robot}<span>Follow-up</span></div><p class="qtext">${esc(x.fb.next_question)}</p></div>${jumpHTML("Practice with your role")}`;
     return;
   }
   if (S.phase === "wrap") {
