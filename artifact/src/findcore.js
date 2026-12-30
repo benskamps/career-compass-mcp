@@ -98,9 +98,12 @@
   const searches = (want) => { const m = want.modes || [], rest = m.filter((x) => x !== "remote"); return want.where && rest.length && rest.length < m.length ? [{ ...want, modes: rest }, { ...want, modes: ["remote"] }] : [want]; };
   /** A listing this old is usually gone. */
   const stale = (j, now) => !!j.posted && j.posted < addDays(now, -120);
+  /** With a way of working asked for, a job that says it counts a little more than one that says nothing. */
+  const sure = (j, modes) => place(j) - (modes?.length && !modeOf(j) ? 0.1 : 0);
   /** A job known only by its title comes after every job that was read and is at least a stretch. */
   const place = (j) => score(j) ?? Math.min(worth(j), 0.44);
-  const rank = (a, b) => !!b.hit - !!a.hit || place(b) - place(a) || (b.needs?.length || 0) - (a.needs?.length || 0) || String(b.posted || b.foundAt).localeCompare(String(a.posted || a.foundAt));
+  const rankFor = (modes) => (a, b) => !!b.hit - !!a.hit || sure(b, modes) - sure(a, modes) || (b.needs?.length || 0) - (a.needs?.length || 0) || String(b.posted || b.foundAt).localeCompare(String(a.posted || a.foundAt));
+  const rank = rankFor();
 
   /** Fill a job service's own search form from what the person asked for, using only fields it has. */
   const FIELDS = { role: ["keyword", "job_role", "search", "query", "keywords", "what", "q"], place: ["location", "where"], country: ["country_code", "country_admin_code", "country"], count: ["jobs_per_page", "limit"], pay: ["salary_min"], mode: ["workplace_types", "location_types", "work_type"], fresh: ["posted_date"], minutes: ["max_posted_minutes_ago"] };
@@ -176,5 +179,5 @@
   const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number), t = new Date(y, m - 1, d + n); return day(t); };
   const day = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 
-  root.CCFindCore = { MODES, modeOf, modeFits, saidMode, searches, flat, resumeLines, numbered, cite, hideLinks, linkAt, str, checkFound, key, merge, score, band, missing, mayHit, cleanNeeds, rank, worth, stale, jobInput, gmailQuery, blocks, mails, READ, details, plain, pay, payUnclear, addDays, day };
+  root.CCFindCore = { MODES, modeOf, modeFits, saidMode, searches, flat, resumeLines, numbered, cite, hideLinks, linkAt, str, checkFound, key, merge, score, band, missing, mayHit, cleanNeeds, rank, rankFor, worth, stale, jobInput, gmailQuery, blocks, mails, READ, details, plain, pay, payUnclear, addDays, day };
 })(typeof window === "undefined" ? globalThis : window);

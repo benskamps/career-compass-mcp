@@ -1949,7 +1949,7 @@ proof = window.CCProof({
 }, tools, find);
 
 // ─── Wiring ─────────────────────────────────────────────────────────────────
-document.addEventListener("click", (e) => { if (e.target.closest("[data-keepfinds]")) find.keepAll(); });
+document.addEventListener("click", (e) => { if (e.target.closest("[data-keepfinds]")) find.keepAll(); const see = e.target.closest("[data-see]"); if (see) setTimeout(() => find.show(see.dataset.see), 60); });
 $("#skip").onclick = (e) => { e.preventDefault(); $("#main").focus(); };
 $("#askBtn").onclick = () => setAsk(!cur.ask); $("#askTab").onclick = () => setAsk(true); $("#askClose").onclick = () => setAsk(false);
 $("#undoBtn").onclick = () => { const f = undoFn; hideUndo(); f?.(); announce("Undone."); };

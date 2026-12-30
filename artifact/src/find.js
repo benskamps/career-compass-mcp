@@ -19,7 +19,10 @@ const blank = () => ({ roles: "", love: "", where: "", country: "US", modes: [],
 const fresh = () => ({ keep: false, want: blank(), jobs: {}, passed: [] });
 let S = fresh(), resume = "", conn = null, web = false, busy = null, log = null, note = "", fresh1 = new Set(), formOpen = null, gen = 0, connBad = false, checking = null, moreOpen = false, logOpen = false, sitesOpen = null, asked = false, noClaude = false, noteResume = false, only = "", lastSig = "";
 const today = () => C.day(new Date()), newId = () => "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const all = () => Object.values(S.jobs).filter((j) => !j.kept).sort(C.rank);
+const rank = (a, b) => C.rankFor(S.want.modes)(a, b);
+/** What makes two searches the same one. */
+const sigOf = (w) => JSON.stringify([w.roles, w.love, w.where, w.country, w.modes, w.minPay, w.avoid]);
+const all = () => Object.values(S.jobs).filter((j) => !j.kept).sort(rank);
 const count = (n, s) => `${n} ${s}${n === 1 ? "" : "s"}`;
 const obj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 
@@ -27,7 +30,7 @@ const obj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 const text = (v, n = 300) => (typeof v === "string" ? v.slice(0, n) : "");
 /** A saved or imported search, with anything that isn't in the shape the page draws left out. */
 function load(v) {
-  S = fresh(); if (!obj(v)) return; const w = obj(v.want) ? v.want : {};
+  S = fresh(); lastSig = ""; if (!obj(v)) return; const w = obj(v.want) ? v.want : {};
   S.keep = true;
   for (const k of ["roles", "love", "where", "avoid"]) S.want[k] = text(w[k], 600);
   S.want.country = COUNTRIES[w.country] ? w.country : "US"; S.want.modes = (Array.isArray(w.modes) ? w.modes : []).filter((m) => ["remote", "hybrid", "on-site"].includes(m));
@@ -39,11 +42,13 @@ function load(v) {
     S.jobs[j.id] = { ...Object.fromEntries(["id", "title", "company", "location", "mode", "pay", "posted", "link", "mail", "about", "why", "watch", "test", "guess", "seen", "foundAt", "ref"].map((k) => [k, text(j[k], 700)])), post: text(j.post, 14000), via: (Array.isArray(j.via) ? j.via : []).filter((x) => SOURCES[x]), full: !!j.full, sure: !!j.sure, hit: !!j.hit, likely: !!j.likely,
       ...(Array.isArray(j.needs) ? { needs: j.needs.filter((n) => obj(n) && typeof n.need === "string").map((n) => ({ need: n.need, proof: (Array.isArray(n.proof) ? n.proof : []).filter((x) => typeof x === "string"), ...(n.must === true ? { must: true } : {}) })) } : {}), ...(obj(j.fit) ? { fit: j.fit } : {}), ...(A.cvOk(j.cv) ? { cv: j.cv } : {}) };
   }
+  // The search these came from, so changing it after a reload still sets them aside.
+  if (Object.keys(S.jobs).length) lastSig = typeof v.sig === "string" ? v.sig : sigOf(S.want);
 }
 /** What goes in the person's saved data: nothing, until they tick Remember. */
 function saved() {
   if (!S.keep) return null;
-  return { want: S.want, passed: S.passed.slice(-200), jobs: Object.fromEntries(all().slice(0, SAVED_MAX).map((j) => [j.id, j])) };
+  return { sig: lastSig, want: S.want, passed: S.passed.slice(-200), jobs: Object.fromEntries(all().slice(0, SAVED_MAX).map((j) => [j.id, j])) };
 }
 const changed = () => { if (S.keep) A.persist(); draw(); A.news(); };
 function put(j) { S.jobs[j.id] = j; }
@@ -281,14 +286,14 @@ async function posting(id, picked) {
 }
 /** Listings are short, and some are only a title. Read the whole posting for the few that look best, then weigh those again. */
 async function dig(ids) {
-  const best = ids.map((id) => S.jobs[id]).filter((j) => j && !j.full && !j.watch && C.worth(j) >= 0.6).sort(C.rank).slice(0, 5); if (!best.length) return;
+  const best = ids.map((id) => S.jobs[id]).filter((j) => j && !j.full && !j.watch && C.worth(j) >= 0.6).sort(rank).slice(0, 5); if (!best.length) return;
   tell(`Finding the full posting for the best ${best.length === 1 ? "one" : best.length}`); await Promise.all(best.map((j) => posting(j.id))); live();
   const got = best.map((j) => S.jobs[j.id]).filter((j) => j?.post); if (got.length) { tell(`Weighing ${got.length} again with the full posting`); await weigh(got); }
 }
 /** When a find is a sure hit, don't wait to be asked. It has to pass the same fit check as any job: strong, every must-have met. Two at most a look. */
 async function serve(ids) {
   if (!S.want.auto) return 0; let n = 0;
-  for (const { id } of ids.map((x) => S.jobs[x]).filter((j) => j && C.mayHit(j)).sort(C.rank).slice(0, 2)) {
+  for (const { id } of ids.map((x) => S.jobs[x]).filter((j) => j && C.mayHit(j)).sort(rank).slice(0, 2)) {
     live(); let j = S.jobs[id];
     if (!j.full) { tell(`${j.company} looks like a sure hit. Reading the whole posting`); if (!(await posting(id))) { if (S.jobs[id] && !S.jobs[id].watch) put({ ...S.jobs[id], likely: true }); continue; } await weigh([S.jobs[id]]); j = S.jobs[id]; if (!j || !C.mayHit(j)) continue; }
     tell(`Checking ${j.company} against your whole history`); const signal = busy.signal, full = `${j.title} at ${j.company}\n${j.post}`;
@@ -299,7 +304,7 @@ async function serve(ids) {
   }
   return n;
 }
-const closest = (keep) => { const j = keep.map((k) => S.jobs[k.id]).filter((x) => x?.needs?.length && C.worth(x) > 0).sort(C.rank)[0]; const gap = j && (C.missing(j) || j.needs.find((n) => !n.proof.length)?.need); return j ? ` No sure hit this time. ${j.company} came closest${gap ? `. It asks for this, which your history doesn't show: ${gap.replace(/[.\s]+$/, "")}` : ""}.` : ""; };
+const closest = (keep) => { const j = keep.map((k) => S.jobs[k.id]).filter((x) => x?.needs?.length && C.worth(x) > 0).sort(rank)[0]; const gap = j && (C.missing(j) || j.needs.find((n) => !n.proof.length)?.need); return j ? ` No sure hit this time. ${j.company} came closest${gap ? `. It asks for this, which your history doesn't show: ${gap.replace(/[.\s]+$/, "")}` : !j.full ? ", but Claude could read only a short listing" : j.watch ? ", with something to check first" : ", though it wasn't clear enough to be sure"}.` : ""; };
 /** One look, start to finish. With `only`, just the place that failed last time, keeping what the others said. */
 async function look(only) {
   if (busy) return; if (!conn) { await connections(); if (busy) return; } readForm(); note = ""; noteResume = false;
@@ -316,7 +321,7 @@ async function look(only) {
     live();
     const known = new Set([...S.passed, ...A.apps().map((a) => C.key({ company: a.company, title: a.role }))]);
     // A changed search sets aside what the old one found, unless it came up again or has a résumé written for it.
-    const sig = JSON.stringify([S.want.roles, S.want.love, S.want.where, S.want.country, S.want.modes, S.want.minPay, S.want.avoid]), again = new Set(found.map(C.key)), aside = found.length && lastSig && sig !== lastSig ? all().filter((j) => !j.cv && (!again.has(C.key(j)) || !C.modeFits(j, S.want.modes))) : []; if (found.length) lastSig = sig;
+    const sig = sigOf(S.want), again = new Set(found.map(C.key)), aside = found.length && lastSig && sig !== lastSig ? all().filter((j) => !j.cv && (!again.has(C.key(j)) || !C.modeFits(j, S.want.modes))) : []; if (found.length) lastSig = sig;
     for (const j of aside) delete S.jobs[j.id];
     const { added, touched } = C.merge(S.jobs, found.filter((f) => !known.has(C.key(f)) && !aside.some((j) => C.key(j) === C.key(f))), today(), newId); touched.forEach(put); const had = new Set(found.map(C.key)).size - added.length - aside.filter((j) => again.has(C.key(j))).length;
     const other = added.filter((j) => !C.modeFits(j, S.want.modes)), fits = added.filter((j) => !other.includes(j)); let keep = fits;
@@ -452,7 +457,7 @@ const soon = (n) => (S.keep || !n ? "" : A.isPrivate() ? `<p class="muted small"
 /** Their best match, for Today: what it asks for beside their own lines. */
 function bestHTML() {
   const j = all().filter((x) => x.needs?.some((n) => n.proof.length)).sort((a, b) => !!C.missing(a) - !!C.missing(b))[0]; if (!j) return "";
-  return `<h2>${esc(j.title)} at ${esc(j.company)}, beside your history</h2><figure class="proof"><ul>${[...j.needs].sort((a, b) => !!b.proof.length - !!a.proof.length).slice(0, 4).map((n) => `<li><b${n.proof.length ? "" : ` class="gapt"`}>${esc(n.need)}</b><span${n.proof.length ? "" : ` class="nap"`}>${n.proof.length ? `<span class="hl">${esc(n.proof[0])}</span>` : "Not in your history"}</span></li>`).join("")}</ul></figure><div class="acts"><a class="btn ghost" href="#find" data-go="find">See this job</a></div>`;
+  return `<h2>${esc(j.title)} at ${esc(j.company)}, beside your history</h2><figure class="proof"><ul>${[...j.needs].sort((a, b) => !!b.proof.length - !!a.proof.length).slice(0, 4).map((n) => `<li><b${n.proof.length ? "" : ` class="gapt"`}>${esc(n.need)}</b><span${n.proof.length ? "" : ` class="nap"`}>${n.proof.length ? `<span class="hl">${esc(n.proof[0])}</span>` : "Not in your history"}</span></li>`).join("")}</ul></figure><div class="acts"><a class="btn ghost" href="#find" data-go="find" data-see="${esc(j.id)}">See this job</a></div>`;
 }
 function newsHTML(first) {
   const j = all(), h = j.filter((x) => x.hit), n = j.length;
@@ -497,7 +502,7 @@ function enter() { if (!conn) connections(); A.sample().then((s) => { if (noClau
 return {
   hasMail: () => conn?.Gmail === "ok" || conn?.["Microsoft 365"] === "ok", canLookUp, lookUp, wrap, settings, explain, conn: () => conn, connBad: () => connBad, hasWeb: () => web,
   ask: async (server, tool, input) => { const m = A.mcp(); if (!m) throw { code: "server_not_connected" }; return within(m.callTool(server, tool, input), 240000); },
-  load, saved, newsHTML, draw, look, stop, enter, keep, pass, tag, all, bestHTML, keepAll() { S.keep = true; A.persist(); changed(); A.showUndo("Kept with your jobs, along with this search.", () => { S.keep = false; A.persist(); changed(); }); }, setPay(v) { S.want.minPay = Number(String(v).replace(/[^\d.]/g, "")) || ""; if (S.keep) A.persist(); },
+  load, saved, newsHTML, draw, look, stop, enter, keep, pass, tag, all, bestHTML, show(id) { only = ""; draw(); const c = document.querySelector(`[data-find="${CSS.escape(id)}"]`), far = c?.closest("details.far"); if (far) far.open = true; if (c) { c.scrollIntoView({ block: "start" }); $("h3", c)?.focus({ preventScroll: true }); } }, keepAll() { S.keep = true; A.persist(); changed(); A.showUndo("Kept with your jobs, along with this search.", () => { S.keep = false; A.persist(); changed(); }); }, setPay(v) { S.want.minPay = Number(String(v).replace(/[^\d.]/g, "")) || ""; if (S.keep) A.persist(); },
   get want() { return S.want; }, setModes(m) { S.want.modes = C.MODES.filter((x) => m.includes(x)); if (S.keep) A.persist(); }, get busy() { return !!busy; }, get log() { return log; }, get resume() { return resume; }, isOn, LOOK, connections,
   setResume(t) { resume = t; if ($("#fdResume")) $("#fdResume").value = t; }, size: () => (S.keep ? Object.keys(S.jobs).length : 0), kept: () => S.keep,
   forget() { gen++; busy?.abort(); busy = null; S = fresh(); resume = ""; log = null; note = ""; formOpen = null; asked = false; only = ""; lastSig = ""; draw(); A.news(); },
