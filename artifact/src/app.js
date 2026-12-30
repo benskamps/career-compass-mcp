@@ -1583,7 +1583,7 @@ function summarize(sec, x) {
 // ─── Privacy: the panel, the keep-this-conversation ask, delete everything ──
 function renderPrivacy() {
   PV.renderPanel($("#privacyPanel"), {
-    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => cardToSave(), work: () => keptWork(), noticed: () => state.noticed, look: () => state.look, finds: () => find.saved(), where: () => state.storage,
+    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => cardToSave(), work: () => keptWork(), noticed: () => state.noticed, look: () => state.look, daily: () => daily.info(), finds: () => find.saved(), where: () => state.storage,
     leavePrivate: () => { srv.setStore(null); state.work = {}; state.noticed = null; state.look = null; find.forget(); setup.forget(); state.older = []; tidy.forget(); proof.forget(); CCTheme.forget(); dropMemo(); state.card = null; state.storedCard = null; renderAllData(); },
     allowAlways: state.allowAlways,
     changed: () => { persist(); persistChat(); saveLabel(); renderAllData(); renderKeepAsk(); },
@@ -1624,11 +1624,11 @@ async function wipeAll() {
   state.loaded = false; // nothing may write while this runs
   srv.setStore(null); state.chat = []; state.jotted = {}; clearAsk(); state.card = null; state.storedCard = null; PV.load(null); state.work = {}; dropDraft(); live = {}; state.looking?.abort(); state.looking = null; state.noticed = null; state.look = null; CCTheme.forget(); state.lookErr = ""; dropMemo(); state.closed = []; state.picking = []; state.allOf = {}; $("#jobFind").value = ""; for (const k of ["#resumeText", "#postingText"]) $(k).value = ""; tools.forget(); job.forget(); find.forget(); state.lookup?.abort(); setup.forget(); state.older = []; tidy.forget(); proof.forget(); if (cur.view === "job") go("jobs", { replace: true }); hideUndo(); state.files = { resume: [], posting: [], ivResume: [] };
   for (const k of Object.keys(state.allowAlways)) delete state.allowAlways[k];
-  const left = [];
+  const left = []; const task = await daily.end(); if (task) left.push(task);
   try { localStorage.removeItem(LS); if (localStorage.getItem(LS) !== null) left.push("this browser's copy"); } catch { /* no storage here */ }
   if (cap.db && uid) {
     const col = cap.db.collection("data/users/" + uid);
-    const names = ["cc-data", "cc-chat", ...LEGACY.map((k) => "cc-" + k)];
+    const names = ["cc-data", "cc-chat", ...daily.DOCS, ...LEGACY.map((k) => "cc-" + k)];
     for (const k of names) { try { await col.doc(k).delete(); } catch { /* checked below */ } }
     try {
       const snap = await col.get();
@@ -1917,10 +1917,10 @@ async function keepFound({ company, role, url, text, source }, w, resume) {
   state.work[id] = { ...(state.work[id] || {}), ...w }; job.useResume(resume); persist(); if (resume && !tools.hasSaved() && !PV.get().privateMode && !state.memo?.busy) state.memo = { id, resume, offer: true }; go(`job-${id}`); announce(`${company} is in your jobs now.`); return id;
 }
 const connectors = CL.use("mcp").then((m) => (cap.mcp = m)).catch(() => null);
-let setup = null, tidy = null;
+let setup = null, tidy = null, daily = null;
 let proof = { at: async () => {}, enter() {}, leave() {}, forget() {} };
 const find = window.CCFind({
-  checked: () => setup?.draw(), $, esc, announce, fmtDate, showUndo, cvOk, persist, apps, here: () => cur.view === "find", news: () => drawNews(), remember: (t) => keepResume(t, "find"), attach: (to) => { fileTarget = to; $("#fileIn").click(); },
+  checked: () => { setup?.draw(); daily?.draw(); daily?.sync(); }, synced: () => { daily?.draw(); daily?.sync(); }, $, esc, announce, fmtDate, showUndo, cvOk, persist, apps, here: () => cur.view === "find", news: () => drawNews(), remember: (t) => keepResume(t, "find"), attach: (to) => { fileTarget = to; $("#fileIn").click(); },
   /** A résumé pasted in one place fills the empty box in the other, for this visit. */
   pasted: (t) => { const box = $("#resumeText"); if (t && !box.value.trim()) box.value = t; return box.value.trim(); }, isPrivate: () => PV.get().privateMode,
   sample: async () => (cap.sample ||= await withTimeout(samplePromise, 20000).catch(() => null)), mcp: () => cap.mcp, ready: () => connectors,
@@ -1928,6 +1928,10 @@ const find = window.CCFind({
   posting: (id, text) => { if (findApp(id)) { setWork(id, { ...(workOf(id) || {}), posting: text }); renderAllData(); } },
   room: (...a) => proof.at(...a).catch((e) => { if (e?.code === "cancelled") throw e; console.warn(e); }),
 }, tools);
+daily = window.CCDaily({
+  $, esc, announce, isPrivate: () => PV.get().privateMode, token: () => crypto.randomUUID(), canSave: () => state.loaded && !state.hold && !state.conflict,
+  col: () => (cap.db && uid && state.loaded && !state.hold ? cap.db.collection("data/users/" + uid) : null),
+}, find);
 setup = window.CCSetup({
   $, esc, announce, fmtDate, here: () => cur.view === "setup", isPrivate: () => PV.get().privateMode,
   sample: async () => (cap.sample ||= await withTimeout(samplePromise, 20000).catch(() => null)),
@@ -2007,7 +2011,7 @@ const importData = (v) => confirmBox("Replace what's saved now with what's in th
   catch (e) { $("#startHint").textContent = "Career Compass couldn't start in this browser: " + (e.message || e); return; }
   srv.onChange(() => persist());
   const link = location.hash; renderAllData();
-  await loadAll();
+  await loadAll(); connectors.then(() => daily.start());
   const start = routeOf(link) || cur; // read once the jobs are here, to tell an id from a step
   saveLabel();
   if (state.migrate) persist();

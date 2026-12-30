@@ -120,7 +120,7 @@ function historyLines() {
   const add = (...x) => { const t = j(...x).join(". ").replace(/\s+/g, " ").replace(/([.?!])\. /g, "$1 "); if (t) out.push(t); };
   add(p.headline, p.location && `Lives in ${p.location}`); add(p.summary);
   for (const e of objs(experience)) { add([e.role, e.company, [e.startDate, e.endDate].filter(Boolean).join(" to ")].filter(Boolean).join(", ")); add(e.description); for (const a of objs(e.achievements)) add(a.metric || a.text, a.context, a.impact); }
-  for (const x of objs(projects)) add(x.name, x.description, x.impact || x.outcome);
+  for (const x of objs(projects)) { add(x.name, x.description, x.impact || x.outcome); for (const o of Array.isArray(x.outcomes) ? x.outcomes : []) add(typeof o === "string" ? o : o?.metric || o?.text); }
   const names = objs(skills).map((s) => str(s.name, 80)).filter(Boolean); if (names.length) add(`Skills: ${names.join(", ")}`);
   for (const x of objs(education)) add([x.degree, x.field, x.institution || x.school, x.year || x.endDate].filter(Boolean).join(", "));
   for (const x of objs(stories)) add(x.title, x.situation, x.action, x.result);

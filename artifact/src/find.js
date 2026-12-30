@@ -17,7 +17,7 @@ const LOOK = Object.keys(SOURCES), KEEP = 12, SAVED_MAX = 60;
 const COUNTRIES = { US: "United States", CA: "Canada", GB: "United Kingdom", IE: "Ireland", AU: "Australia", NZ: "New Zealand", IN: "India", DE: "Germany", FR: "France", NL: "Netherlands" };
 const blank = () => ({ roles: "", love: "", where: "", country: "US", modes: [], minPay: "", avoid: "", days: 30, auto: true, src: {} });
 const fresh = () => ({ keep: false, want: blank(), jobs: {}, passed: [] });
-let S = fresh(), resume = "", conn = null, web = false, busy = null, log = null, note = "", fresh1 = new Set(), formOpen = null, gen = 0, connBad = false, checking = null, moreOpen = false, logOpen = false, sitesOpen = null, asked = false, noClaude = false, noteResume = false, only = "", lastSig = "";
+let S = fresh(), resume = "", conn = null, web = false, busy = null, log = null, note = "", fresh1 = new Set(), formOpen = null, gen = 0, connBad = false, checking = null, moreOpen = false, logOpen = false, sitesOpen = null, asked = false, noClaude = false, noteResume = false, only = "", lastSig = "", schedule = false;
 const today = () => C.day(new Date()), newId = () => "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const rank = (a, b) => C.rankFor(S.want.modes)(a, b);
 /** What makes two searches the same one. */
@@ -84,6 +84,7 @@ async function check() {
   await A.ready(); const m = A.mcp(), s = await A.sample();
   try { web = !!(s && (await s.limits()).webSearch); } catch { web = false; }
   let list = []; connBad = false; if (m) { try { list = (await within(m.listTools(), 8000)).servers || []; } catch { connBad = true; } }
+  schedule = ["create_trigger", "update_trigger", "list_environments"].every((n) => list.some((x) => x.server === "Claude Code Remote" && x.authStatus !== "needs_reauth" && (x.tools || []).some((t) => t.name === n)));
   conn = Object.fromEntries(list.map((x) => [x.server, x.authStatus === "needs_reauth" ? "needs_reauth" : (x.tools || []).length ? "ok" : "down"])); if ($("#findForm")) readForm(); drawSources(); A.checked();
 }
 function sourceState(k) {
@@ -344,11 +345,17 @@ async function look(only) {
   if (mine !== gen) return; // Delete everything ran meanwhile
   log.done = true; asked = false; if (busy === ctl) busy = null; changed(); A.announce(log.note); A.room(hits ? "rest" : "none"); if (document.activeElement === document.body) $("#findH")?.focus({ preventScroll: true });
 }
-/** Weighs what a stopped or interrupted look left unweighed. */
+/** Takes in what the daily search left. Same rules as any find: nothing passed on, saved already, stale, or done another way. */
+function adopt(found) {
+  const known = new Set([...S.passed, ...A.apps().map((a) => C.key({ company: a.company, title: a.role })), ...Object.values(S.jobs).map(C.key)]);
+  const { added } = C.merge({}, found.filter((f) => !known.has(C.key(f)) && !C.stale(f, today()) && C.modeFits(f, S.want.modes)), today(), newId);
+  if (added.length) { S.keep = true; lastSig ||= sigOf(S.want); added.slice(0, 30).forEach(put); changed(); } return Math.min(added.length, 30);
+}
+/** Weighs what a stopped or interrupted look, or the daily search, left unweighed. */
 async function reweigh() {
   const list = all().filter((j) => !j.needs); if (busy || !list.length) return;
   const mine = gen, ctl = (busy = new AbortController()); log = { rows: {}, read: [], left: [], note: `Weighing ${count(list.length, "job")}` }; draw();
-  try { await weigh(list); await dig(list.map((j) => j.id)); const n = await serve(list.map((j) => j.id)); log.note = n ? `Done. ${count(n, "sure hit")}, résumé written.` : "Done."; } catch (e) { if (mine === gen) log.note = explain(e); }
+  try { await weigh(list); await dig(list.map((j) => j.id)); for (const { id } of list) if (S.jobs[id] && !C.modeFits(S.jobs[id], S.want.modes)) delete S.jobs[id]; const n = await serve(list.map((j) => j.id)); log.note = n ? `Done. ${count(n, "sure hit")}, résumé written.` : "Done."; } catch (e) { if (mine === gen) log.note = explain(e); }
   if (mine !== gen) return; log.done = true; if (busy === ctl) busy = null; changed();
 }
 
@@ -466,7 +473,7 @@ function newsHTML(first) {
   return n ? `<div class="fnews"><p><b>Claude found ${count(n, "job")} for you.</b> ${h.length ? `${h.length === 1 ? `${esc(h[0].company)} is a sure hit${h[0].cv ? ", and its résumé is written" : ""}` : `${h.length} are sure hits`}.` : "Keep the ones you like."}</p><a href="#find" data-go="find">See ${n === 1 ? "it" : "them"}</a>${soon(n)}</div>` : "";
 }
 function draw() {
-  A.room("sync"); const box = $("#findBody"); if (!box || !A.here()) return;
+  A.room("sync"); A.synced(); const box = $("#findBody"); if (!box || !A.here()) return;
   const every = all(); if (only && !every.some(shown)) only = ""; const jobs = every.filter(shown), open = formOpen ?? !every.length, good = jobs.filter((j) => !j.needs || C.worth(j) >= 0.45 || C.worth(j) < 0 || j.hit), far = jobs.filter((j) => !good.includes(j)), left = busy ? 0 : every.filter((j) => !j.needs).length;
   // A redraw while someone is typing or reading must not take it away.
   if (box.contains(document.activeElement) && open && $("#findForm")) readForm();
@@ -492,7 +499,7 @@ $("#findBody").addEventListener("click", (e) => {
 $("#findBody").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.target.matches("#findForm input[type=text]")) { e.preventDefault(); look(); } });
 $("#findBody").addEventListener("change", (e) => {
   if (!e.target.closest("#findForm")) return; readForm();
-  if (e.target.id === "fdKeep") { S.keep = e.target.checked; A.persist(); A.announce(S.keep ? "This search will be saved." : "This search is no longer saved."); } else if (S.keep) A.persist();
+  if (e.target.id === "fdKeep") { S.keep = e.target.checked; A.persist(); A.announce(S.keep ? "This search will be saved." : "This search is no longer saved."); } else if (S.keep) A.persist(); A.synced();
 });
 $("#findBody").addEventListener("toggle", (e) => { if (e.target.id === "fdMore") moreOpen = e.target.open; if (e.target.id === "findLog") logOpen = e.target.open; if (e.target.id === "fdSites") sitesOpen = e.target.open; }, true);
 // Connecting a site happens in another tab, so look again when the person comes back.
@@ -502,6 +509,14 @@ function enter() { if (!conn) connections(); A.sample().then((s) => { if (noClau
 return {
   hasMail: () => conn?.Gmail === "ok" || conn?.["Microsoft 365"] === "ok", canLookUp, lookUp, wrap, settings, explain, conn: () => conn, connBad: () => connBad, hasWeb: () => web,
   ask: async (server, tool, input) => { const m = A.mcp(); if (!m) throw { code: "server_not_connected" }; return within(m.callTool(server, tool, input), 240000); },
+  // For the daily search: what it may know is the search itself and what to leave out, never the history.
+  canSchedule: () => (!conn || connBad ? null : schedule), adopt, weighNew: () => { if (T.hasSaved()) return reweigh(); }, keepForDaily() { S.keep = true; A.persist(); },
+  forDaily: () => ({ titles: roles().map((r) => ({ title: r, other: S.want.plan?.other?.[r] || [] })), where: S.want.where, country: S.want.country, modes: S.want.modes, minPay: S.want.minPay, avoid: S.want.avoid, days: Math.min(S.want.days, 30), sites: ["indeed", "dice", "zip", "web"].filter((k) => (conn ? isOn(k) : S.want.src[k] !== false)), skip: [...new Set([...Object.values(S.jobs).map(C.key), ...A.apps().map((a) => C.key({ company: a.company, title: a.role })), ...S.passed])].slice(0, 300) }),
+  async readyForDaily() {
+    if (busy) return "Claude is still looking. Turn this on when it's done."; readForm(); if (!T.hasSaved()) return "Save your résumé first, so Claude can tell you which jobs fit. Have Claude find it under Set me up.";
+    busy = new AbortController(); log = { rows: {}, read: [], left: [], note: "" }; try { await plan(); } catch { /* the titles they typed are enough */ } finally { busy = null; log = null; draw(); }
+    return roles().length ? "" : "Add a job title above first, so Claude knows what to look for.";
+  },
   load, saved, newsHTML, draw, look, stop, enter, keep, pass, tag, all, bestHTML, show(id) { only = ""; draw(); const c = document.querySelector(`[data-find="${CSS.escape(id)}"]`), far = c?.closest("details.far"); if (far) far.open = true; if (c) { c.scrollIntoView({ block: "start" }); $("h3", c)?.focus({ preventScroll: true }); } }, keepAll() { S.keep = true; A.persist(); changed(); A.showUndo("Kept with your jobs, along with this search.", () => { S.keep = false; A.persist(); changed(); }); }, setPay(v) { S.want.minPay = Number(String(v).replace(/[^\d.]/g, "")) || ""; if (S.keep) A.persist(); },
   get want() { return S.want; }, setModes(m) { S.want.modes = C.MODES.filter((x) => m.includes(x)); if (S.keep) A.persist(); }, get busy() { return !!busy; }, get log() { return log; }, get resume() { return resume; }, isOn, LOOK, connections,
   setResume(t) { resume = t; if ($("#fdResume")) $("#fdResume").value = t; }, size: () => (S.keep ? Object.keys(S.jobs).length : 0), kept: () => S.keep,

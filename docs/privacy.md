@@ -163,6 +163,12 @@ There:
   get the job titles, places, employers and filters being searched for, never your history.
   Gmail or Outlook is read there only if you tick it. What it finds lasts for the visit unless
   you choose to have it remembered with your other saved data;
+- if you turn on the daily search under Find jobs, the app adds one scheduled task to your own Claude,
+  once Claude has your approval. It runs once a day while the page is closed and searches the job sites
+  you have connected and the web. It gets your job titles, place, pay and other filters, and the names of jobs
+  to skip, never your history, and it does not read your email. Its instructions and what it finds are
+  saved with your other data in your Claude account. You can turn it off there at any time, and Delete everything
+  removes it;
 - if you use your own copy of the app (Claude's "Make your own" or "Duplicate"), the copy and
   everything it saves sit only in your own Claude account. The original's
   owner sees none of it;
