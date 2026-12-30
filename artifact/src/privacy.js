@@ -307,7 +307,9 @@ window.CCPrivacy = (() => {
   <p class="small">${esc(place)} Career Compass has no telemetry. Your text goes only to Claude, when you ask something.</p>
   <ul class="small pvwhen"><li><b>Today:</b> Claude also looks across the jobs you saved, at most once a day, unless you turn that off there.</li>
   <li><b>Ask:</b> your mail or calendar is searched only after you press Allow on each search.</li>
-  <li><b>Find jobs:</b> searches only the places you tick, when you press Find. Job sites (Indeed, Dice, ZipRecruiter) and web search get the job titles, places and employers it looks for, never your history. Email is read only if you tick it.</li>
+  <li><b>Set me up:</b> when you press Find my résumé, reads your profile on the job sites you've connected and your own files named résumé or CV, only in the places ticked. Mail is read only if you tick it. A folder on your computer is read only when you choose it: the files open on this page, and only the text of up to 8 that look like a résumé goes to Claude. What it finds goes to Claude, and is saved only when you press Build my history.</li>
+  <li><b>Looking up a job:</b> a link or a title and company goes to web search and your connected job sites, never your history.</li>
+  <li><b>Find jobs:</b> searches only the places you tick, when you press Find. Job sites (Indeed, Dice, ZipRecruiter) and web search get the job titles, places and employers it looks for, and the way of working and lowest pay you set, never your history. Email is read only if you tick it.</li>
   <li><b>Files:</b> the PDF and Word readers load from public code libraries (cdnjs, jsDelivr) when you use them. Those services see that a page was opened, not what you typed.</li></ul>
   ${kept.length ? `<table class="pvt"><thead><tr><th scope="col">What's kept</th><th scope="col">Now</th><th scope="col" class="num">Size</th></tr></thead><tbody>
   ${kept.map((r) => `<tr><td>${esc(r.what)}</td><td>${esc(r.detail)}</td><td class="num">${r.bytes ? esc(kb(r.bytes)) : "–"}</td></tr>`).join("")}
@@ -320,7 +322,7 @@ window.CCPrivacy = (() => {
   ${always.length ? `<p class="small">This visit you chose not to be asked again before: ${esc(always.join(", ").replace(/_/g, " "))}. <button class="link small" id="pvAsk">Ask me every time again</button></p>` : `<p class="small muted">Every save Claude makes to your history or jobs shows you exactly what will be written and waits for Allow.</p>`}
   <div class="acts"><button class="btn ghost small" id="pvExport">Download my data</button><button class="btn ghost small" id="pvImport">Import</button><button class="btn ghost small" id="pvWipe">Delete everything</button></div>
   <p class="small" id="pvNote" role="status"></p>
-  <p class="small muted">This is Career Compass ${esc(ctx.version || "")}. The original lives at <a href="${ORIGINAL}" target="_blank" rel="noopener noreferrer">${ORIGINAL.replace("https://", "")}</a>: check the address bar. Copies made with Make your own can be changed by whoever made them. Career Compass only ever asks to read mail and calendar; a page that asks to send or delete isn't the original. Like any app here, its maker can publish new versions of its code.</p>
+  <p class="small muted">This is Career Compass ${esc(ctx.version || "")}. The original lives at <a href="${ORIGINAL}" target="_blank" rel="noopener noreferrer">${ORIGINAL.replace("https://", "")}</a>: check the address bar. Copies made with Make your own can be changed by whoever made them. Career Compass only ever asks to read mail, calendar, résumé files and job sites; a page that asks to send or delete isn't the original. Like any app here, its maker can publish new versions of its code.</p>
 </section>`;
     el.querySelectorAll("[data-pv]").forEach((b) => b.onchange = async () => {
       const k = b.dataset.pv;

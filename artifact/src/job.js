@@ -55,10 +55,10 @@ const thinking = (id) => `<div class="think" role="status"><i></i>${esc(running[
 const trouble = (id) => (failed[id] ? `<div class="tnotice bad" role="alert"><b>${esc(failed[id][0])}</b> <span>${esc(failed[id][1])}</span></div>` : "");
 /** The boxes for what's missing: a posting, or a résumé when no history is saved. */
 function asks(a) {
-  return `${posting(a) ? "" : `<div><label class="f" for="jPosting">The job posting</label><textarea id="jPosting" rows="6" placeholder="Paste the full posting. It's kept with this job."></textarea></div>`}
+  return `${posting(a) ? "" : `<div><label class="f" for="jPosting">The job posting</label><textarea id="jPosting" rows="${a.company && a.role ? 3 : 6}" placeholder="A link, or a title and company, and Claude looks it up. Or paste the whole posting."></textarea>${a.company && a.role ? `<button type="button" class="btn ghost small" data-j="lookup">Have Claude find it</button>` : ""}</div>`}
     ${resumeBox()}`;
 }
-const resumeBox = () => (T.hasSaved() || resume ? "" : `<div><label class="f" for="jResume">Your résumé</label><textarea id="jResume" rows="6" placeholder="Paste your résumé. It's used for this visit and not saved."></textarea></div>`);
+const resumeBox = () => (T.hasSaved() || resume ? "" : `<div><label class="f" for="jResume">Your résumé</label><textarea id="jResume" rows="6" placeholder="Paste your résumé. It's used for this visit and not saved."></textarea><p class="small"><a href="#setup" data-go="setup">Have Claude find my résumé instead</a></p></div>`);
 /** The next round still ahead, if one is dated. */
 const nextRound = (a) => (a.interviewRounds || []).filter((r) => r.date && r.date >= today()).sort((x, y) => x.date.localeCompare(y.date))[0];
 const roundName = (r) => (r?.type && r.type !== "other" ? String(r.type).replace(/_/g, " ") : "");
@@ -154,10 +154,17 @@ const focusResult = (id) => { if (isOpen(id)) ($("#cvTitle") || $("#jobStep"))?.
 /** Fit check, the résumé, or both in turn; each result is kept with the job as it arrives. */
 async function run(a, want, given = "") {
   let id = a.id; if (running[id]) return; // a draft kept meanwhile changes it (rename)
-  const p = $("#jPosting")?.value.trim(), r = given || $("#jResume")?.value.trim(), boxes = isOpen(id);
+  let p = $("#jPosting")?.value.trim(); const r = given || $("#jResume")?.value.trim(), boxes = isOpen(id);
   if (boxes && (($("#jPosting") && !p) || ($("#jResume") && !r))) { failed[id] = [!p && $("#jPosting") ? "Paste the job posting first." : "Paste your résumé first.", ""]; draw(id); return; }
-  if (p && T.linkOnly(p)) { failed[id] = ["That's a link.", "Career Compass can't open links here, so paste the posting's text instead."]; draw(id); return; }
   if (r) resume = r;
+  if (p && A.canLookUp(p)) {
+    const look = new AbortController(), g0 = gen, asked = p; running[id] = { ctl: look, msg: "Looking up the posting…", what: want === "fit" ? "fit" : "cv", to: (n) => { id = n; } }; delete failed[id]; draw(id); let why = null;
+    try { const got = await A.lookUp(p, look.signal); if (g0 !== gen || !app(id)) return; p = got.text; A.found(id, got); if (got.closed) why = [`${got.company} looks closed.`, "Claude found the posting, but it may no longer be open. Press the button again to go on anyway."]; }
+    catch (e) { if (g0 !== gen || !app(id)) return; why = T.quiet(e) || e?.code === "cancelled" ? [] : e?.message && !e.code ? [e.message, ""] : T.errCopy(e); }
+    finally { if (g0 === gen) delete running[id]; }
+    if (why) { (drafts[id] ||= {}).jPosting = p; draw(id); if ($("#jPosting")) $("#jPosting").value = p; if (why.length) failed[id] = why; else delete failed[id]; draw(id); $("#jPosting")?.focus({ preventScroll: true }); return; }
+    if (asked !== p) draw(id);
+  }
   if (!T.hasSaved() && !resume) { needs[id] = true; draw(id); $("#jResume")?.focus(); return; } // a kept résumé outlives the visit its source was pasted in
   delete needs[id];
   if (extra[id]) { resume += asLines(extra[id]); delete extra[id]; }
@@ -190,6 +197,7 @@ function click(e, id) {
   const j = e.target.closest("[data-j]")?.dataset.j, q = e.target.closest("[data-q]")?.dataset.q;
   if (j === "stop") running[id]?.ctl.abort();
   if (j === "fit" || q === "recheck") run(a, "fit");
+  if (j === "lookup") { $("#jPosting").value = `${a.role} at ${a.company}`; run(a, stepOf(a) === "fit" ? "fit" : "resume"); }
   if (j === "write") run(a, "resume");
   if (j === "boxes") { boxed[id] = true; if (!asks(a).trim()) return run(a, "resume"), true; draw(id); ($("#jobStep textarea") || $("#jobStep .btn"))?.focus({ preventScroll: true }); }
   if (j === "see") { move(id, "apply"); focusResult(id); window.scrollTo({ top: 0 }); }

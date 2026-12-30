@@ -73,19 +73,37 @@
   }
 
   function score(j) { const n = j.needs || []; return n.length ? n.filter((x) => x.proof?.length).length / n.length : null; }
-  function band(j) { const s = score(j); return s === null ? "none" : s >= 0.75 ? "strong" : s >= 0.45 ? "stretch" : "long"; }
+  /** Something the posting requires outright (years, a degree, a license) that the history doesn't show. */
+  const missing = (j) => (j.needs || []).find((x) => x.must && !x.proof?.length)?.need || "";
+  function band(j) { const s = score(j); return s === null ? "none" : s >= 0.75 && !missing(j) ? "strong" : s >= 0.45 ? "stretch" : "long"; }
   /** Worth opening the full posting to find out. */
-  const mayHit = (j) => !!(j.sure && !j.watch && (score(j) ?? 0) >= 0.8);
+  const mayHit = (j) => !!(j.sure && !j.watch && !missing(j) && (score(j) ?? 0) >= 0.8);
   function cleanNeeds(list, lines) {
-    return (Array.isArray(list) ? list : []).slice(0, 8).map((n) => ({ need: str(n?.need, 160), proof: cite(lines, n?.lines ?? []) })).filter((n) => n.need);
+    return (Array.isArray(list) ? list : []).slice(0, 10).map((n) => ({ need: str(n?.need, 160), proof: cite(lines, n?.lines ?? []), ...(n?.must === true ? { must: true } : {}) })).filter((n) => n.need);
   }
   /** With only a title to go on, Claude's first impression orders the list. It never counts as a score. */
   const worth = (j) => score(j) ?? ({ good: 0.62, maybe: 0.3, no: 0 })[j.guess] ?? -1;
+  /** Remote, hybrid or on-site, only where the listing says so. */
+  const MODES = ["remote", "hybrid", "on-site"];
+  function modeOf(j) {
+    const say = (t) => (/hybrid/i.test(t) ? "hybrid" : /remote/i.test(t) ? "remote" : /on-?\s?site|physical|in-person/i.test(t) ? "on-site" : "");
+    return say(j.mode || "") || say(j.location || "") || (/[(\[,|–-]\s*(?:100% |fully )?remote\b(?!\s+(?:sens|monitor|support))/i.test(j.title || "") ? "remote" : "");
+  }
+  /** False only when the listing says it's done somewhere the person didn't pick. */
+  const modeFits = (j, modes) => { const m = modeOf(j); return !modes?.length || !m || modes.includes(m); };
+  /** Claude's reading of the posting counts only where the posting has the words for it. */
+  const MODE_WORDS = { remote: /remote|work(?:ing)? from (?:home|anywhere)|telecommut|distributed/i, hybrid: /hybrid|days? (?:a|per|each) week|in[- ]office/i, "on-site": /on-?\s?site|in[- ]office|in[- ]person|in the office/i };
+  const saidMode = (m, text) => (MODES.includes(m) && MODE_WORDS[m].test(text || "") ? m : "");
+  /** A city hides remote jobs listed elsewhere, so someone open to both gets one search for each. */
+  const searches = (want) => { const m = want.modes || [], rest = m.filter((x) => x !== "remote"); return want.where && rest.length && rest.length < m.length ? [{ ...want, modes: rest }, { ...want, modes: ["remote"] }] : [want]; };
   /** A listing this old is usually gone. */
   const stale = (j, now) => !!j.posted && j.posted < addDays(now, -120);
+  /** With a way of working asked for, a job that says it counts a little more than one that says nothing. */
+  const sure = (j, modes) => place(j) - (modes?.length && !modeOf(j) ? 0.1 : 0);
   /** A job known only by its title comes after every job that was read and is at least a stretch. */
   const place = (j) => score(j) ?? Math.min(worth(j), 0.44);
-  const rank = (a, b) => !!b.hit - !!a.hit || place(b) - place(a) || (b.needs?.length || 0) - (a.needs?.length || 0) || String(b.posted || b.foundAt).localeCompare(String(a.posted || a.foundAt));
+  const rankFor = (modes) => (a, b) => !!b.hit - !!a.hit || sure(b, modes) - sure(a, modes) || (b.needs?.length || 0) - (a.needs?.length || 0) || String(b.posted || b.foundAt).localeCompare(String(a.posted || a.foundAt));
+  const rank = rankFor();
 
   /** Fill a job service's own search form from what the person asked for, using only fields it has. */
   const FIELDS = { role: ["keyword", "job_role", "search", "query", "keywords", "what", "q"], place: ["location", "where"], country: ["country_code", "country_admin_code", "country"], count: ["jobs_per_page", "limit"], pay: ["salary_min"], mode: ["workplace_types", "location_types", "work_type"], fresh: ["posted_date"], minutes: ["max_posted_minutes_ago"] };
@@ -133,7 +151,7 @@
       return t.split(/(?=\*\*Job Title:\*\*)/).filter((x) => x.startsWith("**Job Title:**")).map((x) => {
         const g = (k) => { const v = (x.match(new RegExp(`\\*\\*${k}:\\*\\*[ \\t]*([^\\n]*)`)) || [])[1]?.trim() || ""; return v === "N/A" ? "" : v; };
         const d = g("Posted on").match(/^(\w+) (\d+), (\d{4})$/), m = d ? MONTHS.indexOf(d[1].toLowerCase()) + 1 : 0;
-        return { title: str(g("Job Title")), company: str(g("Company"), 120), location: str(g("Location"), 100), mode: /remote/i.test(g("Location")) ? "remote" : "", pay: str(g("Compensation"), 80), posted: m ? `${d[3]}-${String(m).padStart(2, "0")}-${d[2].padStart(2, "0")}` : "", link: https(g("View Job URL")), ref: g("Job Id"), about: "" };
+        return { title: str(g("Job Title")), company: str(g("Company"), 120), location: str(g("Location"), 100), mode: modeOf({ location: g("Location") }), pay: str(g("Compensation"), 80), posted: m ? `${d[3]}-${String(m).padStart(2, "0")}-${d[2].padStart(2, "0")}` : "", link: https(g("View Job URL")), ref: g("Job Id"), about: "" };
       }).filter((j) => j.title && j.company);
     },
     Dice(r) {
@@ -154,10 +172,12 @@
     return flat(t).includes(flat(job.title)) && flat(t).includes(flat(job.company)) ? plain(t.replace(/^\s*\*\*(?:View Job URL|Job Id):.*$/gm, "")) : "";
   }
   /** What to show for pay: the posting's own words, and never a guess at what the number covers. */
-  const pay = (j) => j.pay || "Pay not stated";
+  /** "165000 - 200000" as a person would write it. The numbers stay as sent. */
+  const payText = (p) => (/^[\d.,\s$–-]+$/.test(p) && /\d{5}/.test(p) ? p.replace(/\$?\s?(\d{4,})(?:\.\d+)?/g, (_, n) => money(Number(n))).replace(/\s*[–-]\s*/, " to ").trim() : p);
+  const pay = (j) => payText(j.pay || "") || "Pay not stated";
   const payUnclear = (j) => /\d/.test(j.pay || "") && !/base|total|salary|ote|hour|\bhr\b|equity|bonus|commission|not stated/i.test(j.pay);
   const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number), t = new Date(y, m - 1, d + n); return day(t); };
   const day = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 
-  root.CCFindCore = { flat, resumeLines, numbered, cite, hideLinks, linkAt, str, checkFound, key, merge, score, band, mayHit, cleanNeeds, rank, worth, stale, jobInput, gmailQuery, blocks, mails, READ, details, plain, pay, payUnclear, addDays, day };
+  root.CCFindCore = { MODES, modeOf, modeFits, saidMode, searches, flat, resumeLines, numbered, cite, hideLinks, linkAt, str, checkFound, key, merge, score, band, missing, mayHit, cleanNeeds, rank, rankFor, worth, stale, jobInput, gmailQuery, blocks, mails, READ, details, plain, pay, payUnclear, addDays, day };
 })(typeof window === "undefined" ? globalThis : window);

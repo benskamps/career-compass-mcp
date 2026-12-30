@@ -39,7 +39,7 @@ const saved = (p) => p.evaluate(() => window.__docs.get("data/users/u1/cc-data")
 async function journey(b, name, ctx) {
   const p = await open(b, ctx); const t = (m) => `${name}: ${m}`;
   ok(await p.isVisible(".doors") && await wide(p) <= 0, t("opens on three ways in, no sideways scroll")); await p.click(".doors a >> nth=0");
-  await p.fill("#postingText", "https://jobs.example/1"); await p.click("#checkFit"); ok(/That's a link/.test(await p.innerText("#startHint")), t("a link alone is refused"));
+  await p.fill("#resumeText", RESUME); await p.fill("#postingText", "https://jobs.example/1"); await p.click("#checkFit"); await p.waitForFunction(() => /Web search isn't available/.test(document.querySelector("#startHint").textContent)); ok(true, t("a link says why it can't be looked up here")); await p.fill("#resumeText", "");
   await p.fill("#postingText", POSTING); await p.click("#checkFit"); ok(/résumé too/.test(await p.innerText("#startHint")), t("asks for the résumé"));
   await p.fill("#resumeText", RESUME); await p.evaluate(() => { window.__failNext = "rate_limited"; }); await p.click("#checkFit"); await p.waitForSelector("#jobStep .tnotice.bad");
   ok(/too many requests/.test(await p.innerText("#jobStep")) && !(await p.isVisible("#jPosting")), t("a failed check says why and keeps the text"));

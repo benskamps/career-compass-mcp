@@ -47,7 +47,7 @@ const apps = (p) => p.evaluate(() => (window.__mem["data/users/u1/cc-data"]?.v?.
   await B.waitForTimeout(1500);
   ok(JSON.stringify((await apps(B)).sort()) === JSON.stringify(["AcmeCorp", "TabACo", "TabBCo"]), "after B's change the account has all three: " + JSON.stringify(await apps(B)));
   // 3. bad import changes nothing
-  await B.click('.topnav [data-go="you"]'); await B.click("#pvImport"); await B.fill("#mText", JSON.stringify({ pipeline: { applications: "x" } })); await B.click("#mYes"); await B.waitForTimeout(1200);
+  await B.click('.topnav [data-go="you"]'); await B.setInputFiles("#fileIn", []); const [ch] = await Promise.all([B.waitForEvent("filechooser"), B.click("#pvImport")]); await ch.setFiles({ name: "mine.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ pipeline: { applications: "x" } })) }); await B.click("#mYes"); await B.waitForTimeout(1200);
   ok(JSON.stringify((await apps(B)).sort()) === JSON.stringify(["AcmeCorp", "TabACo", "TabBCo"]), "bad import changed nothing");
   // 4. reload after another tab's save (same rev, other tab's id): no false toast, no conflict, and a role added
   //    before that first snapshot lands is still saved

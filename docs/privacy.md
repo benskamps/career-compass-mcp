@@ -5,7 +5,7 @@ permalink: /privacy
 
 # Privacy Policy — Career Compass MCP
 
-**Last updated:** 2026-12-29
+**Last updated:** 2026-12-30
 **Applies to:** the `career-compass-mcp` MCP server, its bundled local dashboard, and the
 Career Compass plugin's skills in every Claude app, and the Career Compass app page, all versions.
 
@@ -149,6 +149,15 @@ There:
 - if you have connected Gmail, Google Calendar or Microsoft 365 in Claude and allow the page
   to use them, it searches and reads messages and events to find replies and interviews. It
   does not send mail or change your calendar;
+- if you use Set me up, it looks for your résumé only in the places you tick, and only when you
+  press Find my résumé: your profile on Indeed or ZipRecruiter, files you own in Google Drive and
+  files you can open in OneDrive that are named résumé or CV, and résumés attached to mail you sent. Mail and OneDrive
+  start unticked. If you choose a folder on your computer, your browser opens its files on the page,
+  and only the text of up to 8 that look like a résumé leaves it. The text goes to Claude to tell whose it is and to copy it into your history,
+  and it is saved only when you press Build my history;
+- if you give it a link, or a job title and company, to look up, that goes to Claude's web search
+  and the job sites you have connected, without the link's tracking tags and never with your
+  history;
 - if you use Find jobs, it searches only the places you tick, and only when you press Find. The
   job sites you have connected in Claude (Indeed, Dice, ZipRecruiter) and Claude's web search
   get the job titles, places, employers and filters being searched for, never your history.
@@ -160,8 +169,7 @@ There:
 - the app keeps no usage counts or telemetry of any kind;
 - besides Claude, when you attach or download a file the page loads PDF and Word libraries
   from public CDNs (cdnjs and jsDelivr). Its fonts are part of the page. Those
-  sites see an ordinary file request from your browser, not your data. The app has no web
-  search.
+  sites see an ordinary file request from your browser, not your data.
 
 ## Untrusted text
 
