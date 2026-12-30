@@ -169,6 +169,11 @@ There:
   to skip, never your history, and it does not read your email. Its instructions and what it finds are
   saved with your other data in your Claude account. You can turn it off there at any time, and Delete everything
   removes it;
+- if you turn on watching for replies on the Today page, then when you open the app, and at most every four
+  hours, it searches your connected Gmail or Outlook for the employers you applied to. Messages that name
+  them go to Claude, which says what each one is. The app saves one quoted sentence from each reply and which messages it
+  has read, not the messages. It can move a job to a later stage, which you can undo, and it never sends or
+  changes mail;
 - if you use your own copy of the app (Claude's "Make your own" or "Duplicate"), the copy and
   everything it saves sit only in your own Claude account. The original's
   owner sees none of it;

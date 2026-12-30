@@ -1108,7 +1108,7 @@ const stageLabel = (s) => STAGE_LABEL[s] || s;
 const CLOSED = ["rejected", "withdrawn", "ghosted"];
 const hasFinds = () => find.all().length > 0;
 const drawNews = () => { if (!srv) return; const h = find.newsHTML(); for (const el of $$("[data-news]")) put(el, el.dataset.news === "first" ? find.newsHTML(true) : h); $("#welcome").classList.toggle("hasfinds", hasFinds()); const best = find.bestHTML(); $("#seeOwn").hidden = !best; $("#seeSample").hidden = !!best; put($("#seeOwn"), best); if (!apps().length) renderJobs(); };
-function renderAllData() { if (!srv) return; drawNews(); renderPlan(); renderJobs(); renderHistory(); renderStartFiles(); tools.render(); if (cur.view === "setup") setup.draw(); if (cur.view === "job") { drawTop(cur.id); if (!$("#jobStep").contains(document.activeElement)) job.draw(cur.id); } }
+function renderAllData() { if (!srv) return; drawNews(); renderPlan(); inbox?.draw(); renderJobs(); renderHistory(); renderStartFiles(); tools.render(); if (cur.view === "setup") setup.draw(); if (cur.view === "job") { drawTop(cur.id); if (!$("#jobStep").contains(document.activeElement)) job.draw(cur.id); } }
 
 /** One application's follow-up as its own .ics: the server's calendar, cut to that event. */
 function eventsFor(ics, uidPrefix) {
@@ -1547,6 +1547,7 @@ function renderPlan() {
   const x = p.lead, job1 = (y) => `<li><a href="#job-${esc(y.id)}" data-go="job-${esc(y.id)}">${esc(y.app.company)}</a><span>${esc(y.kind === "wait" ? y.why : y.title)}</span></li>`;
   const lead = x ? `<section class="lead" data-of="${esc(x.id)}"><h1 tabindex="-1">${esc(x.title)}</h1><p>${esc(x.why)}</p><div class="acts">${x.acts.slice(0, 2).map((c, i) => `<button class="btn${i ? " ghost" : ""}" data-act-n="${i}">${esc(c.label)}</button>`).join("")}</div></section>`
     : open.length ? `<section class="lead"><h1 tabindex="-1">${open.length > 3 ? "A few quick answers" : COUNT[open.length]}, and you're caught up.</h1></section>`
+    : inbox?.info()?.n ? `<section class="lead"><h1 tabindex="-1">You have mail about your jobs.</h1><p>Answer what's above, and you're caught up.</p></section>`
     : `<section class="lead"><h1 tabindex="-1">Nothing needs you today.</h1><p>Your dates are kept here, and the next one that needs you will be the headline.</p><div class="acts"><a class="btn" href="#new" data-go="new">Add a job</a></div></section>`;
   const loops = shown.length || state.closed.length ? `<section class="loops" aria-label="Quick answers">${x && shown.length ? `<h2>${open.length > 3 ? "Quick answers" : COUNT[shown.length]}</h2>` : ""}${state.closed.filter((c, i, l) => c.draft || c.writing || c.err || i >= l.length - 3).map(shutHTML).join("")}${shown.map(loopHTML).join("")}${open.length > 3 ? `<p class="more-loops"><a href="#jobs" data-go="jobs">${open.length - 3} more under Jobs</a></p>` : ""}${open.length ? "" : `<div class="allclear" tabindex="-1"><p><span class="hl">All caught up.</span> Go and do something else.</p></div>`}</section>` : "";
   const list = (h, xs) => (xs.length ? `<section class="easy"><h2>${h}</h2><ul>${xs.slice(0, 5).map(job1).join("")}${xs.length > 5 ? `<li><a href="#jobs" data-go="jobs">${xs.length - 5} more under Jobs</a></li>` : ""}</ul></section>` : "");
@@ -1583,7 +1584,7 @@ function summarize(sec, x) {
 // ─── Privacy: the panel, the keep-this-conversation ask, delete everything ──
 function renderPrivacy() {
   PV.renderPanel($("#privacyPanel"), {
-    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => cardToSave(), work: () => keptWork(), noticed: () => state.noticed, look: () => state.look, daily: () => daily.info(), finds: () => find.saved(), where: () => state.storage,
+    version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => cardToSave(), work: () => keptWork(), noticed: () => state.noticed, look: () => state.look, daily: () => daily.info(), inbox: () => inbox.info(), finds: () => find.saved(), where: () => state.storage,
     leavePrivate: () => { srv.setStore(null); state.work = {}; state.noticed = null; state.look = null; find.forget(); setup.forget(); state.older = []; tidy.forget(); proof.forget(); CCTheme.forget(); dropMemo(); state.card = null; state.storedCard = null; renderAllData(); },
     allowAlways: state.allowAlways,
     changed: () => { persist(); persistChat(); saveLabel(); renderAllData(); renderKeepAsk(); },
@@ -1624,11 +1625,11 @@ async function wipeAll() {
   state.loaded = false; // nothing may write while this runs
   srv.setStore(null); state.chat = []; state.jotted = {}; clearAsk(); state.card = null; state.storedCard = null; PV.load(null); state.work = {}; dropDraft(); live = {}; state.looking?.abort(); state.looking = null; state.noticed = null; state.look = null; CCTheme.forget(); state.lookErr = ""; dropMemo(); state.closed = []; state.picking = []; state.allOf = {}; $("#jobFind").value = ""; for (const k of ["#resumeText", "#postingText"]) $(k).value = ""; tools.forget(); job.forget(); find.forget(); state.lookup?.abort(); setup.forget(); state.older = []; tidy.forget(); proof.forget(); if (cur.view === "job") go("jobs", { replace: true }); hideUndo(); state.files = { resume: [], posting: [], ivResume: [] };
   for (const k of Object.keys(state.allowAlways)) delete state.allowAlways[k];
-  const left = []; const task = await daily.end(); if (task) left.push(task);
+  const left = []; inbox.forget(); const task = await daily.end(); if (task) left.push(task);
   try { localStorage.removeItem(LS); if (localStorage.getItem(LS) !== null) left.push("this browser's copy"); } catch { /* no storage here */ }
   if (cap.db && uid) {
     const col = cap.db.collection("data/users/" + uid);
-    const names = ["cc-data", "cc-chat", ...daily.DOCS, ...LEGACY.map((k) => "cc-" + k)];
+    const names = ["cc-data", "cc-chat", ...daily.DOCS, ...inbox.DOCS, ...LEGACY.map((k) => "cc-" + k)];
     for (const k of names) { try { await col.doc(k).delete(); } catch { /* checked below */ } }
     try {
       const snap = await col.get();
@@ -1917,7 +1918,7 @@ async function keepFound({ company, role, url, text, source }, w, resume) {
   state.work[id] = { ...(state.work[id] || {}), ...w }; job.useResume(resume); persist(); if (resume && !tools.hasSaved() && !PV.get().privateMode && !state.memo?.busy) state.memo = { id, resume, offer: true }; go(`job-${id}`); announce(`${company} is in your jobs now.`); return id;
 }
 const connectors = CL.use("mcp").then((m) => (cap.mcp = m)).catch(() => null);
-let setup = null, tidy = null, daily = null;
+let setup = null, tidy = null, daily = null, inbox = null;
 let proof = { at: async () => {}, enter() {}, leave() {}, forget() {} };
 const find = window.CCFind({
   checked: () => { setup?.draw(); daily?.draw(); daily?.sync(); }, synced: () => { daily?.draw(); daily?.sync(); }, $, esc, announce, fmtDate, showUndo, cvOk, persist, apps, here: () => cur.view === "find", news: () => drawNews(), remember: (t) => keepResume(t, "find"), attach: (to) => { fileTarget = to; $("#fileIn").click(); },
@@ -1932,6 +1933,12 @@ daily = window.CCDaily({
   $, esc, announce, isPrivate: () => PV.get().privateMode, token: () => crypto.randomUUID(), canSave: () => state.loaded && !state.hold && !state.conflict,
   col: () => (cap.db && uid && state.loaded && !state.hold ? cap.db.collection("data/users/" + uid) : null),
 }, find);
+inbox = window.CCInbox({
+  $, esc, announce, apps, isPrivate: () => PV.get().privateMode, canSave: () => state.loaded && !state.hold && !state.conflict && !state.busy,
+  col: () => (cap.db && uid && state.loaded && !state.hold ? cap.db.collection("data/users/" + uid) : null), stage: stageLabel, when: (iso) => { const d = new Date(iso); return d.toDateString() === new Date().toDateString() ? `today at ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : fmtDate(localISO(d)); },
+  sample: async () => (cap.sample ||= await withTimeout(samplePromise, 20000).catch(() => null)), redraw: () => renderAllData(), change,
+  move: async (id, status) => { const r = await srv.call("pipeline_update", { id, status }).catch((e) => ({ isError: true, content: [{ text: String(e?.message || e) }] })); if (r.isError) console.warn(plainLine(r)); if (!r.isError) persist(); return !r.isError; }, open: (id, what) => (what === "date" ? doFor(id, "date") : go(`job/${id}/offer`)),
+}, tools, find);
 setup = window.CCSetup({
   $, esc, announce, fmtDate, here: () => cur.view === "setup", isPrivate: () => PV.get().privateMode,
   sample: async () => (cap.sample ||= await withTimeout(samplePromise, 20000).catch(() => null)),
@@ -2011,7 +2018,7 @@ const importData = (v) => confirmBox("Replace what's saved now with what's in th
   catch (e) { $("#startHint").textContent = "Career Compass couldn't start in this browser: " + (e.message || e); return; }
   srv.onChange(() => persist());
   const link = location.hash; renderAllData();
-  await loadAll(); connectors.then(() => daily.start());
+  await loadAll(); connectors.then(() => { daily.start(); inbox.start(); });
   const start = routeOf(link) || cur; // read once the jobs are here, to tell an id from a step
   saveLabel();
   if (state.migrate) persist();

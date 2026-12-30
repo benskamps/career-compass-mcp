@@ -263,7 +263,7 @@ window.CCPrivacy = (() => {
   // ─── Saved-data summary for the privacy panel ────────────────────────────
   const size = (v) => { try { return new TextEncoder().encode(JSON.stringify(v ?? null)).length; } catch { return 0; } };
   const kb = (n) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`);
-  function inventory({ store, chat, card, work, noticed, look, finds, daily }) {
+  function inventory({ store, chat, card, work, noticed, look, finds, daily, inbox }) {
     const c = store?.career || {};
     const secs = Object.entries(c).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length));
     const apps = store?.pipeline?.applications || [];
@@ -275,6 +275,7 @@ window.CCPrivacy = (() => {
       ["With your jobs", jobs.length ? `fit checks, résumés, prep sheets and postings for ${jobs.length} job${jobs.length > 1 ? "s" : ""}` : "none", size(work)],
       ["Job search", finds ? `your search and ${Object.keys(finds.jobs || {}).length} it found` : "none", size(finds)],
       ["Daily search", daily ? `${daily.on ? "on" : "off"}: what to look for, and what the last look found` : "none", daily ? daily.size : 0],
+      ["Replies in your email", inbox ? `${inbox.on ? "on" : "off"}: ${inbox.n || "no"} message${inbox.n === 1 ? "" : "s"} quoted on Today, and which ones were read` : "none", inbox ? inbox.size : 0],
       ["What Claude noticed", noticed?.items?.length ? `${noticed.items.length} on Today` : "nothing", noticed?.items?.length ? size(noticed) : 0],
       ["Theme", look ? "your pick" : "none picked", size(look)],
       ["Journal", (store?.journal || []).length ? `${store.journal.length} note${store.journal.length > 1 ? "s" : ""}` : "empty", size(store?.journal)],
@@ -297,7 +298,7 @@ window.CCPrivacy = (() => {
   function renderPanel(el, ctx) {
     if (!el) return;
     const p = prefs; const where = ctx.where();
-    const rows = inventory({ store: ctx.store(), chat: ctx.chat(), card: ctx.card(), work: ctx.work?.(), noticed: ctx.noticed?.(), look: ctx.look?.(), finds: ctx.finds?.(), daily: ctx.daily?.() });
+    const rows = inventory({ store: ctx.store(), chat: ctx.chat(), card: ctx.card(), work: ctx.work?.(), noticed: ctx.noticed?.(), look: ctx.look?.(), finds: ctx.finds?.(), daily: ctx.daily?.(), inbox: ctx.inbox?.() });
     const kept = rows.filter((r) => r.bytes);
     const always = Object.keys(ctx.allowAlways || {}).filter((k) => ctx.allowAlways[k]);
     const place = p.privateMode ? "Private mode is on: nothing you do here is saved, only this setting."
@@ -312,6 +313,7 @@ window.CCPrivacy = (() => {
   <li><b>Looking up a job:</b> a link or a title and company goes to web search and your connected job sites, never your history.</li>
   <li><b>Find jobs:</b> searches only the places you tick, when you press Find. Job sites (Indeed, Dice, ZipRecruiter) and web search get the job titles, places and employers it looks for, and the way of working and lowest pay you set, never your history. Email is read only if you tick it.</li>
   <li><b>Daily search:</b> off until you turn it on under Find jobs. It then runs once a day in your own Claude while this page is closed, with your job titles, place, pay and the jobs to skip, never your history. It reads job sites and the web, and saves what it finds here, with your data. Turn it off there, or with Delete everything.</li>
+  <li><b>Replies in your email:</b> off until you turn it on under Today. Then, when you open this page and at most every four hours, it searches Gmail or Outlook for the employers you applied to. The messages that name them go to Claude. One sentence from each reply is saved with your data, not the message.</li>
   <li><b>Files:</b> the PDF and Word readers load from public code libraries (cdnjs, jsDelivr) when you use them. Those services see that a page was opened, not what you typed.</li></ul>
   ${kept.length ? `<table class="pvt"><thead><tr><th scope="col">What's kept</th><th scope="col">Now</th><th scope="col" class="num">Size</th></tr></thead><tbody>
   ${kept.map((r) => `<tr><td>${esc(r.what)}</td><td>${esc(r.detail)}</td><td class="num">${r.bytes ? esc(kb(r.bytes)) : "–"}</td></tr>`).join("")}
