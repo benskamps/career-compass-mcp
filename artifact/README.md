@@ -21,6 +21,12 @@ when ticked, Gmail or Outlook. Proof in 3D (`src/proof.js`) loads `proof/` from 
 publish `dist/proof/` with `index.html`. The artifact must declare those connectors' read tools and
 `sample.webSearch`. Test: `artifact/test/find.e2e.cjs`.
 
+Set me up (`src/setup.js`) finds the person's résumés and builds their history from the ones they
+pick. It needs these read tools declared too: Indeed `get_resume`; ZipRecruiter `get_resume` and
+`get_profile`; Google Drive `search_files` and `read_file_content`; Gmail
+`download_gmail_attachment`; Microsoft 365 `sharepoint_search`. A job can be added from a link or a
+title and company (`lookUp` in `src/find.js`). Tests: `artifact/test/setup.test.cjs`, `setup.e2e.cjs`.
+
 What differs from the plugin: Ask has no web search (company research gives
 searches to run), no local repos, dashboard or file paths, mail and calendar
 only through the viewer's connected Gmail, Google Calendar or Microsoft 365,

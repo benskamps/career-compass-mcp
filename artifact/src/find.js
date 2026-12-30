@@ -59,7 +59,7 @@ const askJson = async (input, more = {}) => { const s = await claude(); return t
 const askWeb = async (input) => { const s = await claude(), signal = busy.signal; return turn(() => s(input, { webSearch: true, signal })); };
 const call = async (k, tool, input, ms = 240000) => {
   const m = A.mcp(), go = () => within(m.callTool(SOURCES[k].server, tool, input), ms); if (!m) throw { code: "server_not_connected" };
-  try { return await go(); } catch (e) { if (e?.code !== "server_unavailable") throw e; await new Promise((r) => setTimeout(r, 1500)); live(); return go(); } // one more try: these are often brief
+  try { return await go(); } catch (e) { if (e?.code !== "server_unavailable") throw e; await new Promise((r) => setTimeout(r, 1500)); if (busy?.signal.aborted) throw { code: "cancelled" }; return go(); } // one more try: these are often brief
 };
 function explain(e, who) {
   const c = e?.code;
@@ -79,7 +79,7 @@ async function check() {
   await A.ready(); const m = A.mcp(), s = await A.sample();
   try { web = !!(s && (await s.limits()).webSearch); } catch { web = false; }
   let list = []; connBad = false; if (m) { try { list = (await within(m.listTools(), 8000)).servers || []; } catch { connBad = true; } }
-  conn = Object.fromEntries(list.map((x) => [x.server, x.authStatus === "needs_reauth" ? "needs_reauth" : (x.tools || []).length ? "ok" : "down"])); if ($("#findForm")) readForm(); drawSources();
+  conn = Object.fromEntries(list.map((x) => [x.server, x.authStatus === "needs_reauth" ? "needs_reauth" : (x.tools || []).length ? "ok" : "down"])); if ($("#findForm")) readForm(); drawSources(); A.checked();
 }
 function sourceState(k) {
   if (k === "web") return { on: web, off: !web, note: web ? "" : "Web search isn't available in this view." };
@@ -230,6 +230,35 @@ End with only this JSON: {"open":"yes, closed or unknown","url":"","about":"what
   if (S.jobs[j.id]) put({ ...S.jobs[j.id], seen: hit.url, link: S.jobs[j.id].link || hit.url });
   return `${C.str(a.about, 700)}\nRequirements:\n${needs.map((n) => "- " + n).join("\n")}`;
 }
+// ─── One posting, from its link or its name ─────────────────────────────────
+/** An address without its tracking tags, so nothing about the person goes out with it and two copies compare equal. */
+function tidy(u) { try { const x = new URL(/^https?:/i.test(u) ? u : `https://${u}`); x.hash = ""; for (const k of [...x.searchParams.keys()]) if (/^(utm_|gh_src|src$|source$|ref|trk|tracking|from$|sid$|tk$|lever-|fbclid|gclid|mc_|eid$|li_|midToken|midSig|email)/i.test(k)) x.searchParams.delete(k); x.searchParams.sort(); return x; } catch { return null; } }
+const spot = (u) => { const x = tidy(u); return x ? x.host.replace(/^www\./, "") + x.pathname.replace(/\/$/, "") + x.search : ""; };
+/** A link alone, or a short line such as "Operations Manager at Tidewater", is something to look up. Anything longer is the posting. */
+const canLookUp = (t) => T.linkOnly(t) || (!/\n/.test(String(t).trim()) && String(t).trim().length <= 160 && / (at|@|with|for|-|–|,|\|) |, /i.test(String(t).trim()));
+/** Finds one posting on the web, then its full text on a connected job site. Throws with a plain message when it isn't there. */
+async function lookUp(given, signal) {
+  const raw = String(given).trim(), isLink = T.linkOnly(raw), at = isLink ? tidy(raw) : null, stop = () => { if (signal?.aborted) throw { code: "cancelled" }; };
+  const none = (why) => ({ message: `${why} Paste the posting's text instead.` });
+  if (isLink && !at) throw none("That link doesn't look right."); if (!conn) await connections(); stop(); const s = await claude();
+  let job = null;
+  if (web) {
+    const r = await s(`Search the web for this one job posting: ${isLink ? at.href : JSON.stringify(raw)}. ${isLink ? "Search for the address itself, and for the title and employer it seems to name. It has to be this same posting, not another job there." : "It has to be this title at this employer. Prefer the employer's own careers page, then boards that copy the whole posting."}
+End with only this JSON: {"title":"","company":"","location":"","pay":"","url":"","open":"yes, closed or unknown","about":"what the job involves, up to 120 words","needs":["each requirement the posting states, close to its own words, up to 15"]}. Use only what the search showed. If you didn't find this exact job, use empty values.`, { webSearch: true, signal }); stop();
+    const a = answer(r.text) || {}, src = (r.sources || []).find((x) => /^https:/.test(x.url) && spot(x.url) === spot(a.url)), id = isLink && (at.pathname.split("/").filter(Boolean).at(-1) || "");
+    const right = src && a.title && a.company && (isLink ? spot(src.url) === spot(at.href) || (/\d{5,}|[0-9a-f-]{20,}/i.test(id) && src.url.includes(id)) : [a.title, a.company].every((x) => C.flat(x).split(" ").filter((w) => w.length > 2).some((w) => ` ${C.flat(raw)} `.includes(` ${w} `))));
+    if (right) job = { title: C.str(a.title), company: C.str(a.company, 120), location: C.str(a.location, 100), pay: C.str(a.pay, 80), url: tidy(src.url).href, closed: a.open === "closed", about: C.str(a.about, 1200), needs: (Array.isArray(a.needs) ? a.needs : []).map((n) => C.str(n, 240)).filter(Boolean).slice(0, 15) };
+  }
+  const m = !job && !isLink && raw.match(/^(.{3,90}?)(?: at | @ | with | - | – | \| |, )(.{2,60})$/i), who = job || (m && { title: m[1].trim(), company: m[2].trim(), location: "", pay: "", url: "", needs: [] });
+  let full = "";
+  if (who) for (const k of ["indeed", "dice"]) {
+    if (full || conn?.[SOURCES[k].server] !== "ok") continue;
+    try { const hit = k === "dice" ? C.READ.Dice(await callJobs(k, `${who.title} ${who.company}`)).find((x) => C.key(x) === C.key(who)) : who; stop(); if (hit) full = await fetchPosting(hit, k); if (full.length < 300) full = ""; } catch (e) { stop(); if (e?.code === "cancelled") throw e; }
+  }
+  if (!full && (!job || job.needs.length < 3)) throw none(!web && !who ? "Web search isn't available in this view, so Claude can't look that up." : job ? `Claude found ${job.title} at ${job.company}, but not enough of what it asks for.` : isLink ? "Claude couldn't read that link." : "Claude couldn't find that job.");
+  const from = full ? "" : `\n\nClaude found this on the web at ${job.url}. It may leave some of the posting out.`;
+  return { title: who.title, company: who.company, url: job?.url || (isLink ? at.href : ""), closed: !!job?.closed, full: !!full, text: `${who.title}\n${who.company}${who.location ? `\n${who.location}` : ""}${who.pay ? `\n${who.pay}` : ""}\n\n${full || `${job.about}\nRequirements:\n${job.needs.map((n) => "- " + n).join("\n")}`}${from}` };
+}
 /** The full posting for one find. Dice gives one only for a job the person picked, so an unasked read skips it. */
 async function posting(id, picked) {
   const j = S.jobs[id]; if (!j) return ""; if (j.post) return j.post;
@@ -263,7 +292,7 @@ const closest = (keep) => { const j = keep.map((k) => S.jobs[k.id]).filter((x) =
 /** One look, start to finish. With `only`, just the place that failed last time, keeping what the others said. */
 async function look(only) {
   if (busy) return; if (!conn) { await connections(); if (busy) return; } readForm(); note = ""; noteResume = false;
-  if (!T.hasSaved() && C.resumeLines(resume).join(" ").length < 80) { formOpen = true; note = "Paste your résumé first, so Claude can tell which jobs fit."; noteResume = true; draw(); $("#fdResume")?.focus(); return; }
+  if (!T.hasSaved() && C.resumeLines(resume).join(" ").length < 80) { formOpen = true; note = "Claude needs your résumé first, to tell which jobs fit. Have Claude find it, paste it, or attach a file."; noteResume = true; draw(); $("#fdResume")?.focus(); return; }
   if (resume) A.pasted(resume);
   const on = only ? [only] : LOOK.filter(isOn), rows0 = only && log ? log.rows : {}; if (!on.length) { formOpen = true; note = "Tick at least one place for Claude to look."; sitesOpen = true; draw(); $("#fdSources input:not(:disabled)")?.focus(); return; }
   const mine = gen, ctl = (busy = new AbortController()); log = { rows: { ...rows0 }, read: [], note: "", left: [] }; fresh1 = new Set(); formOpen = false; draw(); A.news(); $("#findStop")?.focus({ preventScroll: true }); A.room("find"); let hits = 0;
@@ -367,7 +396,7 @@ const drawSources = () => { const el = $("#fdSources"), at = $("#fdPlacesNow"), 
 function formHTML() {
   const w = S.want, f = (id, label, v, hint, ph = "") => `<div><label class="f" for="${id}">${label}</label><input type="text" id="${id}" value="${esc(v)}" placeholder="${ph}"${hint ? ` aria-describedby="${id}H"` : ""}>${hint ? `<p class="muted small" id="${id}H">${hint}</p>` : ""}</div>`;
   return `<div id="findForm" class="findform" role="group" aria-label="What to look for"><div id="fdStuck">${stuckHTML()}</div>
-    ${T.hasSaved() ? "" : `<div><label class="f" for="fdResume">Your résumé</label><textarea id="fdResume" rows="6" placeholder="Paste your résumé, or attach a PDF or Word file. It's used for this visit and not saved.">${esc(resume)}</textarea><div id="findResumeErr" hidden></div>${note && noteResume ? `<p class="starthint" role="alert">${esc(note)}</p>` : ""}<div class="row"><button class="btn ghost small" data-f="attach">Attach a file</button></div></div>`}
+    ${T.hasSaved() ? "" : `<div><label class="f" for="fdResume">Your résumé</label><textarea id="fdResume" rows="6" placeholder="Paste your résumé, or attach a PDF or Word file. It's used for this visit and not saved.">${esc(resume)}</textarea><div id="findResumeErr" hidden></div>${note && noteResume ? `<p class="starthint" role="alert">${esc(note)}</p>` : ""}<div class="row"><a class="btn small" href="#setup" data-go="setup">Have Claude find it</a><button class="btn ghost small" data-f="attach">Attach a file</button></div></div>`}
     ${f("fdRoles", "Job titles", w.roles, "Up to 3, with commas. Leave it empty and Claude picks from your history.", "Operations Manager, Program Director")}
     <div class="g2">${f("fdWhere", "City or region", w.where, "", "Austin, TX")}<div><label class="f" for="fdCountry">Country</label><select id="fdCountry">${Object.entries(COUNTRIES).map(([k, n]) => `<option value="${k}"${w.country === k ? " selected" : ""}>${n}</option>`).join("")}</select></div></div>
     <div class="fchecks" role="group" aria-labelledby="fdModes"><p class="f" id="fdModes">Where you'd work</p>${["remote", "hybrid", "on-site"].map((m) => `<label><input type="checkbox" data-mode="${m}" ${w.modes.includes(m) ? "checked" : ""}> ${m[0].toUpperCase() + m.slice(1)}</label>`).join("")}</div>
@@ -408,7 +437,7 @@ function draw() {
     <div id="findReceipt">${receiptHTML()}</div>
     ${left ? `<div class="acts"><button class="btn ghost" data-f="weigh">Weigh ${count(left, "job")}</button></div>` : ""}
     ${good.length ? `<section class="finds" aria-label="Jobs found, best first">${good.filter((j) => j.hit).map(card).join("")}${lastHTML(jobs.length)}${good.filter((j) => !j.hit).map(card).join("")}</section>` : lastHTML(jobs.length)}
-    ${far.length ? `<details class="far" id="findFar"${farOpen ? " open" : ""}><summary>${count(far.length, "long shot")}</summary><section class="finds">${far.map(card).join("")}</section></details>` : ""}`;
+    ${far.length ? `<details class="far" id="findFar"${farOpen ?? !good.length ? " open" : ""}><summary>${count(far.length, "long shot")}</summary><section class="finds">${far.map(card).join("")}</section></details>` : ""}`;
   for (const id of opened) { const d = box.querySelector(`[data-find="${CSS.escape(id)}"] details`); if (d) d.open = true; }
   if (focus) { const el = box.querySelector(focus); el?.focus({ preventScroll: true }); if (at != null && el?.setSelectionRange) try { el.setSelectionRange(at, at); } catch { /* not a text box */ } }
 }
@@ -431,6 +460,8 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const stop = () => { busy?.abort(); };
 function enter() { if (!conn) connections(); A.sample().then((s) => { if (noClaude !== !s) { noClaude = !s; drawSources(); } }); if (!resume) resume = A.pasted(); draw(); }
 return {
+  hasMail: () => conn?.Gmail === "ok" || conn?.["Microsoft 365"] === "ok", canLookUp, lookUp, wrap, settings, explain, conn: () => conn, connBad: () => connBad, hasWeb: () => web,
+  ask: async (server, tool, input) => { const m = A.mcp(); if (!m) throw { code: "server_not_connected" }; return within(m.callTool(server, tool, input), 240000); },
   load, saved, newsHTML, draw, look, stop, enter, keep, pass, tag, all, get want() { return S.want; }, get busy() { return !!busy; }, get log() { return log; }, get resume() { return resume; }, isOn, LOOK, connections,
   setResume(t) { resume = t; if ($("#fdResume")) $("#fdResume").value = t; }, size: () => (S.keep ? Object.keys(S.jobs).length : 0), kept: () => S.keep,
   forget() { gen++; busy?.abort(); busy = null; S = fresh(); resume = ""; log = null; note = ""; formOpen = null; asked = false; draw(); A.news(); },

@@ -61,7 +61,7 @@
 <header>
   <p class="eyebrow">Career Compass MCP</p>
   <h1>Privacy Policy</h1>
-  <p class="meta">Last updated 2026-12-29 · applies to the <code>career-compass-mcp</code> MCP server, its bundled local dashboard, and the Career Compass plugin&#39;s skills in every Claude app, and the Career Compass app page, all versions.</p>
+  <p class="meta">Last updated 2026-12-30 · applies to the <code>career-compass-mcp</code> MCP server, its bundled local dashboard, and the Career Compass plugin&#39;s skills in every Claude app, and the Career Compass app page, all versions.</p>
 </header>
 
 <div class="lede">
@@ -182,6 +182,14 @@ once a day and only when something changed. You can turn that off on the Today p
 <li>if you have connected Gmail, Google Calendar or Microsoft 365 in Claude and allow the page
 to use them, it searches and reads messages and events to find replies and interviews. It
 does not send mail or change your calendar;</li>
+<li>if you use Set me up, it looks for your résumé only in the places you tick, and only when you
+press Find my résumé: your profile on Indeed or ZipRecruiter, files you own in Google Drive and
+files you can open in OneDrive that are named résumé or CV, and résumés attached to mail you sent. Mail and OneDrive
+start unticked. The text goes to Claude to tell whose it is and to copy it into your history,
+and it is saved only when you press Build my file;</li>
+<li>if you give it a link, or a job title and company, to look up, that goes to Claude&#39;s web search
+and the job sites you have connected, without the link&#39;s tracking tags and never with your
+history;</li>
 <li>if you use Find jobs, it searches only the places you tick, and only when you press Find. The
 job sites you have connected in Claude (Indeed, Dice, ZipRecruiter) and Claude&#39;s web search
 get the job titles, places, employers and filters being searched for, never your history.
@@ -193,8 +201,7 @@ owner sees none of it;</li>
 <li>the app keeps no usage counts or telemetry of any kind;</li>
 <li>besides Claude, when you attach or download a file the page loads PDF and Word libraries
 from public CDNs (cdnjs and jsDelivr). Its fonts are part of the page. Those
-sites see an ordinary file request from your browser, not your data. The app has no web
-search.</li>
+sites see an ordinary file request from your browser, not your data.</li>
 </ul>
 <h2 id="untrusted-text">Untrusted text</h2>
 <p>Job postings, emails, and documents you paste in are third-party content. Career Compass

@@ -383,6 +383,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 }
 /* Find jobs: results first */
 .lead:has(~#findBody .finds)>p{display:none}
+.svcs{max-width:760px;margin:28px 0}.svcs h2{font-size:24px;margin:0 0 6px}.svcs h3{font-size:16px;font-weight:600;letter-spacing:0;margin:20px 0 2px}.svcs>ul{list-style:none;margin:0;padding:0}.svcs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 18px;align-items:center;border-bottom:1px solid var(--rule)}.svcs li>a{min-height:44px;display:inline-flex;align-items:center}.svcs li>.svcok{font-size:15px;font-weight:600}.svcs .fsrc>i{width:20px}.svcs .fsrc.plain{grid-template-columns:minmax(0,1fr)}.svcs input{accent-color:var(--ink)}.svcwho{display:block;overflow-wrap:anywhere}.svcs .acts{display:flex;gap:10px 20px;flex-wrap:wrap;align-items:center;margin-top:16px}.svcs .acts a{min-height:44px;display:inline-flex;align-items:center}.svcmore{max-width:760px}.svcmore>summary{cursor:pointer;min-height:44px;padding:10px 0;line-height:24px;font-weight:600}.starter .svcmore{margin-top:10px}#v-setup .receipt{max-width:760px}
 .receipt.done{background:none;padding:0;margin:14px 0 18px;gap:4px}
 .receipt.done li.one{display:block}
 .find.hit{background:var(--sunk);border:0;border-radius:12px;padding:clamp(18px,3vw,30px);margin-bottom:22px}
@@ -460,24 +461,24 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 </section>
 
 <section class="view page" id="v-new">
-  <section class="lead"><h1 tabindex="-1">Paste the job.</h1><p>Claude takes the company and title from it, and checks it against your history.</p></section>
+  <section class="lead"><h1 tabindex="-1">Which job?</h1><p>Give Claude a link, or a title and company. It finds the posting and checks it against your history.</p></section>
   <div class="onebox">
       <div class="paste" id="sheetPosting">
-        <label class="f" for="postingText">The posting</label>
-        <textarea id="postingText" rows="8" placeholder="Paste the full job posting. A link alone won't work here, so copy the posting's text."></textarea>
+        <label class="f" for="postingText">The job</label>
+        <textarea id="postingText" rows="4" placeholder="https://… or Operations Manager at Tidewater Boats. You can also paste the whole posting."></textarea>
         <div class="row"><button class="btn ghost small" data-attach="posting">Attach a file</button><span id="postingFiles"></span></div>
         <div id="postingErr" class="fileerr" hidden></div>
       </div>
       <div class="paste" id="sheetResume">
         <label class="f" for="resumeText">Your résumé</label>
         <textarea id="resumeText" rows="5" placeholder="Paste your résumé or LinkedIn experience here, or attach a PDF or Word file."></textarea>
-        <div class="row"><button class="btn ghost small" data-attach="resume">Attach a file</button><span class="muted small">PDF, Word, text or a screenshot</span><span id="resumeFiles"></span></div>
+        <div class="row"><a class="btn small" id="findCv" href="#setup" data-go="setup">Have Claude find it</a><button class="btn ghost small" data-attach="resume">Attach a file</button><span class="muted small">PDF, Word, text or a screenshot</span><span id="resumeFiles"></span></div>
         <div id="resumeErr" class="fileerr" hidden></div>
       </div>
       <p class="muted" id="resumeSaved" hidden><span id="resumeWho"></span> <button class="link" id="otherCv">Use a different résumé</button></p>
     <p class="starthint" id="startHint" role="status"></p>
     <div class="acts"><button class="btn" id="checkFit">Check my fit</button><button class="btn ghost" id="compareBtn">Compare 2 to 5 postings</button><button class="link" id="sampleBtn" aria-expanded="false" aria-controls="sampleFit">See an example</button></div>
-    <p class="muted small">What you paste goes only to Claude, to answer you. Nothing is saved until you keep the job.</p>
+    <p class="muted small">A link or a job title is looked up with web search and your connected job sites. Everything else goes only to Claude. Nothing is saved until you keep the job.</p>
   </div>
   <section class="field fit" id="sampleFit" aria-label="Example" hidden></section>
   <div class="justtrack"><p class="muted">Don't have one yet?</p><a class="link" href="#find" data-go="find">Have Claude find jobs</a></div>
@@ -508,6 +509,16 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
   <div id="findBody"></div>
 </section>
 
+<section class="view page" id="v-setup">
+  <section class="lead"><h1 tabindex="-1" id="setupH">Let Claude find your résumé.</h1><p id="setupLead">Connect what you already use. Claude looks there, you say which one is yours, and it builds your file. Then it can go and find jobs.</p></section>
+  <div id="setupBody"></div>
+  <details id="setupSelf" class="svcmore"><summary>Add it yourself</summary>
+    <p class="muted">From LinkedIn: open your profile, choose More, then Save to PDF, and attach that file here.</p>
+    <div class="acts"><button class="btn ghost" data-attach="setupResume">Attach a file</button></div><div id="setupResumeErr" hidden></div>
+    <label class="f" for="setupResumeText">Or paste it</label><textarea id="setupResumeText" rows="5"></textarea><p class="starthint" id="setupHint" role="alert"></p>
+    <div class="acts"><button class="btn" id="setupKeep">Build my file</button></div></details>
+</section>
+
 <section class="view page" id="v-proof">
   <a class="crumb" href="#jobs" data-go="jobs"><span aria-hidden="true">←</span> All jobs</a>
   <div class="pagehead"><h1 tabindex="-1">Proof in 3D</h1></div>
@@ -519,9 +530,10 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
   <div class="pagehead"><div><h1 tabindex="-1">You</h1><p class="muted">Everything Claude writes comes from here, or from what you tell it.</p></div></div>
   <nav class="jump" id="youJump" aria-label="On this page"><button class="link" data-jump="hist">History</button><button class="link" data-jump="cardView">Your card</button><button class="link" data-jump="themes">Theme</button><button class="link" data-jump="dataBox">Privacy and data</button></nav>
   <div id="youMsg"></div>
-  <div class="starter" id="youAdd" hidden><h2>Start with your résumé</h2><p>Claude copies it in, word for word. After that, every fit check, search and résumé starts from it, and you never paste it again.</p>
+  <div class="starter" id="youAdd" hidden><h2>Start with your résumé</h2><p>Claude can find it on your job sites, in Google Drive or in your mail, and copy it in word for word. After that, every fit check, search and résumé starts from it.</p>
+    <div class="acts"><a class="btn go" href="#setup" data-go="setup">Have Claude find it</a></div><details class="svcmore"><summary>Add it yourself</summary>
     <label class="f" for="youResumeText">Your résumé</label><textarea id="youResumeText" rows="5" placeholder="Paste your résumé or LinkedIn experience here, or attach a PDF or Word file."></textarea><div id="youResumeErr" hidden></div>
-    <div class="acts"><button class="btn" id="youKeep">Remember my résumé</button><button class="btn ghost" data-attach="youResume">Attach a file</button></div><p class="starthint" id="youHint" role="alert"></p></div>
+    <div class="acts"><button class="btn" id="youKeep">Remember my résumé</button><button class="btn ghost" data-attach="youResume">Attach a file</button></div><p class="starthint" id="youHint" role="alert"></p></details></div>
   <div class="hist"><div class="hist" id="hist"></div><div id="cardView"></div></div>
   <div class="alsohere"><h3>From your history</h3><ul><li><button data-act="linkedin"><b>LinkedIn headline</b><span>A headline and About from your real work</span></button></li><li><button data-act="feedback"><b>Report a problem</b><span>With your details taken out. You choose whether to send it</span></button></li></ul></div>
   <fieldset class="themes" id="themes"><legend><h2>Theme</h2></legend><p class="muted">Same jobs, same tools. Pick the one you like to look at.</p><div class="themeset">
