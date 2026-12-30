@@ -923,7 +923,7 @@ async function keepResume(resume, id = cur.id) {
     m.undo = () => { put(before); persist(); state.memo = null; renderAllData(); };
     m.done = [COUNTED(career.experience.length, "job"), COUNTED(career.experience.reduce((n, j) => n + j.achievements.length, 0), "line"), career.skills && COUNTED(career.skills.length, "skill")].filter(Boolean).join(", ").toLowerCase(); m.left = left;
     persist(); announce("Your résumé is remembered.");
-  } catch (e) { if (gen !== state.gen || state.memo !== m) return; m.err = tools.quiet(e) ? "" : id === "setup" ? tools.errCopy(e)[0] : tools.errCopy(e).join(" ") || "Try again."; if (!m.err) state.memo = null; }
+  } catch (e) { if (gen !== state.gen || state.memo !== m) return; m.err = tools.quiet(e) ? "" : id === "setup" && e?.code !== "no_jobs" ? tools.errCopy(e)[0] : tools.errCopy(e).join(" ") || "Try again."; m.final = e?.code === "no_jobs"; if (!m.err) state.memo = null; }
   m.busy = false; m.ctl = null; if (gen === state.gen) renderAllData();
 }
 function drawMemo() {
@@ -933,7 +933,7 @@ function drawMemo() {
 }
 function memoHTML(m) {
   return !m ? "" : m.offer ? `<div class="memo"><p><b>Remember your résumé too?</b> You never paste it again, and Find jobs uses it.</p><button class="btn ghost small" data-memo="again">Remember it</button><button class="link" data-memo="no">Not now</button></div>` : m.busy ? `<div class="memo" role="status"><p>Copying your résumé${Array.isArray(m.resume) && m.resume.length > 1 ? "s" : ""} into your history…</p></div>`
-    : m.err ? `<div class="memo"><p><b>Your ${m.id === "setup" ? "history didn't get built" : "résumé didn't get remembered"}.</b> ${esc(m.err)}</p><button class="btn ghost small" data-memo="again">Try again</button></div>`
+    : m.err ? `<div class="memo"><p><b>Your ${m.id === "setup" ? "history didn't get built" : "résumé didn't get remembered"}.</b> ${esc(m.err)}</p>${m.final ? "" : `<button class="btn ghost small" data-memo="again">Try again</button>`}</div>`
     : `<div class="memo"><p><b>Your résumé is remembered${PV.get().privateMode ? " until you close this page" : ""}.</b> Copied ${esc(m.done)}, word for word.${m.left ? ` ${m.left === 1 ? "One thing" : m.left + " things"} didn't match your résumé exactly, so ${m.left === 1 ? "it was" : "they were"} left out.` : ""}</p>${m.id === "you" ? `<a href="#find" data-go="find">Find jobs that fit it</a>` : `<a href="#you" data-go="you">Look it over</a>`}<button class="link" data-memo="undo">Forget it</button></div>`;
 }
 for (const box of ["#jobMsg", "#youMsg", "#findMsg", "#setupBody"]) $(box).addEventListener("click", (e) => { const k = e.target.closest("[data-memo]")?.dataset.memo, m = state.memo; if (k === "again") { state.memo = null; keepResume(m.resume, m.id); } if (k === "no") { dropMemo(); drawMemo(); $("#drTitle")?.focus({ preventScroll: true }); } if (k === "undo") { m.undo(); (box === "#setupBody" ? $("#setupH") : box === "#youMsg" ? $("#v-you h1") : box === "#findMsg" ? $("#findH") : $("#drTitle"))?.focus({ preventScroll: true }); } });

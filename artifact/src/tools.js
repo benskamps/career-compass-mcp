@@ -54,6 +54,7 @@ function errCopy(e) {
   if (c === "prompt_too_large") return ["That's more text than Claude can take at once.", "Paste less: the posting's requirements and your résumé are enough."];
   if (c === "refused" || c === "empty_completion") return ["Claude didn't answer that one.", "Change what you wrote a little and try again."];
   if (c === "invalid_json") return ["Claude's answer came back in a shape this page couldn't read.", "Try again. It usually works the second time."];
+  if (c === "no_jobs") return ["Claude found no jobs in that, so it doesn't look like a résumé.", "Add another one."];
   if (c === "session_expired") return ["Your claude.ai sign-in has expired.", "Sign in again, then reload this page."];
   return ["Something went wrong asking Claude" + (typeof c === "string" ? ` (${c})` : "") + ".", "Try again. What you typed is still here."];
 }
@@ -259,7 +260,8 @@ async function runNotices(f, today, no, signal) {
 }
 /** A pasted résumé as saved history, copied and checked line by line. */
 async function runHistory(resume, signal) {
-  const src = clipBytes(resume, 120000), r = insight.readHistory(await askJSON(await claude(), insight.historyPrompt(fence(src)), signal), src);
+  const src = clipBytes(resume, 120000), a = await askJSON(await claude(), insight.historyPrompt(fence(src)), signal), r = insight.readHistory(a, src);
+  if (!r && Array.isArray(a?.jobs) && !a.jobs.length) throw { code: "no_jobs" }; // asking again won't change what the file is
   if (!r) throw { code: "invalid_json" };
   return r;
 }

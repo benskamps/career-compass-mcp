@@ -367,7 +367,7 @@ function card(j) {
     <p class="muted small">From ${esc(from || "your search")}${j.posted ? `, posted ${esc(day(j.posted))}` : ""}</p></article>`;
 }
 const SETUP = ["needs_reauth", "server_not_connected", "server_not_found", "selection_required"];
-const settings = (t) => `<a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">${t}</a>`;
+const settings = (t) => `<a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer"><span>${t}</span></a>`;
 function receiptHTML() {
   if (!log) return "";
   const rows = Object.entries(log.rows), row = ([k, v]) => `<li${log.done ? "" : ` class="${v.state}"`}><span>${v.state === "busy" && !log.done ? `<i class="spin" aria-hidden="true"></i>` : ""}${SOURCES[k].name}</span><span class="${v.state === "bad" ? "" : "muted"}">${esc(v.text)}${v.state === "bad" && log.done ? ` ${SETUP.includes(v.code) ? settings("Open settings") : ""} <button class="link" data-f="retry" data-k="${k}" aria-label="Try ${SOURCES[k].name} again">Try again</button>` : ""}</span></li>`;
