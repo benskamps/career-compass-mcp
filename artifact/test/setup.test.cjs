@@ -11,7 +11,8 @@ t("gmail: only the résumé attachments", () => assert.deepEqual(P.READ.gmail(T(
 t("outlook attachments by address", () => assert.equal(P.READ.outlook(T({ attachments: [{ name: "Pat CV.docx", uri: "mail:///messages/1/attachments/2" }, { name: "x.png", uri: "mail:///messages/1/attachments/3" }] })).length, 1));
 t("a profile with no text of its own", () => assert.match(P.profileText(T({ profile: { id: 9, name: "Pat Doe", work_history: [{ title: "Ferry Supervisor", company: "Gullwing Lines" }] } })), /Pat Doe\nFerry Supervisor, Gullwing Lines/));
 t("whose it is", () => {
-  const f = [{ id: 1, name: "Sam Roe", text: "" }, { id: 2, name: "Pat Doe" }, { id: 3, name: "Pat Q. Doe" }, { id: 4, name: "PAT DOE" }]; assert.equal(P.owner(f), "pat doe"); assert.deepEqual([...P.pickFirst(f)], [2, 3]);
+  const f = [{ id: 1, name: "Sam Roe", text: "" }, { id: 2, name: "Pat Doe" }, { id: 3, name: "Pat Q. Doe" }, { id: 4, name: "PAT DOE" }]; assert.equal(P.owner(f), ""); assert(P.split(f)); assert.equal(P.pickFirst(f).size, 0); // most files is not proof of whose they are
+  assert(!P.split(f.slice(1))); assert.deepEqual([...P.pickFirst(f.slice(1))], [2, 3]);
   assert.deepEqual([...P.pickFirst([{ id: 1, name: "Sam Roe" }, { id: 2, name: "Sam Roe" }, { id: 3, name: "Pat Doe", own: true, thin: true }, { id: 4, name: "Pat Doe" }])], [4]);
   assert.equal(P.pickFirst([{ id: 1, name: "" }]).size, 0);
 });

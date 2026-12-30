@@ -923,7 +923,7 @@ async function keepResume(resume, id = cur.id) {
     m.undo = () => { put(before); persist(); state.memo = null; renderAllData(); };
     m.done = [COUNTED(career.experience.length, "job"), COUNTED(career.experience.reduce((n, j) => n + j.achievements.length, 0), "line"), career.skills && COUNTED(career.skills.length, "skill")].filter(Boolean).join(", ").toLowerCase(); m.left = left;
     persist(); announce("Your résumé is remembered.");
-  } catch (e) { if (gen !== state.gen || state.memo !== m) return; m.err = tools.quiet(e) ? "" : tools.errCopy(e).join(" ") || "Try again."; if (!m.err) state.memo = null; }
+  } catch (e) { if (gen !== state.gen || state.memo !== m) return; m.err = tools.quiet(e) ? "" : id === "setup" ? tools.errCopy(e)[0] : tools.errCopy(e).join(" ") || "Try again."; if (!m.err) state.memo = null; }
   m.busy = false; m.ctl = null; if (gen === state.gen) renderAllData();
 }
 function drawMemo() {
@@ -933,7 +933,7 @@ function drawMemo() {
 }
 function memoHTML(m) {
   return !m ? "" : m.offer ? `<div class="memo"><p><b>Remember your résumé too?</b> You never paste it again, and Find jobs uses it.</p><button class="btn ghost small" data-memo="again">Remember it</button><button class="link" data-memo="no">Not now</button></div>` : m.busy ? `<div class="memo" role="status"><p>Copying your résumé${Array.isArray(m.resume) && m.resume.length > 1 ? "s" : ""} into your history…</p></div>`
-    : m.err ? `<div class="memo"><p><b>Your résumé didn't get remembered.</b> ${esc(m.err)}</p><button class="btn ghost small" data-memo="again">Try again</button></div>`
+    : m.err ? `<div class="memo"><p><b>Your ${m.id === "setup" ? "history didn't get built" : "résumé didn't get remembered"}.</b> ${esc(m.err)}</p><button class="btn ghost small" data-memo="again">Try again</button></div>`
     : `<div class="memo"><p><b>Your résumé is remembered${PV.get().privateMode ? " until you close this page" : ""}.</b> Copied ${esc(m.done)}, word for word.${m.left ? ` ${m.left === 1 ? "One thing" : m.left + " things"} didn't match your résumé exactly, so ${m.left === 1 ? "it was" : "they were"} left out.` : ""}</p>${m.id === "you" ? `<a href="#find" data-go="find">Find jobs that fit it</a>` : `<a href="#you" data-go="you">Look it over</a>`}<button class="link" data-memo="undo">Forget it</button></div>`;
 }
 for (const box of ["#jobMsg", "#youMsg", "#findMsg", "#setupBody"]) $(box).addEventListener("click", (e) => { const k = e.target.closest("[data-memo]")?.dataset.memo, m = state.memo; if (k === "again") { state.memo = null; keepResume(m.resume, m.id); } if (k === "no") { dropMemo(); drawMemo(); $("#drTitle")?.focus({ preventScroll: true }); } if (k === "undo") { m.undo(); (box === "#setupBody" ? $("#setupH") : box === "#youMsg" ? $("#v-you h1") : box === "#findMsg" ? $("#findH") : $("#drTitle"))?.focus({ preventScroll: true }); } });
@@ -968,6 +968,7 @@ function renderStartFiles() {
 }
 let fileTarget = "chat";
 async function takeFiles(list, target) {
+  const cvs = [];
   for (const f of list) {
     try {
       if (target === "import") { const t = await f.text(); importData(t); return; }
@@ -976,14 +977,17 @@ async function takeFiles(list, target) {
       if (["ivResume", "youResume", "setupResume", "findResume"].includes(target) && r.kind !== "text" && target !== "ivResume") throw new FileProblem(`${f.name} is a picture, and this needs text.`, "Attach a PDF or Word file, or paste the text.");
       if (target === "ivResume" && r.kind !== "text") throw new FileProblem(`${f.name} is a picture, and the practice interview needs text.`, "Attach a PDF or Word file, or paste the text.");
       if (target === "ivResume") $("#ivResumeText").value = r.text;
-      else if (["youResume", "setupResume"].includes(target)) $(`#${target}Text`).value = r.text;
+      else if (target === "setupResume") cvs.push(r.text);
+      else if (target === "youResume") $("#youResumeText").value = r.text;
       else if (target === "findResume") find.setResume(r.text);
       else if (target === "chat") { state.pending.push(r); renderComposerTop(); }
       else if (r.kind === "text" && !$(`#${target}Text`).value.trim()) { $(`#${target}Text`).value = r.text; }
       else { state.files[target].push(r); renderStartFiles(); }
       hint("");
-    } catch (e) { hint(""); $("#toast") && ($("#toast").hidden = true); fileError(target, e); }
+    } catch (e) { hint(""); $("#toast") && ($("#toast").hidden = true); fileError(target, e); if (target === "setupResume") { $("#setupSelf").open = true; $("#setupResumeErr").scrollIntoView({ block: "center" }); } }
   }
+  if (!cvs.length) return; const good = cvs.filter((t) => t.trim().length >= 80); $("#setupHint").textContent = good.length ? "" : "That file has almost no text in it. Attach another, or paste your résumé.";
+  if (good.length) setup.keep(good.slice(0, 3)); else { $("#setupSelf").open = true; $("#setupResumeText").focus(); }
 }
 
 // ─── Views ──────────────────────────────────────────────────────────────────
@@ -1909,7 +1913,7 @@ setup = window.CCSetup({
   $, esc, announce, fmtDate, here: () => cur.view === "setup", isPrivate: () => PV.get().privateMode,
   sample: async () => (cap.sample ||= await withTimeout(samplePromise, 20000).catch(() => null)),
   fileText: async (bytes, name, type) => { const r = await readFile(new File([bytes], name, { type })); return r.kind === "text" ? r.text : ""; },
-  remember: (texts) => { if (state.memo && !state.memo.busy) dropMemo(); return keepResume(texts, "setup"); }, memo: () => (state.memo?.id === "setup" ? state.memo : null), memoHTML,
+  remember: (texts) => { if (state.memo && !state.memo.busy) dropMemo(); return keepResume(texts, "setup"); }, memo: () => (state.memo?.id === "setup" ? state.memo : null), memoHTML, attach: () => { fileTarget = "setupResume"; $("#fileIn").click(); },
   hasPosting: () => !!$("#postingText").value.trim() || !!state.files.posting.length, back: () => { go("new"); checkNew(); }, findJobs: () => { go("find"); find.look(); },
 }, tools, find);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cur.view === "setup" && !setup.busy() && setup.waiting()) find.connections(); });
@@ -1929,7 +1933,7 @@ $("#otherCv").onclick = () => { const b = $("#sheetResume"); b.dataset.open = "1
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b?.dataset.act === "live") startFit(true); else if (b) pickAction(b.dataset.act); });
 $("#checkFit").onclick = checkNew;
 $("#youKeep").onclick = () => { const t = $("#youResumeText").value.trim(), short = t.length < 80; $("#youHint").textContent = short ? "Paste your résumé first, or attach a file." : ""; if (short) return $("#youResumeText").focus(); keepResume(t, "you"); };
-$("#setupKeep").onclick = () => { const t = $("#setupResumeText").value.trim(), short = t.length < 80; $("#setupHint").textContent = short ? "Paste your résumé first, or attach a file." : ""; if (short) return $("#setupResumeText").focus(); if (state.memo && !state.memo.busy) dropMemo(); keepResume(t, "setup").then(() => { if (tools.hasSaved()) $("#setupDone")?.focus(); }); setup.draw(); };
+$("#setupKeep").onclick = () => { const t = $("#setupResumeText").value.trim(), short = t.length < 80; $("#setupHint").textContent = short ? "Paste your résumé first, or attach a file." : ""; if (short) return $("#setupResumeText").focus(); setup.keep([t]); };
 $("#ofWeigh").onclick = () => ready("", "Help me weigh this offer:\n\n" + [$("#ofCompany").value.trim(), $("#ofOffer").value.trim()].filter(Boolean).join("\n"));
 $("#compareBtn").onclick = () => compareBox();
 // "See an example" shows the built-in sample with no Claude call, so it works signed out,

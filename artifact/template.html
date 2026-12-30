@@ -52,7 +52,7 @@ section.view{display:none}section.view.on{display:block}
 .btn.rust{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--ink)}
 .btn.small{min-height:36px;padding:6px 12px;font-size:14px}
-.btn:disabled{opacity:.5;cursor:default}
+.btn:disabled,.btn[aria-disabled=true]{opacity:.5;cursor:default}
 .link{border:0;background:none;color:var(--rustink);text-decoration:underline;padding:8px 2px;min-height:44px;font-weight:600}
 textarea,input[type=text],input[type=date],select{width:100%;background:var(--paper);border:1.5px solid light-dark(#7b808a,#7b808a);border-radius:6px;padding:10px 12px;font-size:16px}
 textarea{resize:vertical;line-height:1.45}
@@ -266,7 +266,7 @@ header.top .btn[aria-current]{background:var(--sunk);color:var(--ink);border-col
 /* Find jobs, and Proof in 3D */
 .findform{display:grid;gap:18px;max-width:720px;margin-top:26px}.findform>div>label.f,.findform .g2 label.f{margin-top:0}.findform .g2{gap:18px}.findform p{margin:4px 0 0}
 .fchecks{display:flex;flex-wrap:wrap;gap:0 26px}.fchecks>p,.fchecks>div{flex:1 1 100%}.findform .fchecks>p{margin:0;font-weight:600;font-size:14px}.fchecks>label{display:inline-flex;gap:8px;align-items:center;min-height:44px}
-.fsrc{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;padding:9px 0;min-height:44px}.fsrc input{width:20px;height:20px;margin:2px 0 0}.fsrc:has(input:disabled){opacity:.75}.findform .fadd{margin:-6px 0 6px 32px}.findform .fmore{margin:8px 0 0;max-width:60ch}.fmore a,.fadd a{display:inline-block;padding:4px 0}#fdMore>summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}#fdMore>.findform{margin-top:8px}.findform .row{margin-top:10px}
+.fsrc{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;padding:9px 0;min-height:44px}.fsrc input{width:20px;height:20px;margin:2px 0 0}.fsrc:has(input:disabled){opacity:.75}.findform .fadd{margin:-6px 0 6px 32px}.findform .fmore{margin:8px 0 0;max-width:60ch}.fmore a,.fadd a{display:inline-block;padding:4px 0}#fdMore>summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}#fdMore>.findform{margin-top:8px}.findform .row{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px 14px}
 .pvwhen{margin:10px 0;padding-left:20px;display:grid;gap:6px;max-width:70ch}.starter{max-width:640px;margin-top:20px}.starter h2{margin:0 0 8px;font-size:22px}.starter p{margin:0;max-width:60ch}.starter label.f{margin-top:18px}.starter .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}#hist:empty{display:none}
 #findBody .acts,#shopBody .acts,.stronger .acts{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}#findBody .acts a{display:inline-flex;align-items:center;min-height:44px}
 .fsum{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;align-items:center;margin-top:18px}.fsum p{margin:0;max-width:60ch}
@@ -383,7 +383,7 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 }
 /* Find jobs: results first */
 .lead:has(~#findBody .finds)>p{display:none}
-.svcs{max-width:760px;margin:28px 0}.svcs h2{font-size:24px;margin:0 0 6px}.svcs h3{font-size:16px;font-weight:600;letter-spacing:0;margin:20px 0 2px}.svcs>ul{list-style:none;margin:0;padding:0}.svcs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 18px;align-items:center;border-bottom:1px solid var(--rule)}.svcs li>a{min-height:44px;display:inline-flex;align-items:center}.svcs li>.svcok{font-size:15px;font-weight:600}.svcs .fsrc>i{width:20px}.svcs .fsrc.plain{grid-template-columns:minmax(0,1fr)}.svcs input{accent-color:var(--ink)}.svcwho{display:block;overflow-wrap:anywhere}.svcs .acts{display:flex;gap:10px 20px;flex-wrap:wrap;align-items:center;margin-top:16px}.svcs .acts a{min-height:44px;display:inline-flex;align-items:center}.svcmore{max-width:760px}.svcmore>summary{cursor:pointer;min-height:44px;padding:10px 0;line-height:24px;font-weight:600}.starter .svcmore{margin-top:10px}#v-setup .receipt{max-width:760px}
+.svcs{max-width:760px;margin:28px 0}.svcs h2{font-size:24px;margin:0 0 6px}.svcs h3{font-size:16px;font-weight:600;letter-spacing:0;margin:20px 0 2px}.svcs>ul{list-style:none;margin:0;padding:0}.svcs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 18px;align-items:center;border-bottom:1px solid var(--rule)}.svcs li>a{min-height:44px;display:inline-flex;align-items:center}.svcs li>.svcok{font-size:15px;font-weight:600}#setupBody>.acts{margin-top:18px}#setupBody>.svcs:first-child{margin-top:16px}#setupBody .tnotice .acts{margin-top:10px}.svcs h2.svcname{font-size:18px;margin:18px 0 0}.svcs .fsrc.plain{grid-template-columns:minmax(0,1fr)}.svcs input{accent-color:var(--ink)}.svcwho{display:block;overflow-wrap:anywhere}.svcs .acts{display:flex;gap:10px 20px;flex-wrap:wrap;align-items:center;margin-top:16px}.svcs .acts a{min-height:44px;display:inline-flex;align-items:center}.svcmore{max-width:760px}.svcmore>summary{cursor:pointer;min-height:44px;padding:10px 0;line-height:24px;font-weight:600}.starter .svcmore{margin-top:10px}#v-setup .receipt{max-width:760px}
 .receipt.done{background:none;padding:0;margin:14px 0 18px;gap:4px}
 .receipt.done li.one{display:block}
 .find.hit{background:var(--sunk);border:0;border-radius:12px;padding:clamp(18px,3vw,30px);margin-bottom:22px}
@@ -510,13 +510,13 @@ section.view.page{display:none}section.view.page.on{display:block}main:focus,h1:
 </section>
 
 <section class="view page" id="v-setup">
-  <section class="lead"><h1 tabindex="-1" id="setupH">Let Claude find your résumé.</h1><p id="setupLead">Connect what you already use. Claude looks there, you say which one is yours, and it builds your file. Then it can go and find jobs.</p></section>
+  <section class="lead"><h1 tabindex="-1" id="setupH">Let Claude find your résumé.</h1><p id="setupLead">Claude looks where you say. You pick which is yours.</p></section>
   <div id="setupBody"></div>
   <details id="setupSelf" class="svcmore"><summary>Add it yourself</summary>
     <p class="muted">From LinkedIn: open your profile, choose More, then Save to PDF, and attach that file here.</p>
     <div class="acts"><button class="btn ghost" data-attach="setupResume">Attach a file</button></div><div id="setupResumeErr" hidden></div>
     <label class="f" for="setupResumeText">Or paste it</label><textarea id="setupResumeText" rows="5"></textarea><p class="starthint" id="setupHint" role="alert"></p>
-    <div class="acts"><button class="btn" id="setupKeep">Build my file</button></div></details>
+    <div class="acts"><button class="btn" id="setupKeep">Build my history</button></div></details>
 </section>
 
 <section class="view page" id="v-proof">

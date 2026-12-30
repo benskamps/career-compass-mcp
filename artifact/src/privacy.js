@@ -307,7 +307,7 @@ window.CCPrivacy = (() => {
   <p class="small">${esc(place)} Career Compass has no telemetry. Your text goes only to Claude, when you ask something.</p>
   <ul class="small pvwhen"><li><b>Today:</b> Claude also looks across the jobs you saved, at most once a day, unless you turn that off there.</li>
   <li><b>Ask:</b> your mail or calendar is searched only after you press Allow on each search.</li>
-  <li><b>Set me up:</b> when you press Find my résumé, reads your profile on the job sites you've connected and your own files named résumé or CV, only in the places ticked. Mail is read only if you tick it. What it finds goes to Claude, and is saved only when you press Build my file.</li>
+  <li><b>Set me up:</b> when you press Find my résumé, reads your profile on the job sites you've connected and your own files named résumé or CV, only in the places ticked. Mail is read only if you tick it. What it finds goes to Claude, and is saved only when you press Build my history.</li>
   <li><b>Looking up a job:</b> a link or a title and company goes to web search and your connected job sites, never your history.</li>
   <li><b>Find jobs:</b> searches only the places you tick, when you press Find. Job sites (Indeed, Dice, ZipRecruiter) and web search get the job titles, places and employers it looks for, never your history. Email is read only if you tick it.</li>
   <li><b>Files:</b> the PDF and Word readers load from public code libraries (cdnjs, jsDelivr) when you use them. Those services see that a page was opened, not what you typed.</li></ul>

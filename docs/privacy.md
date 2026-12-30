@@ -153,7 +153,7 @@ There:
   press Find my résumé: your profile on Indeed or ZipRecruiter, files you own in Google Drive and
   files you can open in OneDrive that are named résumé or CV, and résumés attached to mail you sent. Mail and OneDrive
   start unticked. The text goes to Claude to tell whose it is and to copy it into your history,
-  and it is saved only when you press Build my file;
+  and it is saved only when you press Build my history;
 - if you give it a link, or a job title and company, to look up, that goes to Claude's web search
   and the job sites you have connected, without the link's tracking tags and never with your
   history;
