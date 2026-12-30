@@ -902,25 +902,30 @@ async function talkFit({ resume, posting, check }) {
   parts.push(`The quick check on this job's page said this. Build on it, correct it where the résumé says otherwise, and don't repeat it line by line:\n${PV.untrusted("quick fit check", check)}`);
   await send({ cmd: resume ? "start" : "fit-check", text: parts.join("\n\n"), display: "Talk me through this fit check", label: "Fit check" });
 }
+/** Puts a whole history in place of the saved one. The caller saves it. */
+function putCareer(c) { const st = srv.getStore(); st.career = c; srv.setStore(st); }
 // ─── Remembering a résumé ───────────────────────────────────────────────────
 function dropMemo() { state.memo?.ctl?.abort(); state.memo = null; }
 /** Copies a pasted résumé into the saved history, after the person asked for it. One press takes it out again. */
-async function keepResume(resume, id = cur.id) {
-  if (!resume || state.memo?.busy || tools.hasSaved()) return;
-  const m = (state.memo = { id, resume, busy: true, ctl: new AbortController() }), gen = state.gen; drawMemo();
+async function keepResume(resume, id = cur.id, opts = {}) {
+  if (!resume || state.memo?.busy || (tools.hasSaved() && !opts.replace)) return;
+  const m = (state.memo = { id, resume, opts, busy: true, ctl: new AbortController() }), gen = state.gen; drawMemo();
   try {
     // Several résumés are copied one by one, then joined; one that can't be copied doesn't lose the rest.
-    const all = await Promise.allSettled([].concat(resume).map((t) => tools.runHistory(t, m.ctl.signal))), good = all.filter((r) => r.status === "fulfilled").map((r) => r.value);
+    const all = await Promise.allSettled([].concat(resume).map((t) => tools.runHistory(t, m.ctl.signal))), ok = all.map((r, i) => ({ r, title: opts.titles?.[i] || "" })).filter((x) => x.r.status === "fulfilled"), good = ok.map((x) => x.r.value);
     if (!good.length) throw all[0].reason;
-    const { career, left } = CCSetupCore.mergeHistories(good); m.from = good.length; m.missed = all.length - good.length;
+    const { career, left, older = [] } = CCHistory.mergeHistories(good, ok.map((x) => x.title)); m.from = good.length; m.missed = all.length - good.length;
     if (gen !== state.gen || state.memo !== m) return;
-    if (tools.hasSaved()) { state.memo = null; drawMemo(); return; } // saved meanwhile, from Ask or another tab
-    const before = srv.getStore().career, put = (c) => { const st = srv.getStore(); st.career = c; srv.setStore(st); };
+    if (tools.hasSaved() && !opts.replace) { state.memo = null; drawMemo(); return; } // saved meanwhile, from Ask or another tab
+    const before = srv.getStore().career, put = putCareer, wasOlder = state.older;
+    // Replacing takes out what a résumé holds. Stories, wishes and anything else they told Claude stay.
+    if (opts.replace) { const { experience, skills, education, ...rest } = before; const { summary, ...me } = rest.profile || {}; if (rest.profile) rest.profile = me; put(rest); career.profile = { ...me, ...career.profile }; m.replaced = true; }
     for (const [section, data] of Object.entries(career)) {
-      const r = await srv.call("save_career_section", { section, data });
+      const r = await srv.call("save_career_section", { section, data, ...(opts.replace ? { replace: true } : {}) });
       if (r.isError) { put(before); throw { code: "invalid_json" }; }
     }
-    m.undo = () => { put(before); persist(); state.memo = null; renderAllData(); };
+    state.older = older; m.older = older.length;
+    m.undo = () => { put(before); state.older = wasOlder; persist(); state.memo = null; renderAllData(); };
     m.done = [COUNTED(career.experience.length, "job"), COUNTED(career.experience.reduce((n, j) => n + j.achievements.length, 0), "line"), career.skills && COUNTED(career.skills.length, "skill")].filter(Boolean).join(", ").toLowerCase(); m.left = left;
     persist(); announce("Your résumé is remembered.");
   } catch (e) { if (gen !== state.gen || state.memo !== m) return; m.err = tools.quiet(e) ? "" : id === "setup" && e?.code !== "no_jobs" ? tools.errCopy(e)[0] : tools.errCopy(e).join(" ") || "Try again."; m.final = e?.code === "no_jobs"; if (!m.err) state.memo = null; }
@@ -936,7 +941,7 @@ function memoHTML(m) {
     : m.err ? `<div class="memo"><p><b>Your ${m.id === "setup" ? "history didn't get built" : "résumé didn't get remembered"}.</b> ${esc(m.err)}</p>${m.final ? "" : `<button class="btn ghost small" data-memo="again">Try again</button>`}</div>`
     : `<div class="memo"><p><b>Your résumé is remembered${PV.get().privateMode ? " until you close this page" : ""}.</b> Copied ${esc(m.done)}, word for word.${m.left ? ` ${m.left === 1 ? "One thing" : m.left + " things"} didn't match your résumé exactly, so ${m.left === 1 ? "it was" : "they were"} left out.` : ""}</p>${m.id === "you" ? `<a href="#find" data-go="find">Find jobs that fit it</a>` : `<a href="#you" data-go="you">Look it over</a>`}<button class="link" data-memo="undo">Forget it</button></div>`;
 }
-for (const box of ["#jobMsg", "#youMsg", "#findMsg", "#setupBody"]) $(box).addEventListener("click", (e) => { const k = e.target.closest("[data-memo]")?.dataset.memo, m = state.memo; if (k === "again") { state.memo = null; keepResume(m.resume, m.id); } if (k === "no") { dropMemo(); drawMemo(); $("#drTitle")?.focus({ preventScroll: true }); } if (k === "undo") { m.undo(); (box === "#setupBody" ? $("#setupH") : box === "#youMsg" ? $("#v-you h1") : box === "#findMsg" ? $("#findH") : $("#drTitle"))?.focus({ preventScroll: true }); } });
+for (const box of ["#jobMsg", "#youMsg", "#findMsg", "#setupBody"]) $(box).addEventListener("click", (e) => { const k = e.target.closest("[data-memo]")?.dataset.memo, m = state.memo; if (k === "again") { state.memo = null; keepResume(m.resume, m.id, m.opts); } if (k === "no") { dropMemo(); drawMemo(); $("#drTitle")?.focus({ preventScroll: true }); } if (k === "undo") { m.undo(); (box === "#setupBody" ? $("#setupH") : box === "#youMsg" ? $("#v-you h1") : box === "#findMsg" ? $("#findH") : $("#drTitle"))?.focus({ preventScroll: true }); } });
 async function startFit(sample) {
   const resume = $("#resumeText").value.trim(); const posting = $("#postingText").value.trim();
   const rf = state.files.resume, pf = state.files.posting;
@@ -968,7 +973,7 @@ function renderStartFiles() {
 }
 let fileTarget = "chat";
 async function takeFiles(list, target) {
-  const cvs = [];
+  const cvs = []; if (target === "setupResume") { if (list.length > setup.MOST) return setup.folder(list); list = [...list].sort((a, b) => b.lastModified - a.lastModified); } // the newest wins on wording
   for (const f of list) {
     try {
       if (target === "import") { const t = await f.text(); importData(t); return; }
@@ -977,7 +982,7 @@ async function takeFiles(list, target) {
       if (["ivResume", "youResume", "setupResume", "findResume"].includes(target) && r.kind !== "text" && target !== "ivResume") throw new FileProblem(`${f.name} is a picture, and this needs text.`, "Attach a PDF or Word file, or paste the text.");
       if (target === "ivResume" && r.kind !== "text") throw new FileProblem(`${f.name} is a picture, and the practice interview needs text.`, "Attach a PDF or Word file, or paste the text.");
       if (target === "ivResume") $("#ivResumeText").value = r.text;
-      else if (target === "setupResume") cvs.push(r.text);
+      else if (target === "setupResume") cvs.push(r);
       else if (target === "youResume") $("#youResumeText").value = r.text;
       else if (target === "findResume") find.setResume(r.text);
       else if (target === "chat") { state.pending.push(r); renderComposerTop(); }
@@ -986,8 +991,8 @@ async function takeFiles(list, target) {
       hint("");
     } catch (e) { hint(""); $("#toast") && ($("#toast").hidden = true); fileError(target, e); if (target === "setupResume") { $("#setupSelf").open = true; $("#setupResumeErr").scrollIntoView({ block: "center" }); } }
   }
-  if (!cvs.length) return; const good = cvs.filter((t) => t.trim().length >= 80); $("#setupHint").textContent = good.length ? "" : "That file has almost no text in it. Attach another, or paste your résumé.";
-  if (good.length) setup.keep(good.slice(0, 3)); else { $("#setupSelf").open = true; $("#setupResumeText").focus(); }
+  if (!cvs.length) return; const good = cvs.filter((r) => r.text.trim().length >= 80); $("#setupHint").textContent = good.length ? "" : "That file has almost no text in it. Attach another, or paste your résumé.";
+  if (good.length) setup.keep(good.map((r) => r.text), good.map((r) => r.name)); else { $("#setupSelf").open = true; $("#setupResumeText").focus(); }
 }
 
 // ─── Views ──────────────────────────────────────────────────────────────────
@@ -1102,7 +1107,7 @@ const STAGE_LABEL = { discovered: "Considering", applied: "Applied", screening: 
 const stageLabel = (s) => STAGE_LABEL[s] || s;
 const CLOSED = ["rejected", "withdrawn", "ghosted"];
 const hasFinds = () => find.all().length > 0;
-const drawNews = () => { if (!srv) return; const h = find.newsHTML(); for (const el of $$("[data-news]")) put(el, el.dataset.news === "first" ? find.newsHTML(true) : h); $("#welcome").classList.toggle("hasfinds", hasFinds()); if (!apps().length) renderJobs(); };
+const drawNews = () => { if (!srv) return; const h = find.newsHTML(); for (const el of $$("[data-news]")) put(el, el.dataset.news === "first" ? find.newsHTML(true) : h); $("#welcome").classList.toggle("hasfinds", hasFinds()); const best = find.bestHTML(); $("#seeOwn").hidden = !best; $("#seeSample").hidden = !!best; put($("#seeOwn"), best); if (!apps().length) renderJobs(); };
 function renderAllData() { if (!srv) return; drawNews(); renderPlan(); renderJobs(); renderHistory(); renderStartFiles(); tools.render(); if (cur.view === "setup") setup.draw(); if (cur.view === "job") { drawTop(cur.id); if (!$("#jobStep").contains(document.activeElement)) job.draw(cur.id); } }
 
 /** One application's follow-up as its own .ics: the server's calendar, cut to that event. */
@@ -1552,7 +1557,23 @@ function renderPlan() {
 }
 const COUNTED = (n, w) => `${n === 1 ? "One" : n} ${w}${n === 1 ? "" : "s"}`;
 const SECTIONS = [["profile", "Profile"], ["experience", "Experience"], ["skills", "Skills"], ["education", "Education"], ["projects", "Projects"], ["testimonials", "Testimonials"], ["narrative", "Your own answers (why you left, gaps, work authorization)"], ["stories", "Interview stories"], ["people", "People"]];
+/** "2024-11" as "Nov 2024". A date already in words, or only a year, stays as it is. */
+function niceDate(d) { const m = String(d).match(/^(\d{4})-(\d\d)(?:-\d\d)?$/); return m && +m[2] >= 1 && +m[2] <= 12 ? `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m[2] - 1]} ${m[1]}` : String(d); }
+const LABELS = { name: "Name", email: "Email", phone: "Phone", location: "Place", linkedIn: "LinkedIn", github: "GitHub", website: "Website", headline: "Headline", summary: "Summary", targetRoles: "Roles you want", salaryMin: "Lowest pay" };
+/** One job, its lines each with a way to change or remove it. `n` is the number of the job's first line in the saved history. */
+function jobHTML(x, n) {
+  return `<b>${esc(x.role || x.title || "")}</b>, ${esc(x.company || "")} <span class="muted">${esc([x.startDate, x.endDate || (x.current ? "present" : "")].filter(Boolean).map(niceDate).join(" to "))}</span>${(x.achievements || []).length ? `<ul class="hlines">${x.achievements.map((a, i) => { const t = CCHistory.lineOf(a) || JSON.stringify(a); return `<li><span>${esc(t)}${a?.context ? ` <span class="muted">(${esc(a.context)})</span>` : ""}</span><button class="link" data-line="${n + i}" aria-label="Edit: ${esc(t.slice(0, 60))}">Edit</button></li>`; }).join("")}</ul>` : ""}`;
+}
+/** Changes one line of the history, or takes it out. Either can be undone. */
+function editLine(n) {
+  const before = srv.getStore().career; let i = 0, at = null; for (const j of before.experience || []) for (let k = 0; k < (j.achievements || []).length; k++) if (++i === n) at = { j, k }; if (!at) return;
+  const was = CCHistory.lineOf(at.j.achievements[at.k]), done = (c, said) => { putCareer(c); persist(); renderAllData(); ($(`[data-line="${n}"]`) || $("#v-you h1")).focus({ preventScroll: true }); showUndo(said, () => { putCareer(before); persist(); renderAllData(); }); };
+  openModal(`<h3 id="mTitle">${esc([at.j.role, at.j.company].filter(Boolean).join(", "))}</h3><label class="f" for="lineText">This line</label><textarea id="lineText" rows="5">${esc(was)}</textarea><p class="small" id="mErr" role="alert"></p><div class="mActs"><button class="btn ghost small" id="mNo">Cancel</button><button class="btn ghost small" id="lineOut">Remove it</button><button class="btn small" id="lineSave">Save</button></div>`, { focus: "#lineText" });
+  $("#lineOut").onclick = () => { closeModal(); done(CCHistory.without(before, new Set([n])), "Removed that line."); };
+  $("#lineSave").onclick = () => { const t = $("#lineText").value.trim(); if (!t) { $("#mErr").textContent = "Write something, or remove the line."; return; } closeModal(); if (t !== was) done(CCHistory.reword(before, n, t), "Changed that line."); };
+}
 function summarize(sec, x) {
+  if (sec === "profile") return `<dl class="whois">${Object.entries(x).filter(([, v]) => (typeof v === "string" && v) || typeof v === "number" || (Array.isArray(v) && v.length && v.every((y) => typeof y === "string"))).map(([k, v]) => `<div><dt>${esc(LABELS[k] || k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()))}</dt><dd>${esc([].concat(v).join(", "))}</dd></div>`).join("")}</dl>`;
   if (sec === "experience") return `<b>${esc(x.role || x.title || "")}</b>, ${esc(x.company || "")} ${esc([x.startDate, x.endDate || (x.current ? "present" : "")].filter(Boolean).join(" to "))}${(x.achievements || []).length ? `<ul>${x.achievements.map((a) => `<li>${esc(typeof a === "string" ? a : a.metric || a.description || a.text || a.summary || JSON.stringify(a))}${a?.context ? ` <span class="muted">(${esc(a.context)})</span>` : ""}</li>`).join("")}</ul>` : ""}`;
   if (sec === "skills") return `${esc(x.name)}${x.category ? ` · ${esc(x.category)}` : ""}${x.yearsUsed ? ` · ${esc(x.yearsUsed)} yrs` : ""}`;
   if (sec === "stories") return `<b>${esc(x.title || x.prompt || "Story")}</b><div class="muted">${esc([x.situation, x.action, x.result].filter(Boolean).join(" · ")).slice(0, 400)}</div>`;
@@ -1563,7 +1584,7 @@ function summarize(sec, x) {
 function renderPrivacy() {
   PV.renderPanel($("#privacyPanel"), {
     version: D.version, store: () => srv.getStore(), chat: () => state.chat, card: () => cardToSave(), work: () => keptWork(), noticed: () => state.noticed, look: () => state.look, finds: () => find.saved(), where: () => state.storage,
-    leavePrivate: () => { srv.setStore(null); state.work = {}; state.noticed = null; state.look = null; find.forget(); setup.forget(); proof.forget(); CCTheme.forget(); dropMemo(); state.card = null; state.storedCard = null; renderAllData(); },
+    leavePrivate: () => { srv.setStore(null); state.work = {}; state.noticed = null; state.look = null; find.forget(); setup.forget(); state.older = []; tidy.forget(); proof.forget(); CCTheme.forget(); dropMemo(); state.card = null; state.storedCard = null; renderAllData(); },
     allowAlways: state.allowAlways,
     changed: () => { persist(); persistChat(); saveLabel(); renderAllData(); renderKeepAsk(); },
     exportText: () => JSON.stringify({ exported: new Date().toISOString(), app: "Career Compass " + D.version, data: { ...srv.getStore(), work: keptWork(), noticed: state.noticed, look: state.look || undefined, finds: find.saved() || undefined }, card: state.card, conversation: keptChat(state.chat).map(({ role, text, at }) => ({ role, text, at })), privacy: PV.get() }, null, 2),
@@ -1601,7 +1622,7 @@ async function wipeAll() {
   if (state.busy) state.abort?.abort(); // a running turn could write roles back afterwards
   clearTimeout(saveTimer); clearTimeout(chatTimer); state.dirty = false; state.conflict = false;
   state.loaded = false; // nothing may write while this runs
-  srv.setStore(null); state.chat = []; state.jotted = {}; clearAsk(); state.card = null; state.storedCard = null; PV.load(null); state.work = {}; dropDraft(); live = {}; state.looking?.abort(); state.looking = null; state.noticed = null; state.look = null; CCTheme.forget(); state.lookErr = ""; dropMemo(); state.closed = []; state.picking = []; state.allOf = {}; $("#jobFind").value = ""; for (const k of ["#resumeText", "#postingText"]) $(k).value = ""; tools.forget(); job.forget(); find.forget(); state.lookup?.abort(); setup.forget(); proof.forget(); if (cur.view === "job") go("jobs", { replace: true }); hideUndo(); state.files = { resume: [], posting: [], ivResume: [] };
+  srv.setStore(null); state.chat = []; state.jotted = {}; clearAsk(); state.card = null; state.storedCard = null; PV.load(null); state.work = {}; dropDraft(); live = {}; state.looking?.abort(); state.looking = null; state.noticed = null; state.look = null; CCTheme.forget(); state.lookErr = ""; dropMemo(); state.closed = []; state.picking = []; state.allOf = {}; $("#jobFind").value = ""; for (const k of ["#resumeText", "#postingText"]) $(k).value = ""; tools.forget(); job.forget(); find.forget(); state.lookup?.abort(); setup.forget(); state.older = []; tidy.forget(); proof.forget(); if (cur.view === "job") go("jobs", { replace: true }); hideUndo(); state.files = { resume: [], posting: [], ivResume: [] };
   for (const k of Object.keys(state.allowAlways)) delete state.allowAlways[k];
   const left = [];
   try { localStorage.removeItem(LS); if (localStorage.getItem(LS) !== null) left.push("this browser's copy"); } catch { /* no storage here */ }
@@ -1626,12 +1647,12 @@ function renderHistory() {
   const s = srv.getStore(); const c = s.career;
   const blocks = SECTIONS.map(([k, label]) => {
     const v = c[k]; if (v === undefined || (Array.isArray(v) && !v.length)) return "";
-    const items = k === "profile" ? `<div class="item">${summarize("profile", v)}</div>` : v.map((x) => `<div class="item">${summarize(k, x)}</div>`).join("");
+    const items = k === "profile" ? `<div class="item">${summarize("profile", v)}</div>` : k === "experience" ? (() => { let n = 1; const at = new Map(v.map((x) => { const from = n; n += (x.achievements || []).length; return [x, from]; })); return CCHistory.byNewest(v).map((x) => `<div class="item">${jobHTML(x, at.get(x))}</div>`).join(""); })() : v.map((x) => `<div class="item">${summarize(k, x)}</div>`).join("");
     return `<details ${k === "profile" || k === "experience" ? "open" : ""}><summary>${label}${Array.isArray(v) ? ` (${v.length})` : ""}</summary>${items}<div class="acts" style="margin-top:8px"><button class="btn ghost small" data-delsec="${k}">Delete this section</button></div></details>`;
   }).join("");
   const j = (s.journal || []).slice(-12).reverse().map((e) => `<div class="item"><b>${esc(e.date || "")}</b> ${esc(e.type || "")}${e.company ? " · " + esc(e.company) : ""}: ${esc(e.summary || "")}${e.origin === "inferred" ? ` <span class="muted">(Claude's read)</span>` : ""}</div>`).join("");
   $("#hist").innerHTML = (blocks || ``) + (j ? `<details><summary>Journal (latest ${Math.min(12, s.journal.length)} of ${s.journal.length})</summary>${j}</details>` : "");  // where it is kept and who can read it: the Privacy panel below
-  $("#youAdd").hidden = !!blocks; $("#youJump [data-jump=hist]").hidden = !blocks; drawMemo();
+  $("#youAdd").hidden = !!blocks; $("#youOver").hidden = !tools.hasSaved(); $$("[data-line]").forEach((b) => b.onclick = () => editLine(+b.dataset.line)); tidy?.draw(); $("#youJump [data-jump=hist]").hidden = !blocks; drawMemo();
   renderPrivacy();
   $$("[data-delsec]").forEach((b) => b.onclick = () => confirmBox(`Delete your saved ${b.dataset.delsec}? The app keeps the last five versions, so Career Compass can restore it if you ask.`, "Delete", async () => { await srv.dropSection(b.dataset.delsec); persist(); renderAllData(); }));
 }
@@ -1765,11 +1786,9 @@ function setCard(text, source) {
 const STAGE_WORD = { discovered: "considering", applied: "applied", screening: "screening", interviewing: "interviewing", offer: "offer", negotiating: "negotiating" };
 /** A card from the saved history and board, in the skill's card format. Nothing is reworded or guessed. */
 function builtCard() {
-  const s = srv.getStore(); const c = s.career || {}; const p = c.profile; const exp = [...(c.experience || [])];
+  const s = srv.getStore(); const c = s.career || {}; const p = c.profile; const exp = CCHistory.byNewest(c.experience);
   const apps = (s.pipeline?.applications || []).filter((a) => !CLOSED.includes(a.status) && a.status !== "accepted");
   if (!p && !exp.length && !apps.length) return null;
-  const when = (x) => x.endDate === "present" || !x.endDate ? "9999" : x.endDate;
-  exp.sort((a, b) => when(b).localeCompare(when(a)));
   const L = [`Career Compass card · updated ${localISO()}`];
   const skills = (c.skills || []).slice(0, 6).map((x) => x.name).filter(Boolean);
   const me = [exp[0]?.role, skills.join(", ")].filter(Boolean);
@@ -1777,7 +1796,7 @@ function builtCard() {
   const want = [(p?.targetRoles || []).join(", "), p?.salaryMin ? `from ${p.salaryCurrency || "USD"} ${p.salaryMin.toLocaleString("en-US")}` : ""].filter(Boolean);
   if (want.length) L.push(`Want: ${want.join(" · ")}`);
   const proof = [];
-  for (const x of exp) for (const a of x.achievements || []) { const line = a.metric || a.description || a.text; if (line && proof.length < 5) proof.push(`- ${x.company}, ${x.role}, ${[x.startDate, x.endDate].filter(Boolean).join("–")} · ${line}`); }
+  for (const x of exp) for (const a of (x.achievements || []).slice(0, 2)) { const line = a.metric || a.description || a.text; if (line && proof.length < 5) proof.push(`- ${x.company}, ${x.role}, ${[x.startDate, x.endDate].filter(Boolean).map(niceDate).join("–")} · ${line}`); }
   if (proof.length) L.push("Proof:", ...proof);
   if (apps.length) {
     L.push("Roles:");
@@ -1898,7 +1917,7 @@ async function keepFound({ company, role, url, text, source }, w, resume) {
   state.work[id] = { ...(state.work[id] || {}), ...w }; job.useResume(resume); persist(); if (resume && !tools.hasSaved() && !PV.get().privateMode && !state.memo?.busy) state.memo = { id, resume, offer: true }; go(`job-${id}`); announce(`${company} is in your jobs now.`); return id;
 }
 const connectors = CL.use("mcp").then((m) => (cap.mcp = m)).catch(() => null);
-let setup = null;
+let setup = null, tidy = null;
 let proof = { at: async () => {}, enter() {}, leave() {}, forget() {} };
 const find = window.CCFind({
   checked: () => setup?.draw(), $, esc, announce, fmtDate, showUndo, cvOk, persist, apps, here: () => cur.view === "find", news: () => drawNews(), remember: (t) => keepResume(t, "find"), attach: (to) => { fileTarget = to; $("#fileIn").click(); },
@@ -1913,10 +1932,16 @@ setup = window.CCSetup({
   $, esc, announce, fmtDate, here: () => cur.view === "setup", isPrivate: () => PV.get().privateMode,
   sample: async () => (cap.sample ||= await withTimeout(samplePromise, 20000).catch(() => null)),
   fileText: async (bytes, name, type) => { const r = await readFile(new File([bytes], name, { type })); return r.kind === "text" ? r.text : ""; },
-  remember: (texts) => { if (state.memo && !state.memo.busy) dropMemo(); return keepResume(texts, "setup"); }, memo: () => (state.memo?.id === "setup" ? state.memo : null), memoHTML, attach: () => { fileTarget = "setupResume"; $("#fileIn").click(); },
+  remember: (texts, opts) => { if (state.memo && !state.memo.busy) dropMemo(); return keepResume(texts, "setup", opts); }, clearMemo: dropMemo, folder: () => $("#folderIn").click(), tidy: () => { go("you"); tidy.start(); }, memo: () => (state.memo?.id === "setup" ? state.memo : null), memoHTML, attach: () => { fileTarget = "setupResume"; $("#fileIn").click(); },
   hasPosting: () => !!$("#postingText").value.trim() || !!state.files.posting.length, back: () => { go("new"); checkNew(); }, findJobs: () => { go("find"); find.look(); },
 }, tools, find);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cur.view === "setup" && !setup.busy() && setup.waiting()) find.connections(); });
+tidy = window.CCTidy({
+  $, esc, announce, sample: async () => (cap.sample ||= await withTimeout(samplePromise, 20000).catch(() => null)),
+  career: () => srv?.getStore().career || {}, put: (c) => { putCareer(c); persist(); }, changed: () => renderAllData(), older: () => state.older || [],
+}, tools, find);
+$("#youOver").onclick = () => { go("setup"); setup.startOver(); };
+$("#folderIn").onchange = (e) => { const l = [...e.target.files]; e.target.value = ""; setup.folder(l); };
 proof = window.CCProof({
   $, esc, apps, work: workOf, here: () => cur.view === "proof", go, name: () => srv?.getStore().career.profile?.name || "",
   canWrite: (id) => { const a = findApp(id); return !!a && job.hasResume() && !!(a.postingText || workOf(id)?.posting); },
@@ -1924,6 +1949,7 @@ proof = window.CCProof({
 }, tools, find);
 
 // ─── Wiring ─────────────────────────────────────────────────────────────────
+document.addEventListener("click", (e) => { if (e.target.closest("[data-keepfinds]")) find.keepAll(); });
 $("#skip").onclick = (e) => { e.preventDefault(); $("#main").focus(); };
 $("#askBtn").onclick = () => setAsk(!cur.ask); $("#askTab").onclick = () => setAsk(true); $("#askClose").onclick = () => setAsk(false);
 $("#undoBtn").onclick = () => { const f = undoFn; hideUndo(); f?.(); announce("Undone."); };

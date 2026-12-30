@@ -47,29 +47,22 @@ function pickFirst(found) {
   return new Set((full.length ? full : mine).slice(0, 2).map((f) => f.id));
 }
 
-/** Several résumés as one history. The first given wins on wording; the others add jobs, lines and skills it lacks. */
-function mergeHistories(all) {
-  const [a, ...more] = all.filter(Boolean); if (!a) return null;
-  const out = JSON.parse(JSON.stringify(a)), c = out.career, words = (t) => new Set(flat(t).split(" ").filter((w) => w.length > 2));
-  const nums = (t) => (String(t).match(/\d[\d,.]*/g) || []).map((n) => n.replace(/[,.]+$/, "").replace(/,/g, "")).sort().join();
-  const alike = (x, y) => { if (flat(x) === flat(y)) return true; if (nums(x) !== nums(y)) return false; const p = words(x), q = words(y), n = [...p].filter((w) => q.has(w)).length; return n / Math.max(1, Math.min(p.size, q.size)) >= 0.8; };
-  const firm = (s) => flat(s).replace(/ (inc|llc|ltd|corp|corporation|co|company)$/, ""), year = (d) => (String(d).match(/\d{4}/) || [""])[0];
-  const same = (x, y) => firm(x.company) === firm(y.company) && (flat(x.role) === flat(y.role) || (year(x.startDate) && year(x.startDate) === year(y.startDate)));
-  for (const h of more) {
-    out.left += h.left; const o = h.career;
-    for (const [k, v] of Object.entries(o.profile || {})) if (v && !c.profile[k]) c.profile[k] = v;
-    for (const j of o.experience) {
-      const have = c.experience.find((x) => same(x, j)); if (!have) { c.experience.push(j); continue; }
-      for (const l of j.achievements) if (!have.achievements.some((m) => alike(m.metric, l.metric))) have.achievements.push(l);
-      for (const k of ["location", "startDate", "endDate"]) if (!have[k] && j[k]) have[k] = j[k];
-    }
-    for (const [k, id] of [["skills", (s) => flat(s.name)], ["education", (e) => flat(e.degree) + flat(e.institution)]]) for (const x of o[k] || []) { c[k] ||= []; if (!c[k].some((y) => id(y) === id(x))) c[k].push(x); }
-  }
-  const at = (j) => (/present/i.test(j.endDate) ? "9999" : year(j.endDate) || year(j.startDate) || "0") + (year(j.startDate) || "0"); // newest job first
-  if (more.length) c.experience.sort((x, y) => at(y).localeCompare(at(x)));
-  return out;
+// ─── A folder on this computer ──────────────────────────────────────────────
+const SKIP = /(^|\/)(node_modules|site-packages|__pycache__|venv|dist|build|\.[^/]+)\//, NOT = /\b(cover letter|coverletter|readme|license|licence|template|job description|posting)\b/;
+const ext = (n) => (String(n).match(/\.(\w+)$/) || [, ""])[1].toLowerCase(), stem = (n) => flat(String(n).replace(/\.\w+$/, ""));
+/** The files in a chosen folder worth reading: named like a résumé, else kept in a folder that is, else the newest documents. */
+function fromFolder(files, most = 8) {
+  const all = [...files].map((f) => ({ f, path: f.webkitRelativePath || f.name, date: Number(f.lastModified) || 0 })).filter((x) => readable(x.f.name) && !/^[~.]/.test(x.f.name) && !SKIP.test(x.path) && !NOT.test(flat(x.f.name)) && x.f.size <= 15 * 1048576).sort((a, b) => b.date - a.date);
+  const inside = (x) => x.path.split("/").slice(1, -1).some(named), by = [all.filter((x) => named(x.f.name)), all.filter(inside), all.filter((x) => /^(pdf|docx)$/.test(ext(x.f.name)))].find((l) => l.length) || [], out = [];
+  for (const x of by) { const same = out.findIndex((y) => stem(y.f.name) === stem(x.f.name)); if (same < 0) out.push(x); else if (ext(x.f.name) === "docx" && ext(out[same].f.name) === "pdf" && out[same].date - x.date < 864e5) out[same] = x; } // one of a Word file and its PDF
+  return { files: out.slice(0, most).map((x) => x.f), of: out.length };
 }
-root.CCSetupCore = { named, readable, cleanDoc, READ, docText, profileText, owner, split, pickFirst, nameKey, mergeHistories };
+/** The newest dated résumé of theirs, when it's over a year old: there may be a newer one Claude hasn't seen. */
+function stale(found, now = new Date()) {
+  const me = owner(found), d = found.filter((f) => f.date && (!me || !f.name || nameKey(f.name) === me)).map((f) => f.date).sort().at(-1) || ""; if (!d) return "";
+  const cut = new Date(now); cut.setFullYear(cut.getFullYear() - 1); return new Date(`${d}T12:00`) < cut ? d : "";
+}
+root.CCSetupCore = { named, readable, cleanDoc, READ, docText, profileText, owner, split, pickFirst, nameKey, fromFolder, stale };
 
 // ─── The page ───────────────────────────────────────────────────────────────
 root.CCSetup = (A, T, F) => {
@@ -81,15 +74,21 @@ const PLACES = {
   dice: { name: "Dice", server: "Dice", site: true, none: true, say: "Job searches, for tech roles." },
   gmail: { name: "Gmail", server: "Gmail", mail: true, say: "Résumés you've sent. Off until you tick it." },
   ms: { name: "Microsoft 365", server: "Microsoft 365", mail: true, say: "OneDrive and sent mail. Off until you tick it." },
+  local: { name: "This computer", local: true, say: "A folder you choose. Claude finds the résumés in it." },
 };
-const KEYS = Object.keys(PLACES), READS = KEYS.filter((k) => !PLACES[k].none), PER = 4, MOST = 3; // Dice has no résumé to read
+const KEYS = Object.keys(PLACES).filter((k) => !PLACES[k].local), READS = KEYS.filter((k) => !PLACES[k].none), PER = 4, MOST = 3; // Dice has no résumé to read
 const LINKEDIN = "From LinkedIn: open your profile, choose More, then Save to PDF, and attach that file.";
-let tick = {}, S = null, run = null, from = "", noClaude = false, n = 0;
+let tick = {}, S = null, run = null, from = "", noClaude = false, n = 0, over = false, askMode = false; // over: starting again from another résumé, while the saved history stays
 // wait: files read but not checked yet, kept so a failed or stopped check never means reading them again.
 const fresh = () => ({ step: "start", rows: {}, wait: [], found: [], pick: new Set(), touched: false, note: "", bad: "" }); S = fresh();
 const count = (n, s) => `${n} ${s}${n === 1 ? "" : "s"}`, and = (l) => l.join(", ").replace(/, ([^,]*)$/, " and $1");
 const state = (k) => { const c = F.conn(); return !c ? "wait" : c[PLACES[k].server] === "ok" ? "ok" : c[PLACES[k].server] === "needs_reauth" ? "again" : c[PLACES[k].server] === "down" ? "down" : "no"; };
 const isOn = (k) => state(k) === "ok" && !PLACES[k].none && (tick[k] ?? !PLACES[k].mail);
+const saved = () => T.hasSaved() && !over;
+/** Phones and tablets have no folders to choose from. */
+const folders = "webkitdirectory" in document.createElement("input") && matchMedia("(pointer: fine)").matches;
+const folderBtn = (go, words = "Choose a folder") => (folders ? `<button class="btn${go}" data-s="folder"${off(making())}>${words}</button>` : "");
+const FOLDER = `<p class="muted small">Pick the folder closest to your résumés. Your browser may call this an upload, but the files are opened here on the page. Only the text of the few that look like a résumé goes to Claude.</p>`;
 const places = () => READS.filter(isOn), making = () => !!A.memo()?.busy;
 
 // ─── Looking ────────────────────────────────────────────────────────────────
@@ -103,9 +102,9 @@ function begin() {
 }
 const FILES = "(title contains 'resume' or title contains 'résumé' or title contains 'curriculum vitae' or title contains 'CV')";
 /** Reads the newest few, and skips one that can't be read rather than stopping. */
-async function each(r, k, files, read) {
+async function each(r, k, files, read, most = PER) {
   let missed = 0;
-  for (const f of files.slice(0, PER)) {
+  for (const f of files.slice(0, most)) {
     r.say(k, `Reading ${f.title}`);
     try { const text = await read(f); r.live(); if (text && text.length > 200) r.got.push({ ...f, k, text }); else missed++; } catch (e) { if (T.quiet(e) || ["needs_reauth", "cancelled", "consent_required", "approval_required"].includes(e?.code)) throw e; missed++; }
   }
@@ -158,7 +157,7 @@ async function check(r) {
   if (!Array.isArray(a?.files)) throw { code: "invalid_json" };
   for (const x of a.files) { const f = all[Number(x?.n) - 1]; if (!f) continue; const there = (t) => (t && ` ${flat(f.text)} `.includes(` ${flat(t)} `) ? C.str(t, 120) : ""); f.is = x.resume === true; f.name = there(x.name); f.last = there(x.title); }
   S.wait = []; S.found = [...S.found, ...all.filter((f) => f.is || f.own).map((f) => ({ ...f, id: `r${++n}`, thin: f.own && f.text.length < 900 }))].sort(newest);
-  if (!S.touched) S.pick = P.pickFirst(S.found);
+  if (!S.touched) { S.pick = P.pickFirst(S.found); if (over) S.pick = new Set([...S.pick].slice(0, 1)); } // replacing starts from the newest one alone
 }
 /** Ends a look on whatever it has. */
 function settle(bad) {
@@ -182,16 +181,26 @@ function look(only) {
     })); r.live(); hold(r.got); await check(r);
   });
 }
+/** Files from this computer: a chosen folder, or more attached at once than one history takes. */
+function folder(files) {
+  if (run || making() || !files.length) return; const { files: list, of } = P.fromFolder(files); delete S.rows.local; S.found = S.found.filter((f) => f.k !== "local");
+  return go(async (r) => {
+    r.say("local", "Looking for résumés"); let missed = 0;
+    if (list.length) missed = await each(r, "local", list.map((file) => ({ file, title: C.str(file.name, 120), date: C.day(new Date(file.lastModified || Date.now())), about: "", view: "" })), async (f) => A.fileText(new Uint8Array(await f.file.arrayBuffer()), f.file.name, f.file.type), 8);
+    r.say("local", list.length ? `Read ${count(r.got.length, "file")}` : "No PDF, Word or text file there looks like a résumé.", "ok", missed); S.of = of > list.length ? of : 0;
+    r.live(); hold(r.got); await check(r);
+  });
+}
 const recheck = () => { if (!run && S.wait.length) return go(check); };
 /** Goes back at once, with whatever was already read. A late answer is ignored. */
 function stop() { const r = run; if (!r) return; run = null; r.ctl.abort(); for (const v of Object.values(S.rows)) if (v.st === "busy") Object.assign(v, { st: "stopped", text: "Stopped before it finished." }); hold(r.got); settle("Stopped."); }
 
 /** Copies résumés into the history, from the ones picked or a file the person attached. */
-async function keep(texts) {
-  if (!texts.length || making()) return; const mine = S, p = A.remember(texts); draw(); $("#setupBody .memo")?.scrollIntoView({ block: "nearest" }); await p; if (mine !== S || !A.here()) return; draw();
-  if (T.hasSaved()) { root.scrollTo?.(0, 0); $("#setupDone")?.focus({ preventScroll: true }); } else $("#setupBody .memo")?.scrollIntoView({ block: "nearest" });
+async function keep(texts, titles = []) {
+  if (!texts.length || making()) return; const mine = S, p = A.remember(texts, { titles, replace: over }); draw(); $("#setupBody .memo")?.scrollIntoView({ block: "nearest" }); await p; const ok = !!A.memo()?.done; if (ok) over = false; if (mine !== S || !A.here()) return; draw();
+  if (ok) { root.scrollTo?.(0, 0); $("#setupDone")?.focus({ preventScroll: true }); } else $("#setupBody .memo")?.scrollIntoView({ block: "nearest" });
 }
-const build = () => keep(S.found.filter((f) => S.pick.has(f.id)).sort((a, b) => !!a.thin - !!b.thin || newest(a, b)).map((f) => f.text));
+const build = () => { const l = S.found.filter((f) => S.pick.has(f.id)).sort((a, b) => !!a.thin - !!b.thin || newest(a, b)); return keep(l.map((f) => f.text), l.map((f) => f.title)); };
 
 // ─── Drawing ────────────────────────────────────────────────────────────────
 const service = (k, tickable = true) => {
@@ -206,66 +215,80 @@ function connectHTML(first) {
   if (!F.conn()) return `<p class="muted" role="status">Checking what's connected…</p>`;
   const can = READS.some((k) => state(k) === "ok"), ready = can ? READS.filter((k) => ["ok", "again"].includes(state(k))) : [], rest = READS.filter((k) => !ready.includes(k)), list = (l) => `<ul>${l.map((k) => service(k)).join("")}</ul>`, any = places().length;
   const bad = F.connBad() ? `<p>Claude couldn't check what's connected. <button class="link" data-s="conns">Check again</button></p>` : "";
-  if (!ready.length) return `${bad}${first ? `<div class="acts"><button class="btn go" data-s="attach"${off(making())}>Attach your résumé</button></div>${memo()}<p class="muted small">A PDF, Word or text file. ${LINKEDIN}</p>` : ""}
+  if (!ready.length) return `${bad}${first ? `<div class="acts"><button class="btn go" data-s="attach"${off(making())}>Attach your résumé</button>${folderBtn(" ghost", "Or choose a folder")}</div>${memo()}<p class="muted small">A PDF, Word or text file. ${LINKEDIN}</p>${folders ? FOLDER : ""}` : ""}
     <section class="svcs">${first ? "<h2>Or connect a place it might be</h2>" : ""}${list(rest)}${OPENS}</section>`;
   return `${bad}<section class="svcs" aria-label="Connected places Claude can look">${list(ready)}
     <div class="acts"><button class="btn${first ? " go" : " ghost"}" data-s="look"${any ? "" : " disabled"}>${first ? "Find my résumé" : "Look again"}</button>${any ? "" : `<span class="muted">Tick at least one place.</span>`}</div>${first ? memo() : ""}
     <p class="muted small">Claude only looks in the places ticked, and changes nothing there. The first time, claude.ai asks you to allow each one.</p>
+    ${folders ? `<h3>On this computer</h3><p>${PLACES.local.say}</p><div class="acts">${folderBtn(" ghost")}</div>${FOLDER}` : ""}
     ${rest.length ? `<details class="svcmore" id="setupRest"><summary>Connect another place (${rest.length})</summary>${list(rest)}${OPENS}</details>` : ""}</section>`;
 }
 const rowHTML = ([k, v]) => `<li><span>${v.st === "busy" ? `<i class="spin" aria-hidden="true"></i>` : ""}${PLACES[k].name}</span><span class="${["bad", "stopped"].includes(v.st) ? "" : "muted"}">${esc(v.text)}${!run && ["bad", "stopped"].includes(v.st) ? ` <button class="link" data-s="again" data-k="${k}">Try again<span class="sr"> with ${PLACES[k].name}</span></button>` : ""}</span></li>`;
 /** Where it looked and what was there, in one line. */
 function lookedHTML() {
-  const l = Object.entries(S.rows).filter(([, v]) => v.st === "ok").map(([k, v]) => { const c = S.found.filter((f) => f.k === k).length, w = S.wait.filter((f) => f.k === k).length; return `${PLACES[k].name} (${w ? count(w, "file") : c ? (PLACES[k].site ? "your profile" : count(c, "résumé")) : "no résumé"}${v.missed ? `, ${v.missed} couldn't be read` : ""})`; });
+  const l = Object.entries(S.rows).filter(([, v]) => v.st === "ok").map(([k, v]) => { const c = S.found.filter((f) => f.k === k).length, w = S.wait.filter((f) => f.k === k).length; if (k === "local" && S.of) return `${PLACES[k].name} (the newest ${c || w} of ${S.of} résumés)`; return `${PLACES[k].name} (${w ? count(w, "file") : c ? (PLACES[k].site ? "your profile" : count(c, "résumé")) : "no résumé"}${v.missed ? `, ${v.missed} couldn't be read` : ""})`; });
   return l.length ? `<p class="muted small" id="setupLooked">Looked in ${esc(l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0])}.</p>` : "";
 }
 const heading = () => { const f = S.found, bad = Object.values(S.rows).every((v) => v.st !== "ok"); return f.length === 1 ? "Is this you?" : P.split(f) ? "Which one is you?" : f.length ? "Which of these are yours?" : S.wait.length ? `Claude found ${count(S.wait.length, "file")}.` : bad ? "Claude couldn't look there yet." : "No résumé turned up there."; };
 function foundHTML() {
-  const f0 = S.found, me = P.owner(f0), split = P.split(f0), busy = making(), full = S.pick.size >= MOST, mail = READS.filter((k) => PLACES[k].mail && state(k) === "ok" && !S.rows[k]), thin = f0.every((f) => f.thin), failed = Object.entries(S.rows).filter(([, v]) => v.st !== "ok"), it = f0.length === 1;
+  const f0 = S.found, me = P.owner(f0), split = P.split(f0), busy = making(), full = S.pick.size >= MOST, mail = READS.filter((k) => PLACES[k].mail && state(k) === "ok" && !S.rows[k]), thin = f0.every((f) => f.thin), failed = Object.entries(S.rows).filter(([, v]) => v.st !== "ok"), it = f0.length === 1, old = P.stale(f0);
   const one = (f) => { const on = S.pick.has(f.id), other = me && f.name && P.nameKey(f.name) !== me; return `<li><label class="fsrc"><input type="checkbox" data-pick="${f.id}" ${on ? "checked" : ""} ${busy || (full && !on) ? "disabled" : ""}><span><b>${esc(f.title)}</b> <span class="muted">${esc([PLACES[f.k].name, f.date && new Date(`${f.date}T12:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" }), f.about && `sent with “${f.about}”`].filter(Boolean).join(", "))}</span><span class="svcwho">${other ? `<b>This looks like ${esc(f.name)}'s, not yours.</b>` : esc([!split && f.name, f.last].filter(Boolean).join(", "))}${f.thin ? ` <span class="muted">Job titles only, with few details.</span>` : ""}</span></span></label>${f.view ? `<a href="${esc(f.view)}" target="_blank" rel="noopener noreferrer">Open<span class="sr"> ${esc(f.title)}</span></a>` : ""}</li>`; };
   const groups = split ? [...new Set(f0.map((f) => P.nameKey(f.name || "")))].sort((a, b) => !a - !b).map((k) => f0.filter((f) => P.nameKey(f.name || "") === k)) : [];
   const mine = [...f0].sort((a, b) => (P.nameKey(b.name || "") === me) - (P.nameKey(a.name || "") === me)); // theirs first
   const names = [...new Map(f0.filter((f) => S.pick.has(f.id) && f.name).map((f) => [P.nameKey(f.name), f.name])).values()];
   return `${S.wait.length ? `<div class="tnotice" id="setupWait"><b>${esc(S.bad || "Not checked yet.")}</b> <span>${unchecked()}</span><div class="acts"><button class="btn${f0.length ? " ghost" : " go"}" data-s="recheck">Try again</button></div></div>` : ""}
     ${failed.length ? `<section class="receipt done" aria-label="Places Claude couldn't read"><ul>${failed.map(rowHTML).join("")}</ul></section>` : ""}
+    ${old && !busy ? `<div class="tnotice" id="setupOld"><b>${it ? "This one is" : "The newest of these is"} from ${esc(new Date(`${old}T12:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" }))}. Do you have a newer one?</b> <span>Your history starts from what you give it, so recent work would be missing.</span><div class="acts">${folderBtn("", "Choose a folder on this computer")}<button class="btn${folders ? " ghost" : ""}" data-s="attach">Attach a newer one</button></div></div>` : ""}
     ${f0.length ? `<section class="svcs" id="setupFound" aria-label="Résumés found"><p>${it ? "" : `Tick ${split ? "only your own, " : ""}up to ${MOST}. `}Claude copies ${it ? "it" : "them"} into your history, word for word.</p>
       ${split ? groups.map((g) => `<h2 class="svcname">${esc(g[0].name || "No name found")}</h2><ul>${g.map(one).join("")}</ul>`).join("") : `<ul>${mine.map(one).join("")}</ul>`}
       ${names.length > 1 ? `<p class="starthint">You've ticked résumés for ${esc(and(names))}. Tick only your own.</p>` : ""}
-      <div class="acts"><button class="btn go" data-s="build"${S.pick.size ? "" : " disabled"}${off(busy)}>Build my history${S.pick.size > 1 ? ` from these ${S.pick.size}` : ""}</button>${full && f0.length > MOST ? `<span class="muted">${MOST} of ${MOST} ticked</span>` : ""}</div></section>${memo()}` : ""}
+      <div class="acts"><button class="btn${old ? " ghost" : " go"}" data-s="build"${S.pick.size ? "" : " disabled"}${off(busy)}>Build my history${S.pick.size > 1 ? ` from these ${S.pick.size}` : ""}</button>${full && f0.length > MOST ? `<span class="muted">${MOST} of ${MOST} ticked</span>` : ""}</div></section>${memo()}` : ""}
     ${(!f0.length || thin) && !S.wait.length && mail.length && !busy ? `<div class="acts"><span>Your sent mail may have ${thin && f0.length ? "a fuller one" : "one"}.</span>${mail.map((k) => `<button class="btn ghost small" data-s="mail" data-k="${k}">Look in ${PLACES[k].name}</button>`).join("")}</div>` : ""}
-    ${f0.length || S.wait.length ? "" : `<div class="acts"><button class="btn${mail.length ? " ghost" : " go"}" data-s="attach"${off(busy)}>Attach your résumé</button></div>${memo()}`}
+    ${f0.length || S.wait.length ? "" : `<div class="acts"><button class="btn${mail.length ? " ghost" : " go"}" data-s="attach"${off(busy)}>Attach your résumé</button>${folderBtn(" ghost", "Or choose a folder")}</div>${memo()}`}
     ${lookedHTML()}
     <details class="svcmore" id="setupElse"><summary>Look somewhere else</summary>${connectHTML(false)}</details>`;
+}
+/** Asked before the first search: without it, a city from the résumé would hide remote jobs. */
+function wishHTML() {
+  const w = F.want; return `<div class="fchecks wish" role="group" aria-labelledby="wishH"><p class="f" id="wishH">Where would you work? Tick all that suit you.</p>${C.MODES.map((m) => `<label><input type="checkbox" data-wish="${m}" ${w.modes.includes(m) ? "checked" : ""}> ${m[0].toUpperCase() + m.slice(1)}</label>`).join("")}</div>
+    <div class="wish"><label class="f" for="wishPay">Lowest yearly pay (optional)</label><input type="text" id="wishPay" inputmode="numeric" value="${esc(w.minPay)}" placeholder="60000"></div>${askMode && !w.modes.length ? `<p class="starthint" role="alert" id="wishHint">Tick at least one, so the search fits you.</p>` : ""}`;
 }
 function doneHTML() {
   const m = A.memo(), back = from === "new" && A.hasPosting(), sites = ["indeed", "zip", "dice"].filter((k) => state(k) === "ok").map((k) => PLACES[k].name), where = [...sites, ...(F.hasWeb() ? ["the web"] : [])];
   return `<section class="svcs svcdone"><h2 id="setupDone" tabindex="-1">${m?.done ? "Your history is ready." : "Claude already has your history."}</h2>
     ${m?.done ? `<p>Copied ${esc(m.done)}${m.from > 1 ? ` from ${m.from} résumés` : ""}.${m.left ? ` ${m.left === 1 ? "One thing" : `${m.left} things`} didn't match the source exactly, so ${m.left === 1 ? "it was" : "they were"} left out.` : ""}${m.missed ? ` ${m.missed === 1 ? "One résumé" : `${m.missed} résumés`} couldn't be copied.` : ""}${A.isPrivate() ? " Private mode is on, so it lasts until you close this page." : " You won't be asked for a résumé again."}</p>` : `<p>Everything here starts from it. You can look it over or change it under You.</p>`}
-    <div class="acts">${back ? `<button class="btn go" data-s="back">Check that job now</button>` : `<button class="btn go" data-s="jobs"${where.length ? "" : " disabled"}>Find jobs that fit me</button>`}<a href="#you" data-go="you">Look over my history</a>${m?.undo ? `<button class="link" data-s="undo">Forget it</button>` : ""}</div>
+    ${m?.from > 1 ? `<p>Several résumés rarely agree word for word. <button class="link" data-s="tidy">Check for repeats${m.older ? " and older claims" : ""}</button></p>` : ""}
+    ${back || !where.length ? "" : wishHTML()}
+    <div class="acts">${back ? `<button class="btn go" data-s="back">Check that job now</button>` : `<button class="btn go" data-s="jobs"${where.length ? "" : " disabled"}>Find jobs that fit me</button>`}<a href="#you" data-go="you">Look over my history</a>${m?.undo ? `<button class="link" data-s="undo">${m.replaced ? "Put the old one back" : "Forget it"}</button>` : m?.done ? "" : `<button class="link" data-s="over">Start over from another résumé</button>`}</div>
     ${back || !where.length ? "" : `<p class="muted small">Searches ${esc(and(where))} for the roles your history supports. They see the job titles and place, never your history. You can change the search after.</p>`}</section>
     ${sites.length === 3 ? "" : `<section class="svcs"><h3>Job sites</h3><ul>${KEYS.filter((k) => PLACES[k].site).map((k) => service(k, false)).join("")}</ul><p class="muted small">More job sites, more jobs. Connecting opens Claude's settings in a new tab.</p></section>`}`;
 }
 function draw() {
-  const box = $("#setupBody"); if (!box || !A.here()) return; const saved = T.hasSaved(), start = !saved && S.step === "start", none = start && !!F.conn() && !READS.some((k) => state(k) === "ok");
-  const f = document.activeElement, d = f?.dataset || {}, sel = !box.contains(f) ? "" : f.id ? `#${f.id}` : d.place ? `[data-place="${d.place}"]` : d.pick ? `[data-pick="${d.pick}"]` : d.s ? `[data-s="${d.s}"]${d.k ? `[data-k="${d.k}"]` : ""}` : f.matches("summary") ? `#${f.parentElement.id} > summary` : "", open = [...box.querySelectorAll("details[id]")].filter((x) => x.open).map((x) => x.id);
-  $("#setupSelf").hidden = saved || noClaude || S.step === "looking"; $("#setupLead").hidden = !start; $("#setupLead").textContent = none ? "Attach it once. Claude builds your history from it, then finds jobs that fit." : "Claude looks where you say. You pick which is yours.";
-  $("#setupH").textContent = saved ? "You're set up." : S.step === "looking" ? "Looking for your résumé." : S.step === "found" ? heading() : none ? "Start with your résumé." : "Let Claude find your résumé.";
-  box.innerHTML = noClaude ? `<div class="tnotice"><b>Claude isn't available in this view.</b> <span>Open this page in Claude while signed in to set it up.</span></div>` : saved ? doneHTML()
+  const box = $("#setupBody"); if (!box || !A.here()) return; if ($("#wishPay")) F.setPay($("#wishPay").value);
+  if (over && !T.hasSaved()) over = false; const has = saved(), start = !has && S.step === "start", none = start && !!F.conn() && !READS.some((k) => state(k) === "ok");
+  const f = document.activeElement, d = f?.dataset || {}, sel = !box.contains(f) ? "" : f.id ? `#${f.id}` : d.place ? `[data-place="${d.place}"]` : d.pick ? `[data-pick="${d.pick}"]` : d.wish ? `[data-wish="${d.wish}"]` : d.s ? `[data-s="${d.s}"]${d.k ? `[data-k="${d.k}"]` : ""}` : f.matches("summary") ? `#${f.parentElement.id} > summary` : "", open = [...box.querySelectorAll("details[id]")].filter((x) => x.open).map((x) => x.id);
+  $("#setupSelf").hidden = has || noClaude || S.step === "looking"; $("#setupLead").hidden = !start; $("#setupLead").textContent = over ? "Your saved history stays as it is until the new one is ready." : none ? "Attach it once. Claude builds your history from it, then finds jobs that fit." : "Claude looks where you say. You pick which is yours.";
+  $("#setupH").textContent = has ? "You're set up." : S.step === "looking" ? "Looking for your résumé." : S.step === "found" ? heading() : over ? "Start over from another résumé." : none ? "Start with your résumé." : "Let Claude find your résumé.";
+  box.innerHTML = noClaude ? `<div class="tnotice"><b>Claude isn't available in this view.</b> <span>Open this page in Claude while signed in to set it up.</span></div>` : has ? doneHTML()
     : S.step === "looking" ? `<section class="receipt" aria-label="Where Claude is looking"><p role="status"><b>${esc(S.note || "Reading only what you ticked")}</b></p><ul>${Object.entries(S.rows).map(rowHTML).join("")}</ul><button class="btn ghost small" id="setupStop" data-s="stop">Stop</button></section>` : S.step === "found" ? foundHTML() : `${S.bad ? `<p class="starthint" role="alert">${esc(S.bad)}</p>` : ""}${connectHTML(true)}`;
+  if (over && !noClaude && S.step !== "looking") box.insertAdjacentHTML("beforeend", `<div class="acts"><button class="link" data-s="nevermind">Keep the history I have</button></div>`);
   for (const id of open) { const x = $(`#${id}`); if (x) x.open = true; }
   if (sel) { const x = box.querySelector(sel); (x && !x.disabled ? x : $("#setupH")).focus({ preventScroll: true }); }
 }
 $("#setupBody").addEventListener("click", (e) => {
   const b = e.target.closest("[data-s]"), k = b?.dataset.s; if (!k || b.getAttribute("aria-disabled")) return;
-  if (k === "look") look(); if (k === "again") look(b.dataset.k); if (k === "mail") { tick[b.dataset.k] = true; look(b.dataset.k); } if (k === "stop") stop(); if (k === "recheck") recheck(); if (k === "conns") F.connections(); if (k === "attach") A.attach(); if (k === "build") build(); if (k === "back") A.back(); if (k === "jobs") A.findJobs();
+  if (k === "look") look(); if (k === "again") look(b.dataset.k); if (k === "mail") { tick[b.dataset.k] = true; look(b.dataset.k); } if (k === "stop") stop(); if (k === "recheck") recheck(); if (k === "conns") F.connections(); if (k === "attach") A.attach(); if (k === "build") build(); if (k === "back") A.back(); if (k === "folder") A.folder(); if (k === "tidy") A.tidy(); if (k === "over") startOver(); if (k === "nevermind") { over = false; S = fresh(); draw(); $("#setupH").focus({ preventScroll: true }); }
+  if (k === "jobs") { F.setPay($("#wishPay")?.value ?? F.want.minPay); if (!F.want.modes.length) { askMode = true; draw(); $("[data-wish]")?.focus(); return; } A.findJobs(); }
   if (k === "undo") { A.memo()?.undo(); draw(); $("#setupH").focus({ preventScroll: true }); }
 });
 $("#setupBody").addEventListener("change", (e) => {
-  const { place, pick } = e.target.dataset; if (place) { tick[place] = e.target.checked; draw(); }
+  const { place, pick, wish } = e.target.dataset; if (wish) { F.setModes([...document.querySelectorAll("[data-wish]")].filter((x) => x.checked).map((x) => x.dataset.wish)); draw(); } if (e.target.id === "wishPay") F.setPay(e.target.value); if (place) { tick[place] = e.target.checked; draw(); }
   if (pick) { S.touched = true; if (!e.target.checked) S.pick.delete(pick); else if (S.pick.size < MOST) S.pick.add(pick); draw(); if (S.pick.size >= MOST && S.found.length > MOST) A.announce(`${MOST} of ${MOST} ticked.`); }
 });
+/** Another résumé in place of the saved history. Nothing saved changes until the new one is built. */
+function startOver() { if (making()) return; A.clearMemo(); over = true; S = fresh(); draw(); $("#setupH")?.focus({ preventScroll: true }); }
 function enter(was) { if (was !== "setup") from = was; if (!F.conn()) F.connections(); A.sample().then((s) => { if (noClaude !== !s) { noClaude = !s; draw(); } }); draw(); }
-const forget = () => { const r = run; run = null; r?.ctl.abort(); tick = {}; S = fresh(); draw(); };
-return { enter, draw, forget, keep, busy: () => !!run, waiting: () => KEYS.some((k) => state(k) !== "ok") };
+const forget = () => { const r = run; run = null; r?.ctl.abort(); tick = {}; S = fresh(); over = askMode = false; draw(); };
+return { enter, draw, forget, keep, folder, startOver, MOST, busy: () => !!run, waiting: () => KEYS.some((k) => state(k) !== "ok") };
 };
 })(typeof window === "undefined" ? globalThis : window);
