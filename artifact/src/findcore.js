@@ -97,7 +97,7 @@
     return s >= 0.75 && !missing(j) && !j.watch ? (j.full && j.proved ? "strong" : "promising") : s >= 0.45 ? "stretch" : "long";
   }
   /** Worth opening the full posting to find out. */
-  const mayHit = (j) => !!(j.sure && !j.watch && !missing(j) && (score(j) ?? 0) >= 0.8);
+  const mayHit = (j, min) => !!(j.sure && !below(j, min) && !j.watch && !missing(j) && (score(j) ?? 0) >= 0.8);
   function cleanNeeds(list, lines) {
     return (Array.isArray(list) ? list : []).slice(0, 10).map((n) => ({ need: str(n?.need, 160), proof: cite(lines, n?.lines ?? []), ...(n?.must === true ? { must: true } : {}) })).filter((n) => n.need);
   }
@@ -107,7 +107,9 @@
   const MODES = ["remote", "hybrid", "on-site"];
   function modeOf(j) {
     const say = (t) => (/hybrid/i.test(t) ? "hybrid" : /remote/i.test(t) ? "remote" : /on-?\s?site|physical|in-person/i.test(t) ? "on-site" : "");
-    return say(j.mode || "") || say(j.location || "") || (/[(\[,|–-]\s*(?:100% |fully )?remote\b(?!\s+(?:sens|monitor|support))/i.test(j.title || "") ? "remote" : "");
+    // The title is the employer's own words, so "(Hybrid)" there beats a job site's remote flag.
+    const own = /\d\s*[- ]?days?[- ]*(?:a week |per week )?(?:on-?\s?site|in[- ]office)/i.test(j.title || "") ? "hybrid" : String(j.title || "").match(/[(\[,|–-]\s*(hybrid|on-?\s?site)\s*(?=[)\],|–-]|$)/i)?.[1] || "";
+    return say(own) || say(j.mode || "") || say(j.location || "") || (/[(\[,|–-]\s*(?:100% |fully )?remote\b(?!\s+(?:sens|monitor|support))/i.test(j.title || "") ? "remote" : "");
   }
   /** False only when the listing says it's done somewhere the person didn't pick. */
   const modeFits = (j, modes) => { const m = modeOf(j); return !modes?.length || !m || modes.includes(m); };
@@ -119,7 +121,7 @@
   /** A listing this old is usually gone. */
   const stale = (j, now) => !!j.posted && j.posted < addDays(now, -120);
   /** With a way of working asked for, a job that says it counts a little more than one that says nothing. */
-  const sure = (j, modes, min) => place(j) - (modes?.length && !modeOf(j) ? 0.1 : 0) - (below(j, min) ? 1 : 0) - (j.watch ? 0.4 : 0) - (j.needs?.length && !(j.full && j.proved) ? 0.15 : 0);
+  const sure = (j, modes, min) => place(j) - (modes?.length && !modeOf(j) ? 0.1 : 0) - (below(j, min) ? 1 : 0) - (j.watch ? 0.4 : 0) - (j.full && j.proved ? 0 : 0.15);
   /** A job known only by its title comes after every job that was read and is at least a stretch. */
   const place = (j) => score(j) ?? Math.min(worth(j), 0.44);
   const rankFor = (modes, min) => (a, b) => !!b.hit - !!a.hit || sure(b, modes, min) - sure(a, modes, min) || (b.needs?.length || 0) - (a.needs?.length || 0) || String(b.posted || b.foundAt).localeCompare(String(a.posted || a.foundAt));
@@ -157,7 +159,7 @@
   function mails(r, kind) {
     if (kind === "Gmail") return blocks(r).flatMap((b) => b?.threads || []).map((t) => { const m = t.messages?.[0] || {}; return { id: t.id, from: str(m.sender, 120), subject: str(m.subject), bit: str(m.snippet, 300), view: t.viewUrl || m.viewUrl || "" }; });
     return blocks(r).flatMap((b) => (Array.isArray(b) ? b : b?.value || b?.results || b?.emails || [b])).filter((m) => m && typeof m.uri === "string" && m.uri.startsWith("mail:///"))
-      .map((m) => ({ id: m.uri, from: str(typeof m.sender === "string" ? m.sender : m.sender?.address || m.from, 120), subject: str(m.subject), bit: str(m.summary || m.bodyPreview || m.preview, 300), view: m.webLink || "" }));
+      .map((m) => ({ id: m.uri, from: str(typeof m.sender === "string" ? m.sender : m.sender?.address || m.from, 120), at: str(m.receivedDateTime || m.received || m.date, 40), subject: str(m.subject), bit: str(m.summary || m.bodyPreview || m.preview, 300), view: m.webLink || "" }));
   }
   const MONTHS = "january february march april may june july august september october november december".split(" ");
   const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
@@ -203,7 +205,9 @@
   }
   /** What to show for pay: the posting's own words, and never a guess at what the number covers. */
   /** "165000 - 200000" as a person would write it. The numbers stay as sent. */
-  const payText = (p) => (/^[\d.,\s$–-]+$/.test(p) && /\d{5}/.test(p) ? p.replace(/\$?\s?(\d{4,})(?:\.\d+)?/g, (_, n) => money(Number(n))).replace(/\s*[–-]\s*/, " to ").trim() : p);
+  const NUM = "(?:USD|US\\$|\\$)?\\s*(\\d{2,3},\\d{3}|\\d{5,6})(?:\\.\\d+)?", YEARLY = new RegExp(`^${NUM}(?:\\s*(?:-|–|—|to)\\s*${NUM})?\\s*(?:(?:per|a|an|/)\\s*(?:year|annum|yr)|yearly|annually)?\\.?$`, "i");
+  const payText = (p) => { const m = String(p).trim().match(YEARLY); if (!m) return payList(p); const [a, b] = [m[1], m[2]].map((x) => (x ? money(Number(x.replace(/,/g, ""))) : "")); return b && b !== a ? `${a} to ${b}` : a; };
+  const payList = (p) => (/^[\d.,\s$–-]+$/.test(p) && /\d{5}/.test(p) ? p.replace(/\$?\s?(\d{4,})(?:\.\d+)?/g, (_, n) => money(Number(n))).replace(/\s*[–-]\s*/, " to ").trim() : p);
   const pay = (j) => payText(j.pay || "") || "No pay found yet";
   const payUnclear = (j) => /\d/.test(j.pay || "") && !/base|total|salary|ote|hour|\bhr\b|equity|bonus|commission|not stated/i.test(j.pay);
   const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number), t = new Date(y, m - 1, d + n); return day(t); };

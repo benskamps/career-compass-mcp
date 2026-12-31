@@ -4,6 +4,7 @@
 (function (root) {
 const SET = "cc-inbox", EVERY = 4 * 36e5, BOX = { mail: { server: "Gmail", name: "Gmail" }, outlook: { server: "Microsoft 365", name: "Outlook" } };
 const KINDS = ["interview", "reply", "rejection", "offer"], OPEN = ["applied", "screening", "interviewing", "offer", "negotiating"];
+const startOf = (d) => { const [y, m, n] = String(d || "").slice(0, 10).split("-").map(Number); return y && m && n ? +new Date(y, m - 1, n) : 0; };
 const obj = (x) => !!x && typeof x === "object" && !Array.isArray(x), list = (x) => (Array.isArray(x) ? x : []);
 /** The name as an email would say it: no "Inc". */
 const short = (co) => String(co || "").replace(/["(){}]/g, " ").replace(/,?\s+(inc|llc|ltd|corp|corporation|co|company)\.?$/i, "").replace(/\s+/g, " ").trim();
@@ -11,7 +12,7 @@ const names = (jobs) => [...new Set(jobs.map((j) => short(j.company)).filter((n)
 const queryFor = (k, jobs, days) => { const n = names(jobs).map((x) => `"${x}"`); return k === "mail" ? `newer_than:${days}d -in:sent {${n.join(" ")}}` : n.join(" OR "); };
 /** Messages that name one of the employers, newest version of each thread. */
 function mailsOf(k, r, C) {
-  if (k === "mail") return C.blocks(r).flatMap((b) => b?.threads || []).map((t) => { const m = list(t.messages).at(-1) || {}; return { id: t.id, key: `${t.id}|${t.messageCount || list(t.messages).length}`, from: C.str(m.sender, 120), subject: C.str(m.subject), bit: C.str(m.snippet, 300), view: t.viewUrl || m.viewUrl || "" }; }).filter((m) => m.id);
+  if (k === "mail") return C.blocks(r).flatMap((b) => b?.threads || []).map((t) => { const m = list(t.messages).at(-1) || {}; return { id: t.id, key: `${t.id}|${t.messageCount || list(t.messages).length}`, from: C.str(m.sender, 120), at: C.str(m.date, 40), subject: C.str(m.subject), bit: C.str(m.snippet, 300), view: t.viewUrl || m.viewUrl || "" }; }).filter((m) => m.id);
   return C.mails(r, "Outlook").map((m) => ({ ...m, key: m.id }));
 }
 /** Claude's reading, kept only where the message bears it out: a job on the list, its employer named, the quote word for word. */
@@ -20,11 +21,16 @@ function checked(a, mails, jobs, C) {
   for (const x of list(a?.mail)) {
     const m = mails[Number(x?.n) - 1], j = jobs[Number(x?.job) - 1]; if (!m || !j || !KINDS.includes(x.kind)) continue;
     const hay = ` ${C.flat(`${m.from} ${m.subject} ${m.text}`)} `, quote = C.str(x.quote, 220).replace(/…$/, ""), q = C.flat(quote);
-    if (q.split(" ").length < 3 || !hay.includes(q) || !hay.includes(C.flat(short(j.company)))) continue;
-    if (!out.some((o) => o.id === j.id && o.key === m.key)) out.push({ id: j.id, key: m.key, box: m.box, kind: x.kind, quote, link: /^https:\/\/(mail\.google\.com|outlook\.(office|office365|live)\.com|outlook\.cloud\.microsoft)\//.test(m.view) ? m.view : "" });
+    const at = Date.parse(m.at) || 0; if (at && at < startOf(j.dateApplied)) continue; // written before they applied, so it's about something else
+    if (!hay.includes(` ${C.flat(short(j.company))} `)) continue;
+    // Without the message's own words, all the page can say is that they wrote.
+    const sure = q.split(" ").length >= 3 && hay.includes(q);
+    if (!out.some((o) => o.id === j.id && o.key === m.key)) out.push({ id: j.id, key: m.key, box: m.box, kind: sure ? x.kind : "reply", at, quote: sure ? quote : "", link: /^https:\/\/(mail\.google\.com|outlook\.(office|office365|live)\.com|outlook\.cloud\.microsoft)\//.test(m.view) ? m.view : "" });
   }
   return out;
 }
+/** One piece of news for each job: the newest, but a plain reply never hides an interview, a no or an offer. */
+function latest(found) { const big = (f) => (f.kind === "reply" ? 0 : 1); return [...found].sort((a, b) => big(b) - big(a) || (b.at || 0) - (a.at || 0)).filter((f, i, all) => all.findIndex((x) => x.id === f.id) === i); }
 /** Good news moves a job on by itself. Closing one, or an offer, waits for the person. */
 const moveFor = (kind, status) => (kind === "interview" && ["applied", "screening"].includes(status) ? "interviewing" : kind === "reply" && status === "applied" ? "screening" : "");
 
@@ -62,13 +68,14 @@ ${part.map((m, n) => `Email ${n + 1}: ${find.wrap(`From: ${m.from}\nSubject: ${m
       good++;
     } catch (e) { if (T.quiet(e) || e?.code === "no_claude") throw e; bad.push(find.explain(e, BOX[k].name)); }
     if (mine !== gen) return false;
-    for (const f of found) {
-      const a = A.apps().find((x) => x.id === f.id); if (!a || set.items.some((x) => x.key === f.key)) continue;
-      const to = moveFor(f.kind, a.status); if (to && await A.move(f.id, to)) f.was = a.status; if (mine !== gen) return false;
+    const news = latest(found);
+    for (const { at, ...f } of news) {
+      const a = A.apps().find((x) => x.id === f.id); if (!a || set.items.some((x) => x.key === f.key || (x.id === f.id && f.kind === "reply" && x.kind !== "reply"))) continue;
+      const to = f.quote && moveFor(f.kind, a.status); if (to && await A.move(f.id, to)) f.was = a.status; if (mine !== gen) return false;
       set.items = [f, ...set.items.filter((x) => x.id !== f.id)].slice(0, 20);
     }
     set.seen = [...new Set([...set.seen, ...read])].slice(-400); if (good) set.checked = new Date().toISOString();
-    note = bad.length ? bad.join(" ") : asked && !found.length ? "Nothing new from them." : ""; await save().catch(() => {}); if (found.length) A.announce(`${found.length === 1 ? "One employer" : `${found.length} employers`} wrote back.`);
+    note = bad.length ? bad.join(" ") : asked && !found.length ? "Nothing new from them." : ""; await save().catch(() => {}); if (news.length) A.announce(`${news.length === 1 ? "One employer" : `${news.length} employers`} wrote back.`);
   } catch (e) { if (mine === gen) note = T.quiet(e) ? "" : T.errCopy(e).join(" "); } finally { if (mine === gen) { busy = false; A.redraw(); draw(); } }
   return good > 0;
 }
@@ -86,13 +93,13 @@ async function start() {
   const c = col(), mine = gen; if (!c) return;
   try { const x = await c.doc(SET).get(), v = x.exists ? x.data().v : null; if (mine !== gen) return;
     if (obj(v)) set = { on: v.on === true, checked: Number.isFinite(Date.parse(v.checked)) ? v.checked : "", seen: list(v.seen).filter((s) => typeof s === "string").slice(-400), items: list(v.items).filter((i) => obj(i) && typeof i.id === "string" && KINDS.includes(i.kind) && typeof i.quote === "string").map((i) => ({ id: i.id, key: String(i.key || ""), box: BOX[i.box] ? i.box : "mail", kind: i.kind, quote: i.quote.slice(0, 220), link: /^https:\/\//.test(i.link || "") ? i.link : "", ...(OPEN.includes(i.was) ? { was: i.was } : {}) })) }; } catch { return; }
-  loaded = true; if (jobs().length && !find.conn()) await find.connections(); if (mine === gen) { draw(); due(); }
+  loaded = true; if (set?.items.length) A.redraw(); if (jobs().length && !find.conn()) await find.connections(); if (mine === gen) { draw(); if (set?.items.length) A.redraw(); due(); }
 }
 const due = () => { if (set?.on && !document.hidden && Date.now() - (Date.parse(set.checked) || 0) > EVERY) check(); };
 function itemHTML(x) {
   const a = A.apps().find((j) => j.id === x.id); if (!a) return ""; const co = esc(a.company), b = (k, t, g = " ghost") => `<button class="btn${g}" type="button" data-in="${k}">${t}</button>`;
   const [h, acts] = { interview: [`${co} wants to talk.`, b("date", "Add the date", "") + b("ok", "Got it")], reply: [`${co} wrote to you.`, b("ok", "Got it")], rejection: [`${co} may have said no.`, b("close", "Close it", "") + b("ok", "That's not it")], offer: [`${co} may have made you an offer.`, b("offer", "Yes, open the offer", "") + b("ok", "That's not it")] }[x.kind];
-  return `<div class="loop" data-in-of="${esc(x.id)}"><div><h3>${h}</h3><p>“${esc(x.quote)}”${x.link ? ` <a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Open the email</a>` : ""}</p>${x.was ? `<p class="small">Moved from ${esc(A.stage(x.was))} to ${esc(A.stage(moveFor(x.kind, x.was) || a.status))}. <button class="link" type="button" data-in="undo">Move it back</button></p>` : ""}</div><div class="acts">${acts}</div></div>`;
+  return `<div class="loop" data-in-of="${esc(x.id)}"><div><h3>${h}</h3><p>${x.quote ? `“${esc(x.quote)}”` : "Claude couldn't tell what it means, so read it yourself."}${x.link ? ` <a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Open the email</a>` : ""}</p>${x.was ? `<p class="small">Moved from ${esc(A.stage(x.was))} to ${esc(A.stage(moveFor(x.kind, x.was) || a.status))}. <button class="link" type="button" data-in="undo">Move it back</button></p>` : ""}</div><div class="acts">${acts}</div></div>`;
 }
 function html() {
   if (!loaded || A.isPrivate()) return ""; const ks = boxes(), items = set?.items.map(itemHTML).join("") || "", n = note ? `<p class="small" role="status">${esc(note)}</p>` : "", head = (t) => `<h2 id="inboxH" tabindex="-1">${t}</h2>`;
@@ -103,7 +110,7 @@ function html() {
 function draw() { const el = $("#inbox"); if (!el) return; const h = html(); if (h === drawn && !!el.innerHTML === !!h) return; const had = el.contains(document.activeElement); el.innerHTML = drawn = h; const plan = $("#plan"), up = h.includes("data-in-of"); if (up !== el.classList.contains("up")) { el.classList.toggle("up", up); up ? plan.before(el) : plan.after(el); } /* news goes first */ if (had) $("#inboxH")?.focus({ preventScroll: true }); const old = $("#sweepBtn"); if (old) old.hidden = !!set?.on; }
 document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-in]"); if (!b) return; const k = b.dataset.in; if (k === "on") turnOn(); else if (k === "off") turnOff(); else if (k === "check") check(true); else answer(b.closest("[data-in-of]").dataset.inOf, k); });
 document.addEventListener("visibilitychange", () => { if (loaded) due(); });
-return { start, draw, check, DOCS: [SET], info: () => (set ? { on: set.on, n: set.items.length, size: JSON.stringify(set).length } : null), forget() { gen++; ctl?.abort(); set = null; busy = false; note = ""; draw(); } };
+return { start, draw, check, DOCS: [SET], info: () => (set ? { on: set.on, n: set.items.length, ids: html().includes("data-in-of") ? set.items.map((i) => i.id) : [], size: JSON.stringify(set).length } : null), forget() { gen++; ctl?.abort(); set = null; busy = false; note = ""; draw(); } };
 }
-root.CCInbox = CCInbox; root.CCInboxCore = { queryFor, mailsOf, checked, moveFor, short };
+root.CCInbox = CCInbox; root.CCInboxCore = { queryFor, mailsOf, checked, latest, moveFor, short };
 })(typeof window !== "undefined" ? window : globalThis);

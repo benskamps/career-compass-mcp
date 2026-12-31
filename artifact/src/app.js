@@ -78,7 +78,7 @@ function loadedWork(w) {
   if (obj(w)) for (const [id, x] of Object.entries(w)) {
     if (!obj(x)) continue;
     const cv = cvOk(x.cv) ? x.cv : undefined;
-    out[id] = { ...(typeof x.posting === "string" ? { posting: x.posting } : {}), ...(obj(x.fit) ? { fit: x.fit } : {}), ...(cv ? { cv } : {}), ...(obj(x.prep) && obj(x.prep.sheet) ? { prep: x.prep } : {}) };
+    out[id] = { ...(typeof x.posting === "string" ? { posting: x.posting } : {}), ...(obj(x.fit) ? { fit: x.fit } : {}), ...(cv ? { cv } : {}), ...(obj(x.first) && Array.isArray(x.first.needs) ? { first: { label: String(x.first.label || "").slice(0, 40), why: String(x.first.why || "").slice(0, 700), watch: String(x.first.watch || "").slice(0, 400), full: x.first.full === true, needs: x.first.needs.filter((n) => obj(n) && typeof n.need === "string").slice(0, 10).map((n) => ({ need: n.need, proof: (Array.isArray(n.proof) ? n.proof : []).filter((s) => typeof s === "string") })) } } : {}), ...(obj(x.prep) && obj(x.prep.sheet) ? { prep: x.prep } : {}) };
   }
   return out;
 }
@@ -1540,14 +1540,14 @@ $("#themeName").addEventListener("click", () => { go("you"); const x = $("#theme
 drawTheme();
 function renderPlan() {
   const all = apps(), none = !all.length; $("#welcome").hidden = !none; for (const el of $$("#hello [data-has], #hello [data-hasnt]")) el.hidden = tools.hasSaved() !== ("has" in el.dataset); $("#day").hidden = none;
-  const p = CCLoops.plan(all, job.facts, new Date()), open = p.loops, shown = open.slice(0, 3);
-  const n = shown.length + (p.lead && p.lead.score >= 60 ? 1 : 0); // what Today shows, so never a pile
+  const mail = new Set(inbox?.info()?.ids || []), p = CCLoops.plan(all.filter((a) => !mail.has(a.id)), job.facts, new Date()), open = p.loops, shown = open.slice(0, 3);
+  const n = shown.length + (p.lead && p.lead.score >= 60 ? 1 : 0) + mail.size; // what Today shows, so never a pile
   $$("[data-count]").forEach((el) => { el.hidden = !n; el.textContent = n; }); $$('[data-go="today"]:not(.brand)').forEach((a) => a.setAttribute("aria-label", n ? `Today, ${n} waiting for you` : "Today"));
   if (none) { put($("#plan"), ""); return; }
   const x = p.lead, job1 = (y) => `<li><a href="#job-${esc(y.id)}" data-go="job-${esc(y.id)}">${esc(y.app.company)}</a><span>${esc(y.kind === "wait" ? y.why : y.title)}</span></li>`;
   const lead = x ? `<section class="lead" data-of="${esc(x.id)}"><h1 tabindex="-1">${esc(x.title)}</h1><p>${esc(x.why)}</p><div class="acts">${x.acts.slice(0, 2).map((c, i) => `<button class="btn${i ? " ghost" : ""}" data-act-n="${i}">${esc(c.label)}</button>`).join("")}</div></section>`
     : open.length ? `<section class="lead"><h1 tabindex="-1">${open.length > 3 ? "A few quick answers" : COUNT[open.length]}, and you're caught up.</h1></section>`
-    : inbox?.info()?.n ? `<section class="lead"><h1 tabindex="-1">You have mail about your jobs.</h1><p>Answer what's above, and you're caught up.</p></section>`
+    : mail.size ? `<section class="lead"><h1 tabindex="-1">You have mail about your jobs.</h1><p>Answer what's above, and you're caught up.</p></section>`
     : `<section class="lead"><h1 tabindex="-1">Nothing needs you today.</h1><p>Your dates are kept here, and the next one that needs you will be the headline.</p><div class="acts"><a class="btn" href="#new" data-go="new">Add a job</a></div></section>`;
   const loops = shown.length || state.closed.length ? `<section class="loops" aria-label="Quick answers">${x && shown.length ? `<h2>${open.length > 3 ? "Quick answers" : COUNT[shown.length]}</h2>` : ""}${state.closed.filter((c, i, l) => c.draft || c.writing || c.err || i >= l.length - 3).map(shutHTML).join("")}${shown.map(loopHTML).join("")}${open.length > 3 ? `<p class="more-loops"><a href="#jobs" data-go="jobs">${open.length - 3} more under Jobs</a></p>` : ""}${open.length ? "" : `<div class="allclear" tabindex="-1"><p><span class="hl">All caught up.</span> Go and do something else.</p></div>`}</section>` : "";
   const list = (h, xs) => (xs.length ? `<section class="easy"><h2>${h}</h2><ul>${xs.slice(0, 5).map(job1).join("")}${xs.length > 5 ? `<li><a href="#jobs" data-go="jobs">${xs.length - 5} more under Jobs</a></li>` : ""}</ul></section>` : "");

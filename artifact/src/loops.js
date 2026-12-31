@@ -61,6 +61,7 @@ function step(a, facts = {}, now = new Date()) {
     if (facts.cv === "ready") return s("loop", 56, `Did your ${co} résumé go out?`, "It's written and ready to send.", [applied("Yes, I sent it"), set("Not yet", soon, `${co} is still open. ${back(soon)}`), drop("I dropped it")]);
     if (facts.fit === "long shot") return s("next", 24, `${co} is a long shot.`, "Your fit check says so. Let it go, or apply knowing the odds.", [go("See why", "fit"), drop("Let it go")]);
     if (facts.fit) return s("next", 50, `Write your résumé for ${co}.`, facts.fit === "strong" ? "You're a strong fit. This is what stands between you and applying." : "It's a stretch, so the wording matters.", [go("Write my résumé", "write"), applied("I already applied")]);
+    if (facts.first && quiet < 7) return s("next", 38, `Do the full check on ${co}.`, `A first look said: ${facts.first.toLowerCase()}.`, [go("Check my fit", "fit")]);
     return s("next", quiet >= 7 ? 40 : 35, `See if you fit ${co}.`, quiet >= 7 ? `You saved it ${quiet} days ago. Check it, or drop it.` : "Before you spend an evening on it.", [go("Check my fit", "fit"), ...(quiet >= 7 ? [drop("Drop it")] : [])]);
   }
   if (phase === "decide") {

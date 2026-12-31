@@ -30,4 +30,11 @@ test("an empty list is empty, and an answer with no list says what it was", () =
   assert.deepEqual(C.openings("ZipRecruiter", { content: [{ type: "text", text: JSON.stringify({ results: [] }) }] }), { jobs: [], odd: "" });
   assert.equal(C.openings("ZipRecruiter", { content: [{ type: "text", text: "No jobs found" }] }).odd, ""); assert.match(C.openings("ZipRecruiter", { content: [{ type: "text", text: "Please sign in" }] }).odd, /sign in/); assert.equal(C.openings("Dice", {}).odd, "an empty answer");
 });
+test("pay reads the same however a site writes it, and anything else stays as sent", () => {
+  for (const [p, s] of [["USD 65,000.00 - 80,000.00 per year", "$65,000 to $80,000"], ["$210000 - $260000 per annum", "$210,000 to $260,000"], ["USD150,000 - USD210,000", "$150,000 to $210,000"], ["$84,000 to $84,000", "$84,000"], ["$90K-$110K plus equity", "$90K-$110K plus equity"], ["$45 - $60 an hour", "$45 - $60 an hour"], ["From $90,000", "From $90,000"], ["CAD 90,000 - 99,000", "CAD 90,000 - 99,000"]]) assert.equal(C.pay({ pay: p }), s, p);
+});
+test("a title that says hybrid or on-site beats a job site's remote flag", () => {
+  for (const [title, m] of [["Harbor Lead - Boise, ID (Hybrid)", "hybrid"], ["Dock Architect (3-days-Onsite)", "hybrid"], ["Dock Lead - Onsite", "on-site"], ["Hybrid Cloud Lead", "remote"], ["Lead, Hybrid Cloud Systems", "remote"]]) assert.equal(C.modeOf({ title, mode: "remote" }), m, title);
+});
+test("a sure hit can't pay too little", () => { const j = job({ sure: true, pay: "$50K" }); assert.equal(C.mayHit(j, 100000), false); assert.equal(C.mayHit(j, ""), true); });
 process.exitCode = bad ? 1 : 0;

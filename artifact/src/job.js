@@ -34,7 +34,7 @@ function labels(a) {
   const next = rounds.filter((r) => r.date && r.date >= today()).sort((x, y) => x.date.localeCompare(y.date))[0], past = rounds.at(-1);
   const v = w.fit ? T.readFit(w.fit).v : "", pay = Number(a.offer?.baseSalary);
   return {
-    fit: { strong: "Strong", stretch: "A stretch", "long shot": "A long shot" }[v] || "",
+    fit: { strong: "Strong", stretch: "A stretch", "long shot": "A long shot" }[v] || (w.first ? `First look: ${w.first.label.toLowerCase()}` : ""),
     apply: a.dateApplied && a.status !== "discovered" ? `Sent ${A.fmtDate(a.dateApplied)}` : a.status !== "discovered" ? "Sent" : w.cv ? (T.cvs.nextCheck(w.cv) ? "One line to check" : "Résumé ready") : "",
     interview: next ? A.fmtDate(next.date) : past ? (past.date ? `Met ${A.fmtDate(past.date)}` : `${rounds.length} logged`) : "",
     offer: a.status === "accepted" ? "Accepted" : pay > 0 ? pay.toLocaleString("en-US") + (a.offer.currency && a.offer.currency !== "USD" ? ` ${a.offer.currency}` : "") : a.offer?.expiresDate ? `By ${A.fmtDate(a.offer.expiresDate)}` : ["offer", "negotiating"].includes(a.status) ? "In hand" : "",
@@ -48,7 +48,7 @@ function blank(a, k) {
 /** What the next-step rules need to know about a job. */
 function facts(a) {
   const w = work(a.id), co = a.company.toLowerCase(), last = (a.interviewRounds || []).at(-1)?.date;
-  return { fit: w.fit ? T.readFit(w.fit).v : "", cv: w.cv ? (T.cvs.nextCheck(w.cv) ? "check" : "ready") : "", cvNew: !!w.cv && w.cv.at === today(), prep: !!w.prep, file: w.cv ? T.cvs.file(w.cv, a.company).filename : "",
+  return { first: w.first?.label || "", fit: w.fit ? T.readFit(w.fit).v : "", cv: w.cv ? (T.cvs.nextCheck(w.cv) ? "check" : "ready") : "", cvNew: !!w.cv && w.cv.at === today(), prep: !!w.prep, file: w.cv ? T.cvs.file(w.cv, a.company).filename : "",
     debriefed: !!last && (A.journal() || []).some((e) => e.type === "interview_insight" && String(e.company || "").toLowerCase() === co && String(e.date || "").slice(0, 10) >= last) };
 }
 const thinking = (id) => `<div class="think" role="status"><i></i>${esc(running[id].msg)}</div><button type="button" class="btn" data-j="stop">Stop</button>`;
@@ -103,6 +103,8 @@ function panel(a) {
   const id = a.id, w = work(id), s = stepOf(a), run = running[id];
   if (s === "fit") {
     if (run?.what === "fit") return thinking(id);
+    if (!w.fit && w.first?.needs?.length) { const f = w.first, yes = f.needs.filter((n) => n.proof.length).length;
+      return `<h2>First look: ${esc(f.label)}</h2>${f.why ? `<p>${esc(f.why)}</p>` : ""}${f.watch ? `<p><b>Check first:</b> ${esc(f.watch)}</p>` : ""}<p>Your history shows ${yes} of ${f.needs.length} things they ask for${f.full ? "" : ", from a short listing"}.</p><ul class="fneeds">${window.CCNeeds(f.needs)}</ul><p>The full check gives a verdict you can plan on, and the two gaps to fix first.</p>${asks(a)}${trouble(id)}<div class="acts"><button class="btn go" data-j="fit">Do the full check</button></div>`; }
     if (!w.fit) return `<h2>Do you fit this one?</h2><p>Claude sets the posting beside your history: an honest verdict, what your history proves, and the two gaps to fix first.</p>${asks(a)}${trouble(id)}<div class="acts"><button class="btn go" data-j="fit">Check my fit</button></div>`;
     const f = T.readFit(w.fit);
     return `${T.fitBody(f)}${asks(a)}${trouble(id)}${run ? thinking(id) : `<div class="acts">${w.cv ? `<button class="btn go" data-j="see">See my résumé</button>` : `<button class="btn${f.v === "long shot" ? "" : " go"}" data-j="write">Write my résumé</button>`}</div>`}

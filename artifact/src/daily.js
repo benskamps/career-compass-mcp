@@ -16,7 +16,7 @@ function promptFor(token, title) {
 2. Find the page. List this person's own artifacts whose title contains "Career Compass" (it was called ${JSON.stringify(String(title || "Career Compass").slice(0, 120))}). For each, call db_whoami for their id there, then db_get data/users/<id>/${SET}. The right page is the one whose v.token is exactly "${token}". If none matches, the person deleted this search: stop.
 3. Read v in that document. If v.on isn't true, stop. If v.opened is more than 21 days before today, the page isn't being used: skip to step 6 with no jobs and "paused": true.
 4. Search each place in v.sites for each title in v.titles. When a title finds nothing, try its "other" titles. Use v.where, v.country, v.modes, v.minPay and v.days as filters where the search has them. When v.modes is only remote, search for remote jobs across the country, not one city. For web, search for single postings on employers' own careers pages. If a place fails, try it once more, note it, and carry on with the others.
-5. Choose at most 10: the closest to v.titles, posted within v.days. Leave out anything v.avoid says to skip, anything plainly not in v.modes when that isn't empty, and any job already in v.skip, which lists "company|title" in lowercase without punctuation or endings such as Inc.
+5. Choose at most 10: the closest to v.titles, posted within v.days. Leave out anything v.avoid says to skip, anything whose highest stated yearly pay is below v.minPay, anything plainly not in v.modes when that isn't empty, and any job already in v.skip, which lists "company|title" in lowercase without punctuation or endings such as Inc.
 6. Read data/users/<id>/${FINDS}. If it exists and its v.ranAt differs from the other document's v.taken, keep its jobs and add yours after them, 40 at most, no repeats. Otherwise start over. Then write that one document with op "set" (with ifVersion when it exists):
 {"v":{"token":"${token}","ranAt":"<the time now, ISO 8601>","paused":false,"sites":[{"site":"indeed|dice|zip|web","ok":true,"read":0}],"jobs":[{"site":"indeed|dice|zip|web","title":"","company":"","location":"","mode":"remote|hybrid|on-site or empty","pay":"","posted":"YYYY-MM-DD or empty","link":"https://...","ref":"the site's own id for the job, or empty","about":"up to 60 words on what it involves and requires"}]}}
 Write it even when you found nothing, so the page can say the search ran.
@@ -39,7 +39,7 @@ const pickEnv = (envs) => { const l = list(envs).filter((e) => obj(e) && e.kind 
 
 function CCDaily(A, find) {
 const C = root.CCFindCore, { $, esc } = A;
-let set = null, got = null, busy = "", err = "", sent = "", timer = 0, off = null, gen = 0, taking = false, drawn = "";
+let set = null, got = null, busy = "", err = "", sent = "", timer = 0, off = null, gen = 0, taking = false, drawn = "", queued = false;
 const col = () => (A.isPrivate() ? null : A.col());
 const count = (n, s) => `${n} ${s}${n === 1 ? "" : "s"}`;
 const call = (tool, input) => find.ask(SERVER, tool, input);
@@ -59,7 +59,8 @@ async function save() { const c = col(); if (!c || !set) throw { say: "Your acco
 function sync() { if (!set?.on || busy) return; clearTimeout(timer); timer = setTimeout(() => { if (set?.on && !busy && JSON.stringify(wants()) !== sent) save().catch(() => {}); }, 1500); }
 
 async function turnOn() {
-  if (busy) return; const mine = gen; err = ""; busy = "Setting it up"; draw();
+  if (busy) return; if (find.busyNow()) { queued = true; err = ""; draw(); return; } // pressed during a look: it turns on when that ends
+  const mine = gen; err = ""; busy = "Setting it up"; draw();
   try {
     if (!col()) throw { say: "Your account isn't answering, so this can't be saved yet." };
     const not = await find.readyForDaily(); if (not) throw { say: not };
@@ -112,13 +113,14 @@ async function look() { const c = col(); if (!c || !set) return; const mine = ge
 const clock = (iso) => { const d = new Date(iso), now = new Date(), t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); return d.toDateString() === now.toDateString() ? `today at ${t}` : d.toDateString() === new Date(now - 864e5).toDateString() ? `yesterday at ${t}` : `on ${d.toLocaleDateString([], { month: "short", day: "numeric" })}`; };
 const and = (a) => (a.length < 2 ? a[0] || "" : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
 function lastHTML() {
-  const l = set.last, late = Date.now() - Date.parse(l?.at || set.since || "") > 30 * 36e5;
+  const l = set.last, late = Date.now() - Math.max(Date.parse(l?.at) || 0, Date.parse(set.since) || 0) > 30 * 36e5;
   if (l?.paused) return "It paused because this page hadn't been opened for three weeks. It starts again tomorrow.";
   const ran = l ? `Last looked ${esc(clock(l.at))}: ${l.up || !l.down.length ? (l.n ? `${count(l.n, "new job")}.` : "nothing new.") : "no place answered."}${l.up && l.down.length ? ` ${esc(and(l.down))} didn't answer.` : ""}` : "The first look is tomorrow morning.";
   return late ? `${l ? ran : "It hasn't looked yet."} <b>It has missed a day.</b> Check "${TASK}" in your scheduled tasks in Claude, or turn this off and on again.` : ran;
 }
 function html() {
   const e = err ? `<p class="starthint" role="alert">${esc(err)}</p>` : "", wrap = (h, b) => `<section class="daily" aria-labelledby="dailyH"><h2 id="dailyH" tabindex="-1">${h}</h2>${b}${e}</section>`;
+  if (queued) return wrap("Look for me every day", `<p role="status"><i class="spin" aria-hidden="true"></i> This turns on when Claude has finished looking.</p><div class="acts"><button class="link" type="button" data-daily="wait">Don't turn it on</button></div>`);
   if (busy) return wrap("Look for me every day", `<p role="status"><i class="spin" aria-hidden="true"></i> ${busy}. Claude may ask you to allow it.</p>`);
   if (set?.on) { const w = wants(); return wrap("Claude looks for you every day", `<p>Around ${esc(set.at.replace(/:.*/, ""))} each morning, on ${esc(and(w.sites.map((k) => (k === "web" ? "the web" : SITE[k]))))}. New jobs are here when you open this page.</p><p>${lastHTML()}</p><div class="acts"><button class="btn ghost small" type="button" data-daily="off">Turn it off</button></div>`); }
   if (A.isPrivate()) return "";
@@ -126,13 +128,13 @@ function html() {
   if (!can || !A.col()) return wrap("Look for me every day", `<p>Claude can search every morning while this page is closed, but not from here.</p><p class="muted small">It needs a paid Claude plan. If someone shared this page with you, it also needs your own copy: choose <b>Make your own</b> (or <b>Duplicate</b>) at the top, then turn it on there.</p>`);
   return wrap("Look for me every day", `<p>Claude can run this search every morning while this page is closed. New jobs will be here when you open it.</p><div class="acts"><button class="btn ghost" type="button" data-daily="on">Turn it on</button></div><p class="muted small">It adds one scheduled task to your Claude, which needs a paid plan and uses some of its limits. It only searches: it never applies, sends anything or reads your email. Your search and what it finds are saved with your jobs.</p>`);
 }
-function draw(focus) { const el = $("#findDaily"); if (!el) return; const had = el.contains(document.activeElement); const h = html(); if (drawn !== h || !el.innerHTML !== !h) el.innerHTML = drawn = h; if (focus && (had || document.activeElement === document.body)) $("#dailyH")?.focus({ preventScroll: true }); }
-document.addEventListener("click", (e) => { const k = e.target.closest?.("[data-daily]")?.dataset.daily; if (k === "on") turnOn(); if (k === "off") turnOff(); });
+function draw(focus) { if (queued && !find.busyNow()) { queued = false; setTimeout(turnOn, 0); } const el = $("#findDaily"); if (!el) return; const had = el.contains(document.activeElement); const h = html(); if (drawn !== h || !el.innerHTML !== !h) el.innerHTML = drawn = h; if (focus && (had || document.activeElement === document.body)) $("#dailyH")?.focus({ preventScroll: true }); }
+document.addEventListener("click", (e) => { const k = e.target.closest?.("[data-daily]")?.dataset.daily; if (k === "on") turnOn(); if (k === "off") turnOff(); if (k === "wait") { queued = false; draw(true); } });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && set) look(); });
 return {
   start, draw, sync, on: () => !!set?.on, info: () => (set ? { on: set.on, size: JSON.stringify(set).length + JSON.stringify(got || "").length } : null),
   /** Delete everything: the scheduled task goes too. Says what couldn't be removed. */
-  async end() { gen++; clearTimeout(timer); const t = set?.task; try { off?.(); } catch { /* gone */ } off = null; set = got = null; busy = err = sent = ""; draw(); if (!t) return ""; try { await call("delete_trigger", { trigger_id: t }); return ""; } catch { return `the scheduled task "${TASK}" (it stops by itself, and you can delete it in Claude)`; } },
+  async end() { gen++; clearTimeout(timer); const t = set?.task; try { off?.(); } catch { /* gone */ } off = null; set = got = null; queued = false; busy = err = sent = ""; draw(); if (!t) return ""; try { await call("delete_trigger", { trigger_id: t }); return ""; } catch { return `the scheduled task "${TASK}" (it stops by itself, and you can delete it in Claude)`; } },
   DOCS: [SET, FINDS],
 };
 }
