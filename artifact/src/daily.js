@@ -35,7 +35,7 @@ function readFinds(v, token, str) {
   return { ranAt: v.ranAt, paused: v.paused === true, jobs, down: [...new Set(list(v.sites).filter((s) => obj(s) && SITE[s.site] && s.ok === false).map((s) => SITE[s.site]))], up: list(v.sites).filter((s) => obj(s) && SITE[s.site] && s.ok !== false).length };
 }
 /** The words Claude gave for refusing, short enough to show. */
-const reason = (e) => { let m = String(e?.message || ""); try { const o = JSON.parse(m); m = o?.error?.message || o?.message || (typeof o?.error === "string" ? o.error : "") || m; } catch { /* already words */ } return m.replace(/\s+/g, " ").trim().slice(0, 180); };
+const reason = (e) => { let m = String(e?.message || (e?.result && root.CCFindCore?.blocks(e.result).map((b) => (typeof b === "string" ? b : JSON.stringify(b))).join(" ")) || ""); try { const o = JSON.parse(m); m = o?.error?.message || o?.message || (typeof o?.error === "string" ? o.error : "") || m; } catch { /* already words */ } return m.replace(/\s+/g, " ").trim().slice(0, 180); };
 /** Job sites to try the task with. One that can't be reached fails the whole request, so a refusal leaves out the ones it names. When it names none, each is left out in turn, then all. The web is still searched. */
 function fewer(now, e) {
   const m = reason(e).toLowerCase(), named = now.filter((s) => m.includes(s.toLowerCase()));
@@ -86,10 +86,10 @@ async function turnOn() {
       if (!env) throw { say: "Your Claude has no cloud space to run this in yet. Open claude.ai/code once to make one, then try again." };
       const [h, m] = set.at.split(":");
       const all = wants().sites.filter((k) => k !== "web"), make = (names) => call("create_trigger", { name: TASK, prompt: promptFor(set.token, document.title), initiation: "human_request", cron_expression: `CRON_TZ=${set.tz} ${Number(m)} ${h} * * *`, create_new_session_on_fire: true, environment_id: env, connectors: names });
-      let names = all.map((k) => SITE[k]), r, next = null;
+      let names = all.map((k) => SITE[k]), r, next = null, why = "";
       // Only a plain refusal is tried again: after anything else the task may exist already.
-      while (!r) { try { r = await make(names); } catch (e) { if (e?.code !== "tool_error") throw e; next ||= fewer(names, e); names = next.shift(); if (!names || (!names.length && !wants().sites.includes("web"))) throw e; } if (mine !== gen && !r) return; }
-      set.without = all.filter((k) => !names.includes(SITE[k]));
+      while (!r) { try { r = await make(names); } catch (e) { if (e?.code !== "tool_error") throw e; why ||= reason(e); next ||= fewer(names, e); names = next.shift(); if (!names || (!names.length && !wants().sites.includes("web"))) throw e; } if (mine !== gen && !r) return; }
+      set.without = all.filter((k) => !names.includes(SITE[k])); set.refused = set.without.length ? why : "";
       id = taskIn(r); if (!id) throw { say: "Claude didn't confirm the scheduled task. Press Turn it on again to check." };
     }
     if (mine !== gen) { call("delete_trigger", { trigger_id: id }).catch(() => {}); return; }
@@ -115,7 +115,7 @@ async function start() {
   const c = col(), mine = gen; if (!c) { draw(); return; }
   try {
     const x = await c.doc(SET).get(), v = x.exists ? x.data().v : null; if (mine !== gen) return;
-    set = obj(v) && typeof v.token === "string" && v.token.length >= 16 ? { on: v.on === true, token: v.token, task: /^trig_\w+$/.test(v.task || "") ? v.task : "", at: /^\d{1,2}:\d\d$/.test(v.at) ? v.at : "5:17", without: list(v.without).filter((k) => SITE[k] && k !== "web"), tz: typeof v.tz === "string" ? v.tz.slice(0, 60) : "UTC", taken: typeof v.taken === "string" ? v.taken : "", since: typeof v.since === "string" ? v.since : "", opened: v.opened, last: obj(v.last) ? { at: String(v.last.at || ""), n: Number(v.last.n) || 0, up: Number(v.last.up) || 0, paused: v.last.paused === true, down: list(v.last.down).filter((d) => Object.values(SITE).includes(d)) } : null } : null;
+    set = obj(v) && typeof v.token === "string" && v.token.length >= 16 ? { on: v.on === true, token: v.token, task: /^trig_\w+$/.test(v.task || "") ? v.task : "", at: /^\d{1,2}:\d\d$/.test(v.at) ? v.at : "5:17", refused: typeof v.refused === "string" ? v.refused.slice(0, 180) : "", without: list(v.without).filter((k) => SITE[k] && k !== "web"), tz: typeof v.tz === "string" ? v.tz.slice(0, 60) : "UTC", taken: typeof v.taken === "string" ? v.taken : "", since: typeof v.since === "string" ? v.since : "", opened: v.opened, last: obj(v.last) ? { at: String(v.last.at || ""), n: Number(v.last.n) || 0, up: Number(v.last.up) || 0, paused: v.last.paused === true, down: list(v.last.down).filter((d) => Object.values(SITE).includes(d)) } : null } : null;
     if (!set) { draw(); return; }
     if (set.on) { set.opened = new Date().toISOString(); save().catch(() => {}); }
     await look(); if (mine === gen) try { off = c.doc(FINDS).onSnapshot?.((s) => { if (s.exists && !s.metadata?.fromCache) take(s.data().v); }, () => {}); } catch { /* read again when they come back */ }
@@ -136,7 +136,7 @@ function html() {
   const e = err ? `<p class="starthint" role="alert">${esc(err)}</p>` : "", wrap = (h, b) => `<section class="daily" aria-labelledby="dailyH"><h2 id="dailyH" tabindex="-1">${h}</h2>${b}${e}</section>`;
   if (queued) return wrap("Look for me every day", `<p role="status"><i class="spin" aria-hidden="true"></i> This turns on when Claude has finished looking.</p><div class="acts"><button class="link" type="button" data-daily="wait">Don't turn it on</button></div>`);
   if (busy) return wrap("Look for me every day", `<p role="status"><i class="spin" aria-hidden="true"></i> ${busy}. Claude may ask you to allow it.</p>`);
-  if (set?.on) { const w = { sites: sites() }, no = without(); return wrap("Claude looks for you every day", `<p>Around ${esc(set.at.replace(/:.*/, ""))} each morning, on ${esc(and(w.sites.map((k) => (k === "web" ? "the web" : SITE[k]))))}. New jobs are here when you open this page.</p>${no.length ? `<p>${esc(and(no.map((k) => SITE[k])))} couldn't be added. Turn this off and on again to retry.</p>` : ""}<p>${lastHTML()}</p><div class="acts"><button class="btn ghost small" type="button" data-daily="off">Turn it off</button></div>`); }
+  if (set?.on) { const w = { sites: sites() }, no = without(); return wrap("Claude looks for you every day", `<p>Around ${esc(set.at.replace(/:.*/, ""))} each morning, on ${esc(and(w.sites.map((k) => (k === "web" ? "the web" : SITE[k]))))}. New jobs are here when you open this page.</p>${no.length ? `<p>${esc(and(no.map((k) => SITE[k])))} couldn't be added. Turn this off and on again to retry.${set.refused ? ` Claude said: “${esc(set.refused)}”` : ""}</p>` : ""}<p>${lastHTML()}</p><div class="acts"><button class="btn ghost small" type="button" data-daily="off">Turn it off</button></div>`); }
   if (A.isPrivate()) return "";
   const can = find.canSchedule(); if (can === null) return "";
   if (!can || !A.col()) return wrap("Look for me every day", `<p>Claude can search every morning while this page is closed, but not from here.</p><p class="muted small">It needs a paid Claude plan. If someone shared this page with you, it also needs your own copy: choose <b>Make your own</b> (or <b>Duplicate</b>) at the top, then turn it on there.</p>`);
