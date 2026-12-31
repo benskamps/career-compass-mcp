@@ -13,7 +13,7 @@ const SOURCES = {
   mail: { name: "Gmail", server: "Gmail", tool: "search_threads", kind: "mail", say: "Job alerts and recruiter mail. Reads up to 10 messages." },
   outlook: { name: "Outlook", server: "Microsoft 365", tool: "outlook_email_search", kind: "mail", say: "Job alerts and recruiter mail. Reads up to 10 messages." },
 };
-const LOOK = Object.keys(SOURCES), KEEP = 12, SAVED_MAX = 60;
+const LOOK = Object.keys(SOURCES), KEEP = 12, SAVED_MAX = 60, RULES = 2; // RULES goes up when jobs are judged differently, so older finds are read again
 const COUNTRIES = { US: "United States", CA: "Canada", GB: "United Kingdom", IE: "Ireland", AU: "Australia", NZ: "New Zealand", IN: "India", DE: "Germany", FR: "France", NL: "Netherlands" };
 const blank = () => ({ roles: "", love: "", where: "", country: "US", modes: [], minPay: "", avoid: "", days: 30, auto: true, src: {} });
 const fresh = () => ({ keep: false, want: blank(), jobs: {}, passed: [] });
@@ -34,12 +34,12 @@ function load(v) {
   S.keep = true;
   for (const k of ["roles", "love", "where", "avoid"]) S.want[k] = text(w[k], 600);
   S.want.country = COUNTRIES[w.country] ? w.country : "US"; S.want.modes = (Array.isArray(w.modes) ? w.modes : []).filter((m) => ["remote", "hybrid", "on-site"].includes(m));
-  S.want.minPay = Number(w.minPay) || ""; S.want.days = Number(w.days) || 30; S.want.auto = w.auto !== false; S.want.src = obj(w.src) ? Object.fromEntries(LOOK.filter((k) => typeof w.src[k] === "boolean").map((k) => [k, w.src[k]])) : {};
+  S.want.minPay = Number(w.minPay) || ""; S.want.days = Number(w.days) || 30; S.want.sort = C.SORTS[w.sort] ? w.sort : ""; S.want.auto = w.auto !== false; S.want.src = obj(w.src) ? Object.fromEntries(LOOK.filter((k) => typeof w.src[k] === "boolean").map((k) => [k, w.src[k]])) : {};
   if (obj(w.plan) && obj(w.plan.other)) S.want.plan = w.plan;
   S.passed = (Array.isArray(v.passed) ? v.passed : []).filter((x) => typeof x === "string").slice(-200);
   for (const j of Object.values(obj(v.jobs) ? v.jobs : {})) {
     if (!obj(j) || !/^[a-z0-9]+$/i.test(j.id || "") || !text(j.title) || !text(j.company)) continue;
-    S.jobs[j.id] = { ...Object.fromEntries(["id", "title", "company", "location", "mode", "pay", "posted", "link", "mail", "about", "why", "watch", "test", "guess", "seen", "foundAt", "ref"].map((k) => [k, text(j[k], 700)])), post: text(j.post, 14000), via: (Array.isArray(j.via) ? j.via : []).filter((x) => SOURCES[x]), full: !!j.full, proved: !!j.proved, copy: !!j.copy, sure: !!j.sure, hit: !!j.hit,
+    S.jobs[j.id] = { ...Object.fromEntries(["id", "title", "company", "location", "mode", "pay", "posted", "link", "mail", "about", "why", "watch", "test", "guess", "seen", "foundAt", "ref"].map((k) => [k, text(j[k], 700)])), post: text(j.post, 14000), via: (Array.isArray(j.via) ? j.via : []).filter((x) => SOURCES[x]), full: !!j.full, proved: !!j.proved, copy: !!j.copy, by: Number(j.by) || 0, sure: !!j.sure, hit: !!j.hit,
       ...(Array.isArray(j.needs) ? { needs: j.needs.filter((n) => obj(n) && typeof n.need === "string").map((n) => ({ need: n.need, proof: (Array.isArray(n.proof) ? n.proof : []).filter((x) => typeof x === "string"), ...(n.must === true ? { must: true } : {}) })) } : {}), ...(obj(j.fit) ? { fit: j.fit } : {}), ...(A.cvOk(j.cv) ? { cv: j.cv } : {}) };
   }
   // The search these came from, so changing it after a reload still sets them aside.
@@ -242,7 +242,7 @@ What the person wants:\n${wantText()}
 Today is ${today()}.
 <resume>\n${C.numbered(L).slice(0, 60000)}\n</resume>
 ${part.map((j, n) => `Posting ${n + 1}: ${wrap(`${j.title} at ${j.company}. ${j.location} ${C.modeOf(j) && `Listed as ${C.modeOf(j)}.`} ${j.pay}\n${(j.post || j.about || "").slice(0, 7000)}`)}`).join("\n")}`); live();
-    for (const a of Array.isArray(ans?.jobs) ? ans.jobs : []) { const j = part[Number(a?.n) - 1]; if (j && S.jobs[j.id]) put({ ...S.jobs[j.id], needs: C.cleanNeeds(a.needs, L), why: C.str(a.why, 400), guess: ["good", "maybe", "no"].includes(a.guess) ? a.guess : "", watch: C.str(a.watch, 260), ...((m) => (m && (m !== C.modeOf(j)) && (!C.modeOf(j) || j.post) ? { mode: m } : {}))(C.saidMode(a.mode, `${j.location} ${j.post || j.about || ""}`)), test: C.str(a.test, 120), sure: a.sure === true, proved: false, full: !!S.jobs[j.id].post }); }
+    for (const a of Array.isArray(ans?.jobs) ? ans.jobs : []) { const j = part[Number(a?.n) - 1]; if (j && S.jobs[j.id]) put({ ...S.jobs[j.id], needs: C.cleanNeeds(a.needs, L), why: C.str(a.why, 400), guess: ["good", "maybe", "no"].includes(a.guess) ? a.guess : "", watch: C.str(a.watch, 260), ...((m) => (m && (m !== C.modeOf(j)) && (!C.modeOf(j) || j.post) ? { mode: m } : {}))(C.saidMode(a.mode, `${j.location} ${j.post || j.about || ""}`)), test: C.str(a.test, 120), sure: a.sure === true, proved: false, by: RULES, full: !!S.jobs[j.id].post }); }
     changed();
   }
 }
@@ -255,7 +255,7 @@ End with only this JSON: {"open":"yes, closed or unknown","url":"","pay":"every 
   const a = answer(r.text), hit = (r.sources || []).find((x) => bare(x.url) === bare(a?.url) && /^https:/.test(x.url)); if (!hit) return "";
   if (a.open === "closed") { if (S.jobs[j.id]) put({ ...S.jobs[j.id], seen: hit.url, watch: "This job looks closed. Check the employer's page before you spend time on it." }); return ""; }
   const paid = C.str(a.pay, 120); if (S.jobs[j.id] && !S.jobs[j.id].pay && /\d/.test(paid)) put({ ...S.jobs[j.id], pay: paid });
-  const needs = (Array.isArray(a.needs) ? a.needs : []).map((n) => C.str(n, 240)).filter(Boolean).slice(0, 12); if (needs.length < 4 || JOBSITES.test(new URL(hit.url).hostname.replace(/^www\./, ""))) return "";
+  const needs = (Array.isArray(a.needs) ? a.needs : []).map((n) => C.str(n, 240)).filter(Boolean).slice(0, 12); if (needs.length < 3 || JOBSITES.test(new URL(hit.url).hostname.replace(/^www\./, ""))) return "";
   if (S.jobs[j.id]) put({ ...S.jobs[j.id], seen: hit.url, link: S.jobs[j.id].link || hit.url, copy: true });
   return `${C.str(a.about, 700)}\nRequirements:\n${needs.map((n) => "- " + n).join("\n")}`;
 }
@@ -303,9 +303,9 @@ async function dig(ids) { await deepen(ids); await prove(); }
 async function prove() {
   const list = all().filter((j) => j.full && !j.proved && !j.watch && !C.missing(j) && (C.score(j) ?? 0) >= 0.75).slice(0, 8); if (!list.length) return;
   const pairs = list.flatMap((j) => j.needs.map((n, i) => ({ id: j.id, i, n })).filter((x) => x.n.proof.length)); tell("Checking the proof a second time");
-  const a = await askJson(`Someone matched lines of a person's history to what job postings ask for. Check each match as a skeptical hiring manager would. ${UNTRUSTED}
+  const a = await askJson(`Someone matched lines of a person's history to what job postings ask for. Check each match as a fair, careful hiring manager would. ${UNTRUSTED}
 Return only JSON: {"pairs":[{"n":1,"ok":true}]}, one for every pair.
-- ok: true only when the lines, as written, show that requirement. False when they show something merely related.
+- ok: true when the lines show that requirement, or describe work that plainly involves it: someone who ran large programs has used program management methods, and someone who ships software built with AI every day uses AI daily. False when they show something merely related, or when you'd have to assume a skill nobody mentioned.
 - A named tool, product or field needs a line that names it or plainly is it. When a requirement lists choices joined by "or", one of them is enough.
 - For a number of years, the dates in the lines must add up to it, in that kind of work. Today is ${today()}.
 - Running a company isn't reporting to its executives, and managing engineers isn't engineering. Judge what the person did, not what it resembles.
@@ -315,7 +315,9 @@ ${wrap(pairs.map((x, k) => `${k + 1}. They ask for: ${x.n.need}\n   History: ${x
   changed();
 }
 async function deepen(ids) {
-  const best = ids.map((id) => S.jobs[id]).filter((j) => j && !j.full && !j.watch && C.worth(j) >= 0.6).sort(rank).slice(0, 8); if (!best.length) return;
+  const open = ids.map((id) => S.jobs[id]).filter((j) => j && !j.full && !j.watch).sort(rank), top = open.filter((j) => C.worth(j) >= 0.6);
+  // A title alone can hide a good job. When its pay clears their lowest, it's worth opening.
+  const best = [...top, ...open.filter((j) => !top.includes(j) && j.guess === "maybe" && C.sortPay(j.pay) && !C.below(j, S.want.minPay))].slice(0, 10); if (!best.length) return;
   tell(`Finding the full posting for the best ${best.length === 1 ? "one" : best.length}`); await Promise.all(best.map((j) => posting(j.id))); live();
   const got = best.map((j) => S.jobs[j.id]).filter((j) => j?.post); if (got.length) { tell(`Weighing ${got.length} again with the full posting`); await weigh(got); }
 }
@@ -361,10 +363,14 @@ async function look(only) {
     }
     log.left = [...added.filter((j) => !keep.includes(j)), ...aside].map((j) => ({ t: `${j.title}, ${j.company}`, u: j.link || j.mail }));
     for (const j of keep) { fresh1.add(j.id); put(j); } changed();
-    if (keep.length) { tell(`Weighing ${keep.length} against your history`); A.room("fit"); await weigh(keep); await dig(keep.map((j) => j.id));
+    // Finds judged under older rules are read again, and go if they turn out not to fit.
+    const old = all().filter((j) => j.needs && j.by !== RULES && !j.hit && !j.cv && !keep.some((k) => k.id === j.id)).slice(0, 40), ids = [...keep, ...old].map((j) => j.id);
+    for (const { id } of old) { const j = S.jobs[id], own = (j.via || []).some((v) => v === "indeed" || SOURCES[v].kind === "mail"); put({ ...j, needs: undefined, why: "", watch: "", guess: "", sure: false, proved: false, full: false, ...(own ? {} : { post: "", copy: false }) }); }
+    if (ids.length) { tell(`Weighing ${ids.length} against your history${old.length ? `, ${old.length} of them again` : ""}`); A.room("fit"); await weigh(ids.map((id) => S.jobs[id])); await dig(ids);
+      for (const { id } of old) { const j = S.jobs[id]; if (j && (!C.modeFits(j, S.want.modes) || C.below(j, S.want.minPay))) { delete S.jobs[id]; log.left.push({ t: `${j.title}, ${j.company}`, u: j.link || j.mail }); } }
       // The full posting may say it's done somewhere they didn't pick.
       for (const { id } of keep) { const j = S.jobs[id]; if (j && (!C.modeFits(j, S.want.modes) || C.below(j, S.want.minPay))) { delete S.jobs[id]; (C.modeFits(j, S.want.modes) ? low : other).push(j); log.left.push({ t: `${j.title}, ${j.company}`, u: j.link || j.mail }); } }
-      keep = keep.filter((j) => ![...other, ...low].some((x) => x.id === j.id)); changed(); hits = await serve(keep.map((j) => j.id)); }
+      keep = keep.filter((j) => ![...other, ...low].some((x) => x.id === j.id)); changed(); hits = await serve(ids); }
     const cut = added.length - keep.length - other.length - low.length, away = (low.length ? ` ${low.length === 1 ? "One pays" : `${low.length} pay`} less than your lowest, so ${low.length === 1 ? "it was" : "they were"} left out.` : "") + (other.length ? ` ${other.length === 1 ? "One wasn't" : `${other.length} weren't`} ${S.want.modes.join(" or ")}, so ${other.length === 1 ? "it was" : "they were"} left out.` : ""), bad = Object.entries(log.rows).filter(([, r]) => r.state === "bad").map(([k]) => SOURCES[k].name);
     tell(keep.length ? `${cut ? `Here ${keep.length === 1 ? "is the best one" : `are the best ${keep.length}`} of ${fits.length} new openings` : `${count(keep.length, "new job")} found`}.${away}${hits ? ` ${hits > 1 ? `${hits} were sure hits, so their résumés are` : "One was a sure hit, so its résumé is"} written.` : closest(keep)}`
       : Object.values(log.rows).every((r) => r.state === "bad") ? "Nothing could be searched. Here's why:" : low.length && !other.length ? `Nothing at your pay came up this time.${away}` : other.length ? `Nothing ${S.want.modes.join(" or ")}${low.length ? " at your pay" : ""} came up this time.${away}` : had ? `Nothing new. ${had === 1 ? "The one job found is one" : `All ${had} found are ones`} you've already seen or saved.` : bad.length ? `${bad.length} of ${Object.keys(log.rows).length} places didn't answer, so this isn't the full picture. Try again in a few minutes.` : "Nothing came up this time. Try another job title, or a wider place.");
@@ -421,6 +427,11 @@ function modesHTML(jobs) {
   const n = (m) => jobs.filter((j) => C.modeOf(j) === m).length, got = C.MODES.filter(n), none = jobs.filter((j) => !C.modeOf(j)).length; if (busy || !jobs.length) return "";
   const b = (k, t, c) => `<button type="button" data-f="mode" data-mode-is="${k}" aria-pressed="${only === k}">${t} <span>${c}</span></button>`;
   return `${jobs.length > 1 && got.length && (got.length > 1 || none) ? `<div class="fmodes" role="group" aria-label="Show">${b("", "All", jobs.length)}${got.map((m) => b(m, NAMED[m], n(m))).join("")}${none ? b("none", "Doesn't say", none) : ""}</div>` : ""}${!n("remote") && !S.want.modes.length ? `<p class="fnone">None of these say they're remote. <button class="link" data-f="remote">Look for remote jobs</button></p>` : ""}`;
+}
+/** Puts the list in the person's order, and says which jobs can't be placed by it. */
+function sortHTML(jobs) {
+  if (busy || jobs.length < 2) return ""; const by = S.want.sort || "", none = by ? jobs.filter((j) => !(by === "pay" ? C.sortPay(j.pay) : j.posted)).length : 0;
+  return `<div class="fsort"><label for="fdSort">Sort by</label><select id="fdSort">${Object.entries(C.SORTS).map(([k, t]) => `<option value="${k}"${k === by ? " selected" : ""}>${t}</option>`).join("")}</select>${none ? `<span class="muted small">${none === jobs.length ? "None of these say" : `${none} ${none === 1 ? "doesn't" : "don't"} say, so ${none === 1 ? "it comes" : "they come"} last`}.</span>` : ""}</div>`;
 }
 const shown = (j) => !only || (C.modeOf(j) || "none") === only;
 function card(j) {
@@ -502,14 +513,14 @@ function newsHTML(first) {
 }
 function draw() {
   A.room("sync"); A.synced(); const box = $("#findBody"); if (!box || !A.here()) return;
-  const every = all(); if (only && !every.some(shown)) only = ""; const jobs = every.filter(shown), open = formOpen ?? !every.length, good = jobs.filter((j) => !j.needs || C.worth(j) >= 0.45 || C.worth(j) < 0 || j.hit), far = jobs.filter((j) => !good.includes(j)), left = busy ? 0 : every.filter((j) => !j.needs).length;
+  const every = all(); if (only && !every.some(shown)) only = ""; const jobs = every.filter(shown).sort(C.sortFor(S.want.sort, rank)), open = formOpen ?? !every.length, good = jobs.filter((j) => !j.needs || C.worth(j) >= 0.45 || C.worth(j) < 0 || j.hit), far = jobs.filter((j) => !good.includes(j)), left = busy ? 0 : every.filter((j) => !j.needs).length;
   // A redraw while someone is typing or reading must not take it away.
   if (box.contains(document.activeElement) && open && $("#findForm")) readForm();
   const f = document.activeElement, focus = box.contains(f) ? (f.id ? `#${f.id}` : f.dataset.f && f.closest("[data-find]") ? `[data-find="${f.closest("[data-find]").dataset.find}"] [data-f="${f.dataset.f}"]` : f.dataset.modeIs !== undefined ? `[data-mode-is="${f.dataset.modeIs}"]` : f.dataset.src ? `[data-src="${f.dataset.src}"]` : f.dataset.mode ? `[data-mode="${f.dataset.mode}"]` : "") : "", at = f?.selectionStart, opened = [...box.querySelectorAll("[data-find] details[open]")].map((d) => d.closest("[data-find]").dataset.find), farOpen = $("#findFar")?.open;
   box.innerHTML = `${open && !busy ? formHTML() : `<div class="fsum"><p>${esc([S.want.roles || "Roles picked from your history", ...(S.want.modes.join() === "remote" ? [`Remote, ${COUNTRIES[S.want.country]}`] : [S.want.where, S.want.modes.join(" or ")])].filter(Boolean).join(" · "))}</p>${busy ? "" : `<div class="acts"><button class="btn${every.length ? " ghost" : ""}" data-f="look">Look again</button><button class="link" data-f="form">Change the search</button></div>`}</div>`}
     <div id="findReceipt">${receiptHTML()}</div>
     ${left ? `<div class="acts"><button class="btn ghost" data-f="weigh">Weigh ${count(left, "job")}</button></div>` : ""}
-    ${good.length ? `<section class="finds" aria-label="Jobs found, best first">${good.filter((j) => j.hit).map(card).join("")}${lastHTML(every.length)}${modesHTML(every)}${good.filter((j) => !j.hit).map(card).join("")}</section>` : lastHTML(every.length) + modesHTML(every)}
+    ${good.length ? `<section class="finds" aria-label="Jobs found, ${S.want.sort === "pay" ? "highest pay first" : S.want.sort === "new" ? "newest first" : "best first"}">${good.filter((j) => j.hit).map(card).join("")}${lastHTML(every.length)}${modesHTML(every)}${sortHTML(jobs)}${good.filter((j) => !j.hit).map(card).join("")}</section>` : lastHTML(every.length) + modesHTML(every) + sortHTML(jobs)}
     ${far.length ? `<details class="far" id="findFar"${farOpen ?? !good.length ? " open" : ""}><summary>${count(far.length, "long shot")}</summary><section class="finds">${far.map(card).join("")}</section></details>` : ""}`;
   for (const id of opened) { const d = box.querySelector(`[data-find="${CSS.escape(id)}"] details`); if (d) d.open = true; }
   if (focus) { const el = box.querySelector(focus); el?.focus({ preventScroll: true }); if (at != null && el?.setSelectionRange) try { el.setSelectionRange(at, at); } catch { /* not a text box */ } }
@@ -526,6 +537,7 @@ $("#findBody").addEventListener("click", (e) => {
 // No form element: the page's sanitizer leaves those out. Enter in a one-line box still searches.
 $("#findBody").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.target.matches("#findForm input[type=text]")) { e.preventDefault(); look(); } });
 $("#findBody").addEventListener("change", (e) => {
+  if (e.target.id === "fdSort") { S.want.sort = C.SORTS[e.target.value] ? e.target.value : ""; if (S.keep) A.persist(); draw(); $("#fdSort")?.focus({ preventScroll: true }); A.announce(`Sorted by ${C.SORTS[S.want.sort].toLowerCase()}.`); return; }
   if (!e.target.closest("#findForm")) return; readForm();
   if (e.target.id === "fdKeep") { S.keep = e.target.checked; A.persist(); A.announce(S.keep ? "This search will be saved." : "This search is no longer saved."); } else if (S.keep) A.persist(); A.synced();
 });

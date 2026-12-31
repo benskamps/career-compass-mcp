@@ -81,6 +81,15 @@
     const all = [...t.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(k\b)?/gi)].map((m) => Number(m[1].replace(/,/g, "")) * (m[2] ? 1000 : 1)).filter((n) => n >= 20000 && n < 5e6);
     return all.length ? Math.max(...all) : 0;
   }
+  /** Pay to sort by. Unlike topPay it takes "from", estimates and hourly pay (as a full year), since nothing is ruled out by it. */
+  function sortPay(p) {
+    const t = String(p || "").replace(/401\s*\(?k\)?/gi, ""), all = [...t.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(k\b)?/gi)].map((m) => Number(m[1].replace(/,/g, "")) * (m[2] ? 1000 : 1));
+    const year = all.filter((n) => n >= 20000 && n < 5e6), hour = /hour|\bhr\b|\/h/i.test(t) ? all.filter((n) => n >= 7 && n < 1000).map((n) => n * 2080) : [];
+    return Math.max(0, ...(year.length ? year : hour));
+  }
+  /** The order the person asked for. Jobs that don't say come last, and ties keep the best match first. */
+  const SORTS = { "": "Best match", pay: "Highest pay", new: "Newest" };
+  const sortFor = (by, rank) => (a, b) => (by === "pay" ? sortPay(b.pay) - sortPay(a.pay) : by === "new" ? String(b.posted || "").localeCompare(String(a.posted || "")) : 0) || rank(a, b);
   const below = (j, min) => { const top = topPay(j.pay); return !!(min && top && top < Number(min)); };
   /** Strong is earned: the full posting was read, each proof was checked a second time, and nothing needs checking first. */
   function band(j, min) {
@@ -200,5 +209,5 @@
   const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number), t = new Date(y, m - 1, d + n); return day(t); };
   const day = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 
-  root.CCFindCore = { MODES, modeOf, modeFits, saidMode, searches, flat, resumeLines, numbered, cite, hideLinks, linkAt, str, checkFound, key, merge, score, band, topPay, below, openings, missing, mayHit, cleanNeeds, rank, rankFor, worth, stale, jobInput, gmailQuery, blocks, mails, READ, details, plain, pay, payUnclear, addDays, day };
+  root.CCFindCore = { MODES, modeOf, modeFits, saidMode, searches, flat, resumeLines, numbered, cite, hideLinks, linkAt, str, checkFound, key, merge, score, band, topPay, sortPay, SORTS, sortFor, below, openings, missing, mayHit, cleanNeeds, rank, rankFor, worth, stale, jobInput, gmailQuery, blocks, mails, READ, details, plain, pay, payUnclear, addDays, day };
 })(typeof window === "undefined" ? globalThis : window);

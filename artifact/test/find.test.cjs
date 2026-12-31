@@ -17,6 +17,10 @@ test("a checked job ranks above a short listing with a higher score, and low pay
   const a = job({ id: 1, full: true, proved: true, needs: [need(1), need(1), need(1), need(1), need(1), need(1), need(1), need(0)] }), b = job({ id: 2 }), c = job({ id: 3, full: true, proved: true, pay: "$50K" });
   assert.deepEqual([c, b, a].sort(C.rankFor([], 100000)).map((x) => x.id), [1, 2, 3]);
 });
+test("sorts by pay or date, with the silent ones last and ties by best match", () => {
+  const j = [{ id: 1, pay: "$90K to $110K" }, { id: 2, pay: "", posted: "2026-12-20" }, { id: 3, pay: "From $120,000", posted: "2026-12-01" }, { id: 4, pay: "$70 an hour" }, { id: 5, pay: "401k match" }], by = (k) => [...j].sort(C.sortFor(k, (a, b) => a.id - b.id)).map((x) => x.id);
+  assert.deepEqual(by("pay"), [4, 3, 1, 2, 5]); assert.deepEqual(by("new"), [2, 3, 1, 4, 5]); assert.deepEqual(by(""), [1, 2, 3, 4, 5]);
+});
 const zip = { status: "OK", results: [{ title: "Harbor Planner", company: "Juniper Quay", location: "Location not specified", is_remote: true, salary: { min_annual: 90000, max_annual: 99000, is_estimated: true }, days_ago: 2 }] };
 test("finds the list wherever the answer holds it", () => {
   const prose = { type: "text", text: "Here are some jobs." };
