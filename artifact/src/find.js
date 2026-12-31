@@ -39,8 +39,8 @@ function load(v) {
   S.passed = (Array.isArray(v.passed) ? v.passed : []).filter((x) => typeof x === "string").slice(-200);
   for (const j of Object.values(obj(v.jobs) ? v.jobs : {})) {
     if (!obj(j) || !/^[a-z0-9]+$/i.test(j.id || "") || !text(j.title) || !text(j.company)) continue;
-    S.jobs[j.id] = { ...Object.fromEntries(["id", "title", "company", "location", "mode", "pay", "posted", "link", "mail", "about", "why", "watch", "test", "guess", "seen", "foundAt", "ref"].map((k) => [k, text(j[k], 700)])), post: text(j.post, 14000), via: (Array.isArray(j.via) ? j.via : []).filter((x) => SOURCES[x]), full: !!j.full, proved: !!j.proved, copy: !!j.copy, redo: !!j.redo, by: Number(j.by) || 0, sure: !!j.sure, hit: !!j.hit, isNew: !!j.isNew,
-      ...(Array.isArray(j.needs) ? { needs: j.needs.filter((n) => obj(n) && typeof n.need === "string").map((n) => ({ need: n.need, proof: (Array.isArray(n.proof) ? n.proof : []).filter((x) => typeof x === "string"), ...(n.must === true ? { must: true } : {}) })) } : {}), ...(obj(j.fit) ? { fit: j.fit } : {}), ...(A.cvOk(j.cv) ? { cv: j.cv } : {}) };
+    S.jobs[j.id] = { ...Object.fromEntries(["id", "title", "company", "location", "mode", "pay", "posted", "link", "mail", "about", "why", "watch", "test", "guess", "seen", "foundAt", "ref"].map((k) => [k, text(j[k], 700)])), post: text(j.post, 14000), via: (Array.isArray(j.via) ? j.via : []).filter((x) => SOURCES[x]), full: !!j.full, proved: !!j.proved, copy: !!j.copy, redo: !!j.redo, tried: !!j.tried, by: Number(j.by) || 0, sure: !!j.sure, hit: !!j.hit, isNew: !!j.isNew,
+      ...(Array.isArray(j.needs) ? { needs: j.needs.filter((n) => obj(n) && typeof n.need === "string" && !C.aboutPlace(n.need)).map((n) => ({ need: n.need, proof: (Array.isArray(n.proof) ? n.proof : []).filter((x) => typeof x === "string"), ...(n.must === true ? { must: true } : {}) })) } : {}), ...(obj(j.fit) ? { fit: j.fit } : {}), ...(A.cvOk(j.cv) ? { cv: j.cv } : {}) };
   }
   // The search these came from, so changing it after a reload still sets them aside.
   if (Object.keys(S.jobs).length) lastSig = typeof v.sig === "string" ? v.sig : sigOf(S.want);
@@ -247,6 +247,7 @@ Return only JSON: {"jobs":[{"n":1,"needs":[{"need":"","lines":[],"must":false}],
 - test: a test, assessment or work sample the posting says applicants must do, in under 12 words, with its length if stated. Otherwise empty.
 - mode: "remote", "hybrid" or "on-site" when the posting plainly says where the work is done. Remote with some required office days is hybrid. Otherwise empty.
 - A posting may be cut off. Judge only what is there.
+- Each answer is shown by itself, so never mention another posting or a posting number.
 What the person wants:\n${wantText()}
 Today is ${today()}.
 <resume>\n${C.numbered(L).slice(0, 60000)}\n</resume>
@@ -305,11 +306,11 @@ End with only this JSON: {"title":"","company":"","location":"","pay":"","url":"
 async function posting(id, picked) {
   const j = S.jobs[id]; if (!j) return ""; if (j.post && !j.redo) return j.post;
   for (const k of [...new Set([...(j.via || []), ...(isOn("indeed") ? ["indeed"] : [])])].filter((x) => SOURCES[x]?.detail && (picked || x !== "dice"))) {
-    try { const t = await fetchPosting(j, k); live(); if (t.length > 300 && S.jobs[id]) { put({ ...S.jobs[id], post: t.slice(0, 14000), redo: false }); return t; } } catch (e) { if (e?.code === "cancelled") throw e; }
+    try { const t = await fetchPosting(j, k); live(); if (t.length > 300 && S.jobs[id]) { put({ ...S.jobs[id], post: t.slice(0, 14000), redo: false, tried: false }); return t; } } catch (e) { if (e?.code === "cancelled") throw e; }
   }
   // A likely match, or one they asked for, gets a second search before Claude gives up on it.
   for (const more of picked || C.worth(j) >= 0.6 ? [false, true] : [false]) {
-    try { const t = await findWeb(S.jobs[id] || j, more); live(); if (t && S.jobs[id]) { put({ ...S.jobs[id], post: t, redo: false }); return t; } if (S.jobs[id]?.watch && !j.watch) return ""; } catch (e) { if (T.quiet(e)) throw e; }
+    try { const t = await findWeb(S.jobs[id] || j, more); live(); if (t && S.jobs[id]) { put({ ...S.jobs[id], post: t, redo: false, tried: false }); return t; } if (S.jobs[id]?.watch && !j.watch) return ""; } catch (e) { if (T.quiet(e)) throw e; }
   }
   return "";
 }
@@ -335,11 +336,11 @@ ${wrap(pairs.map((x, k) => `${k + 1}. They ask for: ${x.n.need}\n   History: ${x
   }
   changed(); return true;
 }
-async function deepen(ids) {
+async function deepen(ids, picked) {
   const open = ids.map((id) => S.jobs[id]).filter((j) => j && (!j.full || j.redo) && !j.watch).sort(rank), top = open.filter((j) => C.worth(j) >= 0.6);
   // A title alone can hide a good job. When its pay clears their lowest, it's worth opening.
-  const best = [...top, ...open.filter((j) => !top.includes(j) && j.guess === "maybe" && C.sortPay(j.pay) && !C.below(j, S.want.minPay))].slice(0, 16); if (!best.length) return;
-  tell(`Finding the full posting for the best ${best.length === 1 ? "one" : best.length}`); const read = await Promise.all(best.map((j) => posting(j.id))); live();
+  const best = picked ? open : [...top, ...open.filter((j) => !top.includes(j) && j.guess === "maybe" && C.sortPay(j.pay) && !C.below(j, S.want.minPay))].slice(0, 16); if (!best.length) return;
+  tell(`Finding the full posting for the best ${best.length === 1 ? "one" : best.length}`); const read = await Promise.all(best.map((j) => posting(j.id))); live(); best.forEach((j, i) => { if (!read[i] && S.jobs[j.id]) put({ ...S.jobs[j.id], tried: true }); });
   const got = best.filter((_, i) => read[i]).map((j) => S.jobs[j.id]).filter((j) => j?.post); if (got.length) { tell(`Weighing ${got.length} again with the full posting`); await weigh(got); }
 }
 /** When a find is a sure hit, don't wait to be asked. It has to pass the same fit check as any job: strong, every must-have met. Two at most a look. */
@@ -393,6 +394,7 @@ async function look(only) {
     }
     log.left = [...added.filter((j) => !keep.includes(j)), ...aside].map((j) => ({ t: `${j.title}, ${j.company}`, u: j.link || j.mail }));
     if (keep.length) seenAll(); for (const j of keep) { fresh1.add(j.id); put({ ...j, isNew: true }); } changed();
+    for (const j of C.repeats(all())) if (!j.hit && !j.cv && !keep.some((k) => k.id === j.id)) delete S.jobs[j.id];
     // Finds judged under older rules are read again, and go if they turn out not to fit.
     for (const j of all()) if (behind(j) && !misfit(j).ok) drop(j);
     const old = all().filter((j) => behind(j) && !keep.some((k) => k.id === j.id)).slice(0, 40), ids = [...keep, ...old].map((j) => j.id);
@@ -430,6 +432,20 @@ async function reweigh(daily) {
   if (mine !== gen) return; log.done = true; if (busy === ctl) busy = null; changed();
 }
 
+/** Jobs known only by a title that might still be good. They're not long shots: nobody has read them yet. */
+const unopened = (j) => !!j.needs && !j.hit && j.guess !== "no" && C.band(j, S.want.minPay) === "none";
+/** Reads the next few of those, most promising first, leaving out any that couldn't be found last time. */
+const nextUp = () => all().filter((j) => unopened(j) && !j.tried && !j.watch).sort(rank).slice(0, 8);
+async function readMore() {
+  const list = nextUp().map((j) => j.id); if (busy || !list.length) return;
+  const mine = gen, ctl = (busy = new AbortController()); log = { rows: {}, read: [], left: [], note: "" }; draw(); $("#findStop")?.focus({ preventScroll: true });
+  try {
+    await deepen(list, true); while (await prove()) { /* six at a time */ } live(); const got = list.filter((id) => S.jobs[id]?.full).length;
+    for (const id of list) { const j = S.jobs[id]; if (j && !misfit(j).ok) drop(j); }
+    log.note = `${got ? `Claude read ${got} of ${count(list.length, "posting")}` : `Claude couldn't find ${list.length === 1 ? "that posting" : "any of those postings"}`}.${got && got < list.length ? " It couldn't find the rest." : ""}${log.left.length ? ` ${count(log.left.length, "job")} left out for pay or place.` : ""}`;
+  } catch (e) { if (mine === gen) log.note = explain(e); }
+  if (mine !== gen) return; log.done = true; if (busy === ctl) busy = null; changed(); A.announce(log.note); if (document.activeElement === document.body) $("#findH")?.focus({ preventScroll: true });
+}
 /** They want to know more about this one, so Claude may read it anywhere, Dice included. */
 async function readFull(id) {
   const j = S.jobs[id]; if (busy || !j) return; const mine = gen, ctl = (busy = new AbortController()); reading = { id, t: "" }; draw(); let say = "";
@@ -571,21 +587,22 @@ function newsHTML(first) {
 }
 function draw() {
   A.room("sync"); A.synced(); const box = $("#findBody"); if (!box || !A.here()) return;
-  const every = all(); if (only && !every.some(shown)) only = ""; const jobs = every.filter(shown).sort(C.sortFor(S.want.sort, rank)), open = formOpen ?? !every.length, good = jobs.filter((j) => !j.needs || C.worth(j) >= 0.45 || C.worth(j) < 0 || j.hit), far = jobs.filter((j) => !good.includes(j)), left = busy ? 0 : every.filter(behind).length;
+  const every = all(); if (only && !every.some(shown)) only = ""; const jobs = every.filter(shown).sort(C.sortFor(S.want.sort, rank)), open = formOpen ?? !every.length, good = jobs.filter((j) => !j.needs || C.worth(j) >= 0.45 || C.worth(j) < 0 || j.hit), titled = jobs.filter((j) => !good.includes(j) && unopened(j)), far = jobs.filter((j) => !good.includes(j) && !titled.includes(j)), left = busy ? 0 : every.filter(behind).length;
   // A redraw while someone is typing or reading must not take it away.
   if (box.contains(document.activeElement) && open && $("#findForm")) readForm();
-  const f = document.activeElement, focus = box.contains(f) ? (f.id ? `#${f.id}` : f.dataset.f && f.closest("[data-find]") ? `[data-find="${f.closest("[data-find]").dataset.find}"] [data-f="${f.dataset.f}"]` : f.dataset.modeIs !== undefined ? `[data-mode-is="${f.dataset.modeIs}"]` : f.dataset.src ? `[data-src="${f.dataset.src}"]` : f.dataset.mode ? `[data-mode="${f.dataset.mode}"]` : "") : "", at = f?.selectionStart, opened = [...box.querySelectorAll("[data-find] details[open]")].map((d) => d.closest("[data-find]").dataset.find), farOpen = $("#findFar")?.open;
+  const f = document.activeElement, focus = box.contains(f) ? (f.id ? `#${f.id}` : f.dataset.f && f.closest("[data-find]") ? `[data-find="${f.closest("[data-find]").dataset.find}"] [data-f="${f.dataset.f}"]` : f.dataset.modeIs !== undefined ? `[data-mode-is="${f.dataset.modeIs}"]` : f.dataset.src ? `[data-src="${f.dataset.src}"]` : f.dataset.mode ? `[data-mode="${f.dataset.mode}"]` : "") : "", at = f?.selectionStart, opened = [...box.querySelectorAll("[data-find] details[open]")].map((d) => d.closest("[data-find]").dataset.find), farOpen = $("#findFar")?.open, titledOpen = $("#findTitled")?.open, next = busy ? 0 : nextUp().length;
   box.innerHTML = `${open && !busy ? formHTML() : `<div class="fsum"><p>${esc([S.want.roles || "Roles picked from your history", ...(S.want.modes.join() === "remote" ? [`Remote, ${COUNTRIES[S.want.country]}`] : [S.want.where, S.want.modes.join(" or ")])].filter(Boolean).join(" · "))}</p>${busy ? "" : `<div class="acts"><button class="btn${every.length ? " ghost" : ""}" data-f="look">Look again</button><button class="link" data-f="form">Change the search</button></div>`}</div>`}
     <div id="findReceipt">${receiptHTML()}</div>
     ${left ? `<div class="acts"><button class="btn ghost" data-f="weigh">Weigh ${count(left, "job")}</button></div>` : ""}
     ${good.length ? `<section class="finds" aria-label="Jobs found, ${S.want.sort === "pay" ? "highest pay first" : S.want.sort === "new" ? "newest first" : "best first"}">${good.filter((j) => j.hit).map(card).join("")}${lastHTML(every.length)}${modesHTML(every)}${sortHTML(jobs)}${good.filter((j) => !j.hit).map(card).join("")}</section>` : lastHTML(every.length) + modesHTML(every) + sortHTML(jobs)}
+    ${titled.length ? `<details class="far" id="findTitled"${titledOpen ?? !good.length ? " open" : ""}><summary>${count(titled.length, "job")} with only a title so far</summary><p class="small">These could be good. The listing gave a title${titled.some((j) => j.pay) ? " and pay" : ""}, but not what they ask for.</p>${next ? `<div class="acts"><button class="btn ghost" data-f="more">Have Claude read ${next === 1 ? "one" : `the best ${next}`}</button></div>` : ""}<section class="finds">${titled.map(card).join("")}</section></details>` : ""}
     ${far.length ? `<details class="far" id="findFar"${farOpen ?? !good.length ? " open" : ""}><summary>${count(far.length, "long shot")}</summary><section class="finds">${far.map(card).join("")}</section></details>` : ""}`;
   for (const id of opened) { const d = box.querySelector(`[data-find="${CSS.escape(id)}"] details`); if (d) d.open = true; }
   if (focus) { const el = box.querySelector(focus); el?.focus({ preventScroll: true }); if (at != null && el?.setSelectionRange) try { el.setSelectionRange(at, at); } catch { /* not a text box */ } }
 }
 $("#findBody").addEventListener("click", (e) => {
   const k = e.target.closest("[data-f]")?.dataset.f, id = e.target.closest("[data-find]")?.dataset.find; if (!k) return;
-  if (k === "look") look(); if (k === "retry") look(e.target.closest("[data-k]").dataset.k); if (k === "check") connections(); if (k === "attach") { readForm(); A.attach("findResume"); } if (k === "stop") stop(); if (k === "weigh") reweigh(); if (k === "keep") keep(id); if (k === "pass") pass(id); if (k === "full") readFull(id);
+  if (k === "look") look(); if (k === "retry") look(e.target.closest("[data-k]").dataset.k); if (k === "check") connections(); if (k === "attach") { readForm(); A.attach("findResume"); } if (k === "stop") stop(); if (k === "weigh") reweigh(); if (k === "keep") keep(id); if (k === "pass") pass(id); if (k === "full") readFull(id); if (k === "more") readMore();
   if (k === "keepall" || k === "keepboth") { if (k === "keepboth") A.remember(resume); S.keep = true; changed(); A.persist(); A.showUndo("Kept with your jobs, along with this search.", () => { S.keep = false; A.persist(); draw(); }); $("#findH")?.focus({ preventScroll: true }); }
   if (k === "notnow") { asked = true; draw(); $("#findH")?.focus({ preventScroll: true }); }
   if (k === "mode") { only = e.target.closest("[data-mode-is]").dataset.modeIs; draw(); A.announce(`${count(all().filter(shown).length, "job")} shown.`); }

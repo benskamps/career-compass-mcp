@@ -56,15 +56,20 @@
   }
 
   const key = (j) => flat(j.company).replace(/ (inc|llc|ltd|corp|corporation|co)$/, "") + "|" + flat(j.title);
+  /** One job listed twice under two spellings of the employer: "Junoinc" and "Juno", with the same title and the same pay. */
+  const solid = (s) => flat(s).replace(/ (inc|llc|ltd|corp|corporation|co)$/, "").replace(/ /g, "");
+  const twins = (a, b) => { const [x, y] = [solid(a.company), solid(b.company)].sort((p, q) => p.length - q.length); return !!a.pay && a.pay === b.pay && flat(a.title) === flat(b.title) && x.length >= 4 && (x === y || /^(inc|llc|ltd|corp|corporation|co|hq|io|ai|com)$/.test(y.startsWith(x) ? y.slice(x.length) : "")); };
+  /** The later copies of jobs already in the list. */
+  const repeats = (jobs) => jobs.filter((j, i) => jobs.slice(0, i).some((o) => twins(o, j)));
   /** Fold new finds into the pipeline. A role already there gains the new source, and keeps its stage. */
   function merge(existing, found, now, newId) {
     const byKey = new Map(Object.values(existing).map((j) => [key(j), j])), added = [], touched = [];
     for (const f of found) {
-      const old = byKey.get(key(f));
+      const old = byKey.get(key(f)) || [...byKey.values()].find((j) => twins(j, f));
       if (old) {
         const via = [...new Set([...(old.via || []), ...f.via])];
         const next = { ...old, via, link: old.link || f.link, pay: old.pay || f.pay, ref: old.ref || f.ref, location: old.location || f.location };
-        if (JSON.stringify(next) !== JSON.stringify(old)) { byKey.set(key(f), next); if (!added.some((a, i) => a.id === old.id && (added[i] = next))) { const t = touched.findIndex((x) => x.id === old.id); if (t < 0) touched.push(next); else touched[t] = next; } }
+        if (JSON.stringify(next) !== JSON.stringify(old)) { byKey.set(key(old), next); if (!added.some((a, i) => a.id === old.id && (added[i] = next))) { const t = touched.findIndex((x) => x.id === old.id); if (t < 0) touched.push(next); else touched[t] = next; } }
         continue;
       }
       const j = { ...f, id: newId(), stage: "found", foundAt: now }; byKey.set(key(j), j); added.push(j);
@@ -98,8 +103,10 @@
   }
   /** Worth opening the full posting to find out. */
   const mayHit = (j, min) => !!(j.sure && !below(j, min) && !j.watch && !missing(j) && (score(j) ?? 0) >= 0.8);
+  /** Where the work is done isn't something a history shows, so it's never counted as proof or as a gap. */
+  const aboutPlace = (need) => /^(?:must |be |fully |100% |able to |candidates? )*(?:remote(?=$|[,.;]| (?:within|in|from|work|role|position|us|u s|united|only)\b)|u\.?s\.?[- ]based|resid(?:e|es|ing) (?:in|within)|live (?:in|within)|(?:based|located) (?:in|within))/i.test(String(need).trim());
   function cleanNeeds(list, lines) {
-    return (Array.isArray(list) ? list : []).slice(0, 10).map((n) => ({ need: str(n?.need, 160), proof: cite(lines, n?.lines ?? []), ...(n?.must === true ? { must: true } : {}) })).filter((n) => n.need);
+    return (Array.isArray(list) ? list : []).slice(0, 10).map((n) => ({ need: str(n?.need, 160), proof: cite(lines, n?.lines ?? []), ...(n?.must === true ? { must: true } : {}) })).filter((n) => n.need && !aboutPlace(n.need));
   }
   /** With only a title to go on, Claude's first impression orders the list. It never counts as a score. */
   const worth = (j) => score(j) ?? ({ good: 0.62, maybe: 0.3, no: 0 })[j.guess] ?? -1;
@@ -124,7 +131,7 @@
   const sure = (j, modes, min) => place(j) - (modes?.length && !modeOf(j) ? 0.1 : 0) - (below(j, min) ? 1 : 0) - (j.watch ? 0.4 : 0) - (j.full && j.proved ? 0 : 0.15);
   /** A job known only by its title comes after every job that was read and is at least a stretch. */
   const place = (j) => score(j) ?? Math.min(worth(j), 0.44);
-  const rankFor = (modes, min) => (a, b) => !!b.hit - !!a.hit || sure(b, modes, min) - sure(a, modes, min) || (b.needs?.length || 0) - (a.needs?.length || 0) || String(b.posted || b.foundAt).localeCompare(String(a.posted || a.foundAt));
+  const rankFor = (modes, min) => (a, b) => !!b.hit - !!a.hit || (band(b, min) === "strong") - (band(a, min) === "strong") || sure(b, modes, min) - sure(a, modes, min) || (b.needs?.length || 0) - (a.needs?.length || 0) || String(b.posted || b.foundAt).localeCompare(String(a.posted || a.foundAt));
   const rank = rankFor();
 
   /** Fill a job service's own search form from what the person asked for, using only fields it has. */
@@ -213,5 +220,5 @@
   const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number), t = new Date(y, m - 1, d + n); return day(t); };
   const day = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 
-  root.CCFindCore = { MODES, modeOf, modeFits, saidMode, searches, flat, resumeLines, numbered, cite, hideLinks, linkAt, str, checkFound, key, merge, score, band, topPay, sortPay, SORTS, sortFor, below, openings, missing, mayHit, cleanNeeds, rank, rankFor, worth, stale, jobInput, gmailQuery, blocks, mails, READ, details, plain, pay, payUnclear, addDays, day };
+  root.CCFindCore = { MODES, modeOf, modeFits, saidMode, searches, flat, resumeLines, numbered, cite, hideLinks, linkAt, str, checkFound, key, merge, score, band, topPay, sortPay, SORTS, sortFor, below, openings, missing, mayHit, cleanNeeds, aboutPlace, repeats, rank, rankFor, worth, stale, jobInput, gmailQuery, blocks, mails, READ, details, plain, pay, payUnclear, addDays, day };
 })(typeof window === "undefined" ? globalThis : window);

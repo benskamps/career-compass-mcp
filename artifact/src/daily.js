@@ -34,6 +34,14 @@ function readFinds(v, token, str) {
   const jobs = list(v.jobs).slice(0, 40).filter((j) => obj(j) && SITE[j.site]).map((j) => ({ title: str(j.title), company: str(j.company, 120), location: str(j.location, 100), mode: /^(remote|hybrid|on-site)$/.test(j.mode) ? j.mode : "", pay: str(j.pay, 80), posted: /^\d{4}-\d\d-\d\d$/.test(j.posted) ? j.posted : "", link: link(j.link, j.site), ref: j.site === "dice" ? str(j.ref, 200) : "", about: str(j.about, 600), via: [j.site] })).filter((j) => j.title && j.company);
   return { ranAt: v.ranAt, paused: v.paused === true, jobs, down: [...new Set(list(v.sites).filter((s) => obj(s) && SITE[s.site] && s.ok === false).map((s) => SITE[s.site]))], up: list(v.sites).filter((s) => obj(s) && SITE[s.site] && s.ok !== false).length };
 }
+/** The words Claude gave for refusing, short enough to show. */
+const reason = (e) => { let m = String(e?.message || ""); try { const o = JSON.parse(m); m = o?.error?.message || o?.message || (typeof o?.error === "string" ? o.error : "") || m; } catch { /* already words */ } return m.replace(/\s+/g, " ").trim().slice(0, 180); };
+/** Job sites to try the task with. One that can't be reached fails the whole request, so a refusal leaves out the ones it names. When it names none, each is left out in turn, then all. The web is still searched. */
+function fewer(now, e) {
+  const m = reason(e).toLowerCase(), named = now.filter((s) => m.includes(s.toLowerCase()));
+  if (named.length && named.length < now.length) return [now.filter((s) => !named.includes(s))];
+  return [...(now.length > 1 ? now.map((s) => now.filter((x) => x !== s)) : []), ...(now.length ? [[]] : [])];
+}
 /** Of the person's cloud environments, the plain one. A computer's own can't run while it is off. */
 const pickEnv = (envs) => { const l = list(envs).filter((e) => obj(e) && e.kind === "anthropic_cloud" && /^env_\w+$/.test(e.environment_id || "") && (!e.state || e.state === "active")); return (l.find((e) => e.name === "Default") || l.find((e) => !e.description) || l[0])?.environment_id || ""; };
 
@@ -49,11 +57,12 @@ const explain = (e) => ({
   not_granted: "This page isn't allowed to schedule tasks in your Claude.", not_in_manifest: "This page isn't allowed to schedule tasks in your Claude.", blocked_by_policy: "Your organization doesn't allow scheduled tasks here.",
   server_not_connected: "Scheduled tasks aren't available in your Claude. They need a paid plan.", server_not_found: "Scheduled tasks aren't available in your Claude. They need a paid plan.", needs_reauth: "Claude needs you to sign in again before it can schedule anything.",
   timeout: "Claude took too long to answer.", rate_limited: "Claude is busy right now. Try again in a minute.",
-})[e?.code] || (e?.say ? e.say : "That didn't work this time. Trying again often helps.");
+})[e?.code] || (e?.say ? e.say : e?.code === "tool_error" && reason(e) ? `Claude couldn't set up the scheduled task. It said: “${reason(e)}”` : "That didn't work this time. Trying again often helps.");
 
 /** What the task may know: the search, and what to leave out. Never the history. */
 const wants = () => find.forDaily();
-const body = () => ({ ...set, ...wants() });
+const without = () => list(set?.without), sites = () => wants().sites.filter((k) => !without().includes(k));
+const body = () => ({ ...set, ...wants(), sites: sites() });
 async function save() { const c = col(); if (!c || !set) throw { say: "Your account isn't answering, so this can't be saved yet." }; const v = JSON.parse(JSON.stringify(body())); await c.doc(SET).set({ v }); sent = JSON.stringify(wants()); }
 /** Keeps the task's copy in step with the search on this page. */
 function sync() { if (!set?.on || busy) return; clearTimeout(timer); timer = setTimeout(() => { if (set?.on && !busy && JSON.stringify(wants()) !== sent) save().catch(() => {}); }, 1500); }
@@ -68,14 +77,19 @@ async function turnOn() {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
     if (!set) { const m = 1 + Math.floor(Math.random() * 58); set = { token: A.token(), task: "", at: `5:${String(m === 30 ? 31 : m).padStart(2, "0")}`, tz, taken: "" }; }
     set = { ...set, on: true, opened: new Date().toISOString() }; find.keepForDaily(); await save(); // saved first, so a run can never start without its instructions
-    let id = set.task;
-    if (!id) { try { const t = said(await call("list_triggers", {})).flatMap((b) => (Array.isArray(b) ? b : Object.values(b || {}).find(Array.isArray) || [])).find((x) => JSON.stringify(x).includes(set.token)); id = (JSON.stringify(t || "").match(/trig_\w+/) || [""])[0]; } catch (e) { if (/approval|consent|policy|granted|manifest|connected|reauth/.test(e?.code || "")) throw e; } } // an earlier try may have got through
+    let id = set.task, gone = false;
+    if (id && without().length) { try { await call("delete_trigger", { trigger_id: id }); id = set.task = ""; gone = true; } catch (e) { if (e?.code !== "tool_error") throw e; } } // made without a site that may answer now, so make it again
+    if (!id && !gone) { try { const t = said(await call("list_triggers", {})).flatMap((b) => (Array.isArray(b) ? b : Object.values(b || {}).find(Array.isArray) || [])).find((x) => JSON.stringify(x).includes(set.token)); id = (JSON.stringify(t || "").match(/trig_\w+/) || [""])[0]; } catch (e) { if (/approval|consent|policy|granted|manifest|connected|reauth/.test(e?.code || "")) throw e; } } // an earlier try may have got through
     if (id) { try { await call("update_trigger", { trigger_id: id, enabled: true }); } catch (e) { if (e?.code !== "tool_error") throw e; id = ""; } }
     if (!id) {
       const envs = said(await call("list_environments", { limit: 100 })).flatMap((b) => b?.environments || []), env = pickEnv(envs);
       if (!env) throw { say: "Your Claude has no cloud space to run this in yet. Open claude.ai/code once to make one, then try again." };
       const [h, m] = set.at.split(":");
-      const r = await call("create_trigger", { name: TASK, prompt: promptFor(set.token, document.title), initiation: "human_request", cron_expression: `CRON_TZ=${set.tz} ${Number(m)} ${h} * * *`, create_new_session_on_fire: true, environment_id: env, connectors: wants().sites.filter((k) => k !== "web").map((k) => SITE[k]) });
+      const all = wants().sites.filter((k) => k !== "web"), make = (names) => call("create_trigger", { name: TASK, prompt: promptFor(set.token, document.title), initiation: "human_request", cron_expression: `CRON_TZ=${set.tz} ${Number(m)} ${h} * * *`, create_new_session_on_fire: true, environment_id: env, connectors: names });
+      let names = all.map((k) => SITE[k]), r, next = null;
+      // Only a plain refusal is tried again: after anything else the task may exist already.
+      while (!r) { try { r = await make(names); } catch (e) { if (e?.code !== "tool_error") throw e; next ||= fewer(names, e); names = next.shift(); if (!names || (!names.length && !wants().sites.includes("web"))) throw e; } if (mine !== gen && !r) return; }
+      set.without = all.filter((k) => !names.includes(SITE[k]));
       id = taskIn(r); if (!id) throw { say: "Claude didn't confirm the scheduled task. Press Turn it on again to check." };
     }
     if (mine !== gen) { call("delete_trigger", { trigger_id: id }).catch(() => {}); return; }
@@ -101,7 +115,7 @@ async function start() {
   const c = col(), mine = gen; if (!c) { draw(); return; }
   try {
     const x = await c.doc(SET).get(), v = x.exists ? x.data().v : null; if (mine !== gen) return;
-    set = obj(v) && typeof v.token === "string" && v.token.length >= 16 ? { on: v.on === true, token: v.token, task: /^trig_\w+$/.test(v.task || "") ? v.task : "", at: /^\d{1,2}:\d\d$/.test(v.at) ? v.at : "5:17", tz: typeof v.tz === "string" ? v.tz.slice(0, 60) : "UTC", taken: typeof v.taken === "string" ? v.taken : "", since: typeof v.since === "string" ? v.since : "", opened: v.opened, last: obj(v.last) ? { at: String(v.last.at || ""), n: Number(v.last.n) || 0, up: Number(v.last.up) || 0, paused: v.last.paused === true, down: list(v.last.down).filter((d) => Object.values(SITE).includes(d)) } : null } : null;
+    set = obj(v) && typeof v.token === "string" && v.token.length >= 16 ? { on: v.on === true, token: v.token, task: /^trig_\w+$/.test(v.task || "") ? v.task : "", at: /^\d{1,2}:\d\d$/.test(v.at) ? v.at : "5:17", without: list(v.without).filter((k) => SITE[k] && k !== "web"), tz: typeof v.tz === "string" ? v.tz.slice(0, 60) : "UTC", taken: typeof v.taken === "string" ? v.taken : "", since: typeof v.since === "string" ? v.since : "", opened: v.opened, last: obj(v.last) ? { at: String(v.last.at || ""), n: Number(v.last.n) || 0, up: Number(v.last.up) || 0, paused: v.last.paused === true, down: list(v.last.down).filter((d) => Object.values(SITE).includes(d)) } : null } : null;
     if (!set) { draw(); return; }
     if (set.on) { set.opened = new Date().toISOString(); save().catch(() => {}); }
     await look(); if (mine === gen) try { off = c.doc(FINDS).onSnapshot?.((s) => { if (s.exists && !s.metadata?.fromCache) take(s.data().v); }, () => {}); } catch { /* read again when they come back */ }
@@ -122,7 +136,7 @@ function html() {
   const e = err ? `<p class="starthint" role="alert">${esc(err)}</p>` : "", wrap = (h, b) => `<section class="daily" aria-labelledby="dailyH"><h2 id="dailyH" tabindex="-1">${h}</h2>${b}${e}</section>`;
   if (queued) return wrap("Look for me every day", `<p role="status"><i class="spin" aria-hidden="true"></i> This turns on when Claude has finished looking.</p><div class="acts"><button class="link" type="button" data-daily="wait">Don't turn it on</button></div>`);
   if (busy) return wrap("Look for me every day", `<p role="status"><i class="spin" aria-hidden="true"></i> ${busy}. Claude may ask you to allow it.</p>`);
-  if (set?.on) { const w = wants(); return wrap("Claude looks for you every day", `<p>Around ${esc(set.at.replace(/:.*/, ""))} each morning, on ${esc(and(w.sites.map((k) => (k === "web" ? "the web" : SITE[k]))))}. New jobs are here when you open this page.</p><p>${lastHTML()}</p><div class="acts"><button class="btn ghost small" type="button" data-daily="off">Turn it off</button></div>`); }
+  if (set?.on) { const w = { sites: sites() }, no = without(); return wrap("Claude looks for you every day", `<p>Around ${esc(set.at.replace(/:.*/, ""))} each morning, on ${esc(and(w.sites.map((k) => (k === "web" ? "the web" : SITE[k]))))}. New jobs are here when you open this page.</p>${no.length ? `<p>${esc(and(no.map((k) => SITE[k])))} couldn't be added. Turn this off and on again to retry.</p>` : ""}<p>${lastHTML()}</p><div class="acts"><button class="btn ghost small" type="button" data-daily="off">Turn it off</button></div>`); }
   if (A.isPrivate()) return "";
   const can = find.canSchedule(); if (can === null) return "";
   if (!can || !A.col()) return wrap("Look for me every day", `<p>Claude can search every morning while this page is closed, but not from here.</p><p class="muted small">It needs a paid Claude plan. If someone shared this page with you, it also needs your own copy: choose <b>Make your own</b> (or <b>Duplicate</b>) at the top, then turn it on there.</p>`);
@@ -138,6 +152,6 @@ return {
   DOCS: [SET, FINDS],
 };
 }
-const out = { CCDaily, promptFor, readFinds, pickEnv };
+const out = { CCDaily, promptFor, readFinds, pickEnv, fewer, reason };
 root.CCDaily = CCDaily; root.CCDailyCore = out;
 })(typeof window !== "undefined" ? window : globalThis);
