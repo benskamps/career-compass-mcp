@@ -263,7 +263,7 @@ window.CCPrivacy = (() => {
   // ─── Saved-data summary for the privacy panel ────────────────────────────
   const size = (v) => { try { return new TextEncoder().encode(JSON.stringify(v ?? null)).length; } catch { return 0; } };
   const kb = (n) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`);
-  function inventory({ store, chat, card, work, noticed, look, finds }) {
+  function inventory({ store, chat, card, work, noticed, look, finds, daily, inbox }) {
     const c = store?.career || {};
     const secs = Object.entries(c).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length));
     const apps = store?.pipeline?.applications || [];
@@ -274,6 +274,8 @@ window.CCPrivacy = (() => {
       ["Your jobs", apps.length ? `${apps.length} job${apps.length > 1 ? "s" : ""}` : "nothing tracked", size(store?.pipeline)],
       ["With your jobs", jobs.length ? `fit checks, résumés, prep sheets and postings for ${jobs.length} job${jobs.length > 1 ? "s" : ""}` : "none", size(work)],
       ["Job search", finds ? `your search and ${Object.keys(finds.jobs || {}).length} it found` : "none", size(finds)],
+      ["Daily search", daily ? `${daily.on ? "on" : "off"}: what to look for, and what the last look found` : "none", daily ? daily.size : 0],
+      ["Replies in your email", inbox ? `${inbox.on ? "on" : "off"}: ${inbox.n || "no"} message${inbox.n === 1 ? "" : "s"} quoted on Today, and which ones were read` : "none", inbox ? inbox.size : 0],
       ["What Claude noticed", noticed?.items?.length ? `${noticed.items.length} on Today` : "nothing", noticed?.items?.length ? size(noticed) : 0],
       ["Theme", look ? "your pick" : "none picked", size(look)],
       ["Journal", (store?.journal || []).length ? `${store.journal.length} note${store.journal.length > 1 ? "s" : ""}` : "empty", size(store?.journal)],
@@ -296,7 +298,7 @@ window.CCPrivacy = (() => {
   function renderPanel(el, ctx) {
     if (!el) return;
     const p = prefs; const where = ctx.where();
-    const rows = inventory({ store: ctx.store(), chat: ctx.chat(), card: ctx.card(), work: ctx.work?.(), noticed: ctx.noticed?.(), look: ctx.look?.(), finds: ctx.finds?.() });
+    const rows = inventory({ store: ctx.store(), chat: ctx.chat(), card: ctx.card(), work: ctx.work?.(), noticed: ctx.noticed?.(), look: ctx.look?.(), finds: ctx.finds?.(), daily: ctx.daily?.(), inbox: ctx.inbox?.() });
     const kept = rows.filter((r) => r.bytes);
     const always = Object.keys(ctx.allowAlways || {}).filter((k) => ctx.allowAlways[k]);
     const place = p.privateMode ? "Private mode is on: nothing you do here is saved, only this setting."
@@ -310,6 +312,8 @@ window.CCPrivacy = (() => {
   <li><b>Set me up:</b> when you press Find my résumé, reads your profile on the job sites you've connected and your own files named résumé or CV, only in the places ticked. Mail is read only if you tick it. A folder on your computer is read only when you choose it: the files open on this page, and only the text of up to 8 that look like a résumé goes to Claude. What it finds goes to Claude, and is saved only when you press Build my history.</li>
   <li><b>Looking up a job:</b> a link or a title and company goes to web search and your connected job sites, never your history.</li>
   <li><b>Find jobs:</b> searches only the places you tick, when you press Find. Job sites (Indeed, Dice, ZipRecruiter) and web search get the job titles, places and employers it looks for, and the way of working and lowest pay you set, never your history. Email is read only if you tick it.</li>
+  <li><b>Daily search:</b> off until you turn it on under Find jobs. It then runs once a day in your own Claude while this page is closed, with your job titles, place, pay and the jobs to skip, never your history. It reads job sites and the web, and saves what it finds here, with your data. Turn it off there, or with Delete everything.</li>
+  <li><b>Replies in your email:</b> off until you turn it on under Today. Then, when you open this page and at most every four hours, it searches Gmail or Outlook for the employers you applied to. The messages that name them go to Claude. One sentence from each reply is saved with your data, not the message.</li>
   <li><b>Files:</b> the PDF and Word readers load from public code libraries (cdnjs, jsDelivr) when you use them. Those services see that a page was opened, not what you typed.</li></ul>
   ${kept.length ? `<table class="pvt"><thead><tr><th scope="col">What's kept</th><th scope="col">Now</th><th scope="col" class="num">Size</th></tr></thead><tbody>
   ${kept.map((r) => `<tr><td>${esc(r.what)}</td><td>${esc(r.detail)}</td><td class="num">${r.bytes ? esc(kb(r.bytes)) : "–"}</td></tr>`).join("")}
@@ -322,7 +326,7 @@ window.CCPrivacy = (() => {
   ${always.length ? `<p class="small">This visit you chose not to be asked again before: ${esc(always.join(", ").replace(/_/g, " "))}. <button class="link small" id="pvAsk">Ask me every time again</button></p>` : `<p class="small muted">Every save Claude makes to your history or jobs shows you exactly what will be written and waits for Allow.</p>`}
   <div class="acts"><button class="btn ghost small" id="pvExport">Download my data</button><button class="btn ghost small" id="pvImport">Import</button><button class="btn ghost small" id="pvWipe">Delete everything</button></div>
   <p class="small" id="pvNote" role="status"></p>
-  <p class="small muted">This is Career Compass ${esc(ctx.version || "")}. The original lives at <a href="${ORIGINAL}" target="_blank" rel="noopener noreferrer">${ORIGINAL.replace("https://", "")}</a>: check the address bar. Copies made with Make your own can be changed by whoever made them. Career Compass only ever asks to read mail, calendar, résumé files and job sites; a page that asks to send or delete isn't the original. Like any app here, its maker can publish new versions of its code.</p>
+  <p class="small muted">This is Career Compass ${esc(ctx.version || "")}. The original lives at <a href="${ORIGINAL}" target="_blank" rel="noopener noreferrer">${ORIGINAL.replace("https://", "")}</a>: check the address bar. Copies made with Make your own can be changed by whoever made them. Career Compass only ever asks to read mail, calendar, résumé files and job sites; plus scheduled tasks if you turn on the daily search; a page that asks to send mail or delete your files isn't the original. Like any app here, its maker can publish new versions of its code.</p>
 </section>`;
     el.querySelectorAll("[data-pv]").forEach((b) => b.onchange = async () => {
       const k = b.dataset.pv;
