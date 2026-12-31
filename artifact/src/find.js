@@ -39,7 +39,7 @@ function load(v) {
   S.passed = (Array.isArray(v.passed) ? v.passed : []).filter((x) => typeof x === "string").slice(-200);
   for (const j of Object.values(obj(v.jobs) ? v.jobs : {})) {
     if (!obj(j) || !/^[a-z0-9]+$/i.test(j.id || "") || !text(j.title) || !text(j.company)) continue;
-    S.jobs[j.id] = { ...Object.fromEntries(["id", "title", "company", "location", "mode", "pay", "posted", "link", "mail", "about", "why", "watch", "test", "guess", "seen", "foundAt", "ref"].map((k) => [k, text(j[k], 700)])), post: text(j.post, 14000), via: (Array.isArray(j.via) ? j.via : []).filter((x) => SOURCES[x]), full: !!j.full, proved: !!j.proved, copy: !!j.copy, by: Number(j.by) || 0, sure: !!j.sure, hit: !!j.hit, isNew: !!j.isNew,
+    S.jobs[j.id] = { ...Object.fromEntries(["id", "title", "company", "location", "mode", "pay", "posted", "link", "mail", "about", "why", "watch", "test", "guess", "seen", "foundAt", "ref"].map((k) => [k, text(j[k], 700)])), post: text(j.post, 14000), via: (Array.isArray(j.via) ? j.via : []).filter((x) => SOURCES[x]), full: !!j.full, proved: !!j.proved, copy: !!j.copy, redo: !!j.redo, by: Number(j.by) || 0, sure: !!j.sure, hit: !!j.hit, isNew: !!j.isNew,
       ...(Array.isArray(j.needs) ? { needs: j.needs.filter((n) => obj(n) && typeof n.need === "string").map((n) => ({ need: n.need, proof: (Array.isArray(n.proof) ? n.proof : []).filter((x) => typeof x === "string"), ...(n.must === true ? { must: true } : {}) })) } : {}), ...(obj(j.fit) ? { fit: j.fit } : {}), ...(A.cvOk(j.cv) ? { cv: j.cv } : {}) };
   }
   // The search these came from, so changing it after a reload still sets them aside.
@@ -303,13 +303,13 @@ End with only this JSON: {"title":"","company":"","location":"","pay":"","url":"
 }
 /** The full posting for one find. Dice gives one only for a job the person picked, so an unasked read skips it. */
 async function posting(id, picked) {
-  const j = S.jobs[id]; if (!j) return ""; if (j.post) return j.post;
+  const j = S.jobs[id]; if (!j) return ""; if (j.post && !j.redo) return j.post;
   for (const k of [...new Set([...(j.via || []), ...(isOn("indeed") ? ["indeed"] : [])])].filter((x) => SOURCES[x]?.detail && (picked || x !== "dice"))) {
-    try { const t = await fetchPosting(j, k); live(); if (t.length > 300 && S.jobs[id]) { put({ ...S.jobs[id], post: t.slice(0, 14000) }); return t; } } catch (e) { if (e?.code === "cancelled") throw e; }
+    try { const t = await fetchPosting(j, k); live(); if (t.length > 300 && S.jobs[id]) { put({ ...S.jobs[id], post: t.slice(0, 14000), redo: false }); return t; } } catch (e) { if (e?.code === "cancelled") throw e; }
   }
   // A likely match, or one they asked for, gets a second search before Claude gives up on it.
   for (const more of picked || C.worth(j) >= 0.6 ? [false, true] : [false]) {
-    try { const t = await findWeb(S.jobs[id] || j, more); live(); if (t && S.jobs[id]) { put({ ...S.jobs[id], post: t }); return t; } if (S.jobs[id]?.watch && !j.watch) return ""; } catch (e) { if (T.quiet(e)) throw e; }
+    try { const t = await findWeb(S.jobs[id] || j, more); live(); if (t && S.jobs[id]) { put({ ...S.jobs[id], post: t, redo: false }); return t; } if (S.jobs[id]?.watch && !j.watch) return ""; } catch (e) { if (T.quiet(e)) throw e; }
   }
   return "";
 }
@@ -336,11 +336,11 @@ ${wrap(pairs.map((x, k) => `${k + 1}. They ask for: ${x.n.need}\n   History: ${x
   changed(); return true;
 }
 async function deepen(ids) {
-  const open = ids.map((id) => S.jobs[id]).filter((j) => j && !j.full && !j.watch).sort(rank), top = open.filter((j) => C.worth(j) >= 0.6);
+  const open = ids.map((id) => S.jobs[id]).filter((j) => j && (!j.full || j.redo) && !j.watch).sort(rank), top = open.filter((j) => C.worth(j) >= 0.6);
   // A title alone can hide a good job. When its pay clears their lowest, it's worth opening.
   const best = [...top, ...open.filter((j) => !top.includes(j) && j.guess === "maybe" && C.sortPay(j.pay) && !C.below(j, S.want.minPay))].slice(0, 16); if (!best.length) return;
-  tell(`Finding the full posting for the best ${best.length === 1 ? "one" : best.length}`); await Promise.all(best.map((j) => posting(j.id))); live();
-  const got = best.map((j) => S.jobs[j.id]).filter((j) => j?.post); if (got.length) { tell(`Weighing ${got.length} again with the full posting`); await weigh(got); }
+  tell(`Finding the full posting for the best ${best.length === 1 ? "one" : best.length}`); const read = await Promise.all(best.map((j) => posting(j.id))); live();
+  const got = best.filter((_, i) => read[i]).map((j) => S.jobs[j.id]).filter((j) => j?.post); if (got.length) { tell(`Weighing ${got.length} again with the full posting`); await weigh(got); }
 }
 /** When a find is a sure hit, don't wait to be asked. It has to pass the same fit check as any job: strong, every must-have met. Two at most a look. */
 async function serve(ids) { try { return await serveThem(ids); } catch (e) { if (!garbled(e)) throw e; return 0; } }
@@ -363,7 +363,7 @@ const behind = (j) => !j.hit && !j.cv && (!j.needs || j.by !== RULES);
 const misfit = (j) => ({ ok: C.modeFits(j, S.want.modes) && !C.below(j, S.want.minPay) });
 const drop = (j) => { delete S.jobs[j.id]; log?.left.push({ t: `${j.title}, ${j.company}`, u: j.link || j.mail }); };
 /** Ready to be read afresh. What was said before stays on the card until the new answer arrives, so stopping halfway loses nothing. */
-function reopen(j) { if (!j.needs) return; const own = (j.via || []).some((v) => v === "indeed" || SOURCES[v].kind === "mail"); put({ ...j, by: 0, proved: false, full: false, ...(own ? {} : { post: "", copy: false }) }); }
+function reopen(j) { if (j.needs) put({ ...j, by: 0, redo: !(j.via || []).some((v) => v === "indeed" || SOURCES[v].kind === "mail") }); }
 const unread = () => { const n = all().filter(behind).length; return n ? ` ${n === 1 ? "One job wasn't" : `${n} jobs weren't`} weighed this time.` : ""; };
 /** One look, start to finish. With `only`, just the place that failed last time, keeping what the others said. */
 async function look(only) {
@@ -492,13 +492,13 @@ document.addEventListener("click", (e) => { const x = e.target.closest?.("[data-
 window.CCNeeds = needsHTML; // the job page shows a first look the same way
 function card(j) {
   const [t, cls] = tag(j), yes = (j.needs || []).filter((n) => n.proof.length).length, link = j.link || j.mail, id = esc(j.id), from = (j.via || []).map((v) => SOURCES[v].name).join(" and ");
-  return `<article class="find${j.hit ? " hit" : ""}" data-find="${id}"><div class="fhead"><h3 tabindex="-1">${esc(j.title)}</h3>${j.isNew && news() < all().length ? `<span class="ftag fnew">New</span>` : ""}<span class="ftag ${cls}">${t}</span></div>
+  return `<article class="find${j.hit ? " hit" : ""}" data-find="${id}"><div class="fhead"><h3 tabindex="-1">${esc(j.title)}</h3><div class="ftags">${j.isNew && news() < all().length ? `<span class="ftag fnew">New</span>` : ""}<span class="ftag ${cls}">${t}</span></div></div>
     <p class="fco">${where(j)}${esc([j.company, j.location, C.pay(j)].filter(Boolean).join(" · "))}</p>${C.payUnclear(j) ? `<p class="muted small">The listing doesn't say if that's base or total pay.</p>` : ""}
     ${j.why ? `<p>${esc(j.why)}</p>` : ""}${j.watch ? `<p><b>Check first:</b> ${esc(j.watch)}</p>` : ""}${C.missing(j) ? `<p><b>They require:</b> ${esc(C.missing(j))}. Your history doesn't show it.</p>` : ""}${j.test ? `<p><b>Part of applying:</b> ${esc(j.test)}</p>` : ""}
     ${j.hit ? `<div class="acts"><button class="btn${j.cv ? " go" : ""}" data-f="keep">${j.cv ? "Keep it and see your résumé" : "Keep this job"}</button><button class="btn ghost" data-f="pass">Pass</button>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${j.link ? "Open the posting" : "Open the email"}</a>` : ""}</div>` : ""}
     ${j.needs?.length ? `<details${j.hit ? " open" : ""}><summary>Your history shows ${yes} of ${j.needs.length} things they ask for${j.full ? "" : `<span class="muted">, from a short listing</span>`}</summary><ul class="fneeds">${needsHTML(j.needs)}</ul><p class="muted small">${j.full ? (j.copy ? "Read from what the web shows of the posting, so check the original." : "Read from the full posting.") + (!j.proved && !j.hit && C.band(j, S.want.minPay) === "promising" ? " Its proof hasn't had a second check yet." : "") : "Read from a short listing, so check the full posting."}</p></details>` : ""}
-    ${j.hit ? "" : `<div class="acts"><button class="btn${j.cv ? " go" : ""}" data-f="keep">${j.cv ? "Keep it and see your résumé" : "Keep this job"}</button><button class="btn ghost" data-f="pass">Pass</button>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${j.link ? "Open the posting" : "Open the email"}</a>` : ""}</div>`}
-    ${reading?.id === j.id ? `<p class="small" role="status">${reading.t ? esc(reading.t) : `<i class="spin" aria-hidden="true"></i> Reading the full posting. <button class="link" data-f="stop">Stop</button>`}</p>` : !j.full && !busy && !j.watch ? `<p class="small"><button class="link" data-f="full" aria-label="Have Claude read the full posting for ${esc(j.title)}">Have Claude read the full posting</button></p>` : ""}
+    ${j.hit ? "" : `<div class="acts"><button class="btn${j.cv ? " go" : ""}" data-f="keep">${j.cv ? "Keep it and see your résumé" : "Keep this job"}</button><button class="btn ghost" data-f="pass">Pass</button>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${j.link ? "Open the posting" : "Open the email"}</a>` : ""}${!j.full && !busy && !j.watch && reading?.id !== j.id ? `<button class="link" data-f="full" aria-label="Have Claude read the full posting for ${esc(j.title)}">Have Claude read the full posting</button>` : ""}</div>`}
+    ${reading?.id === j.id ? `<p class="small" role="status">${reading.t ? esc(reading.t) : `<i class="spin" aria-hidden="true"></i> Reading the full posting. <button class="link" data-f="stop">Stop</button>`}</p>` : ""}
     <p class="muted small">From ${esc(from || "your search")}${j.posted ? `, posted ${esc(day(j.posted))}` : ""}</p></article>`;
 }
 const SETUP = ["needs_reauth", "server_not_connected", "server_not_found", "selection_required"];
