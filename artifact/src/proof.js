@@ -33,7 +33,7 @@ function fromFit(f) { const v = T.readFit(f); return { fit: T.surefire(v) ? { ca
 function list() {
   if (sample()) return ALEX.jobs;
   const mine = A.apps().map((a) => { const w = A.work(a.id); return { id: a.id, title: a.role, company: a.company, place: "", stage: stageOf(a, w), source: "paste", kept: true, cv: w?.cv, needs: [], ...(w?.fit ? fromFit(w.fit) : {}) }; }).filter((j) => j.stage !== "closed");
-  const finds = F.all().map((j) => { const [label] = F.tag(j), b = C.band(j); return { id: j.id, title: j.title, company: j.company, place: j.location, stage: j.cv ? "ready" : "found", source: TUBE[j.via?.[0]] || "paste", cv: j.cv, needs: j.needs || [], why: j.why, watch: j.watch, link: j.link || j.mail, fit: j.hit ? { call: "surefire", label } : j.likely ? { call: "strong", label } : !j.needs ? null : b === "none" ? { call: "", label } : { call: { strong: "strong", stretch: "stretch" }[b] || "long shot", label }, find: true }; });
+  const finds = F.all().map((j) => { const [label] = F.tag(j), b = C.band(j, F.want.minPay); return { id: j.id, title: j.title, company: j.company, place: j.location, stage: j.cv ? "ready" : "found", source: TUBE[j.via?.[0]] || "paste", cv: j.cv, needs: j.needs || [], why: j.why, watch: j.watch, link: j.link || j.mail, fit: j.hit ? { call: "surefire", label } : !j.needs ? null : b === "none" ? { call: "", label } : { call: { strong: "strong", promising: "stretch", stretch: "stretch" }[b] || "long shot", label }, find: true }; });
   return [...finds, ...mine];
 }
 const byId = (id) => list().find((j) => j.id === id), kept = () => list().filter((j) => (j.cv || j.stage === "ready") && ["ready", "applied", "interview"].includes(j.stage)), open = () => list().filter((j) => ["found", "chosen"].includes(j.stage));

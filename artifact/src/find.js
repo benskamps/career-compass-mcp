@@ -19,7 +19,7 @@ const blank = () => ({ roles: "", love: "", where: "", country: "US", modes: [],
 const fresh = () => ({ keep: false, want: blank(), jobs: {}, passed: [] });
 let S = fresh(), resume = "", conn = null, web = false, busy = null, log = null, note = "", fresh1 = new Set(), formOpen = null, gen = 0, connBad = false, checking = null, moreOpen = false, logOpen = false, sitesOpen = null, asked = false, noClaude = false, noteResume = false, only = "", lastSig = "", schedule = false;
 const today = () => C.day(new Date()), newId = () => "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const rank = (a, b) => C.rankFor(S.want.modes)(a, b);
+const rank = (a, b) => C.rankFor(S.want.modes, S.want.minPay)(a, b);
 /** What makes two searches the same one. */
 const sigOf = (w) => JSON.stringify([w.roles, w.love, w.where, w.country, w.modes, w.minPay, w.avoid]);
 const all = () => Object.values(S.jobs).filter((j) => !j.kept).sort(rank);
@@ -39,7 +39,7 @@ function load(v) {
   S.passed = (Array.isArray(v.passed) ? v.passed : []).filter((x) => typeof x === "string").slice(-200);
   for (const j of Object.values(obj(v.jobs) ? v.jobs : {})) {
     if (!obj(j) || !/^[a-z0-9]+$/i.test(j.id || "") || !text(j.title) || !text(j.company)) continue;
-    S.jobs[j.id] = { ...Object.fromEntries(["id", "title", "company", "location", "mode", "pay", "posted", "link", "mail", "about", "why", "watch", "test", "guess", "seen", "foundAt", "ref"].map((k) => [k, text(j[k], 700)])), post: text(j.post, 14000), via: (Array.isArray(j.via) ? j.via : []).filter((x) => SOURCES[x]), full: !!j.full, sure: !!j.sure, hit: !!j.hit, likely: !!j.likely,
+    S.jobs[j.id] = { ...Object.fromEntries(["id", "title", "company", "location", "mode", "pay", "posted", "link", "mail", "about", "why", "watch", "test", "guess", "seen", "foundAt", "ref"].map((k) => [k, text(j[k], 700)])), post: text(j.post, 14000), via: (Array.isArray(j.via) ? j.via : []).filter((x) => SOURCES[x]), full: !!j.full, proved: !!j.proved, sure: !!j.sure, hit: !!j.hit,
       ...(Array.isArray(j.needs) ? { needs: j.needs.filter((n) => obj(n) && typeof n.need === "string").map((n) => ({ need: n.need, proof: (Array.isArray(n.proof) ? n.proof : []).filter((x) => typeof x === "string"), ...(n.must === true ? { must: true } : {}) })) } : {}), ...(obj(j.fit) ? { fit: j.fit } : {}), ...(A.cvOk(j.cv) ? { cv: j.cv } : {}) };
   }
   // The search these came from, so changing it after a reload still sets them aside.
@@ -129,9 +129,9 @@ ${w.love ? `<love>\n${w.love.slice(0, 600)}\n</love>\n` : ""}<resume>\n${L.join(
   w.plan = { key: key(), picked, other: Object.fromEntries(roles().map((r, i) => [r, [].concat(a?.other?.[i] || []).map((x) => C.str(x, 50)).filter(Boolean).slice(0, 2)])) };
   if (S.keep) A.persist();
 }
-async function callJobs(k, role, want = S.want) {
+async function callJobs(k, role, want = S.want, skip = 0) {
   const src = SOURCES[k], m = A.mcp(); let schema = null; try { schema = (await m.describeTool(src.server, src.tool)).inputSchema; } catch { /* described only once allowed */ }
-  const go = () => call(k, src.tool, C.jobInput(src.server, schema, want, role));
+  const go = () => call(k, src.tool, C.jobInput(src.server, schema, want, role, skip));
   try { return await go(); } catch (e) {
     if (e?.code !== "tool_error" || schema) throw e;
     try { schema = (await m.describeTool(src.server, src.tool)).inputSchema; } catch { throw e; }
@@ -145,13 +145,23 @@ async function fetchPosting(j, k) {
   if (k === "indeed") ref = C.READ.Indeed(await callJobs(k, `${j.title} ${j.company}`)).find((x) => C.key(x) === C.key(j))?.ref || ""; // Indeed's ids last for one search
   return ref ? C.details(src.server, await call(k, src.detail, { job_id: ref }, 60000), j) : "";
 }
+/** One search. ZipRecruiter answers a few jobs at a time, so it's asked for a second and third helping. */
+async function readJobs(k, ask, w) {
+  const src = SOURCES[k], jobs = [];
+  for (let page = 0; page < (k === "zip" ? 3 : 1); page++) {
+    live(); let got; try { got = C.openings(src.server, await callJobs(k, ask, w, jobs.length), new Date()); } catch (e) { if (!page || T.quiet(e)) throw e; break; }
+    if (got.odd && !page) throw { message: `${src.name} answered, but not with a list this page can read. It said: ${got.odd}` };
+    const more = got.jobs.filter((j) => !jobs.some((x) => C.key(x) === C.key(j))); jobs.push(...more); if (more.length < 4) break;
+  }
+  return jobs;
+}
 async function lookJobs(k) {
   const src = SOURCES[k], out = [], list = roles(); if (!list.length) throw { message: "Add at least one role to search for." };
   for (const role of list) {
     let jobs = [], asked = role;
     for (const ask of [role, ...(S.want.plan?.other?.[role] || [])]) {
       live(); asked = ask; jobs = []; const each = C.searches(S.want);
-      for (const w of each) { live(); say(k, `Searching for ${ask}${each.length > 1 && w.modes[0] === "remote" ? ", remote" : ""}`); for (const j of C.READ[src.server](await callJobs(k, ask, w), new Date())) if (!C.stale(j, today()) && !jobs.some((x) => C.key(x) === C.key(j))) jobs.push(j); }
+      for (const w of each) { live(); say(k, `Searching for ${ask}${each.length > 1 && w.modes[0] === "remote" ? ", remote" : ""}`); for (const j of await readJobs(k, ask, w)) if (!C.stale(j, today()) && !jobs.some((x) => C.key(x) === C.key(j))) jobs.push(j); }
       if (jobs.length) break;
     }
     if (k === "indeed") { // Read the closest few now, while this search's ids still work.
@@ -218,11 +228,11 @@ async function weigh(jobs) {
     const ans = await askJson(`Compare one person's history with job postings. ${UNTRUSTED}
 Return only JSON: {"jobs":[{"n":1,"needs":[{"need":"","lines":[],"must":false}],"guess":"","why":"","watch":"","sure":false,"mode":"","test":""}]}
 - needs: the posting's 3 to 8 most important requirements, each in under 12 plain words, only ones its text states. Always include each minimum it sets on years of experience, a degree, a license or a clearance, with its number, and mark those "must": true. Years count only in the kind of work it names. Never work out requirements from a title: with only a title, or a title and benefits, return an empty list.
-- lines: numbers of the history lines that directly show that requirement. Use an empty list when none does. Similar words aren't proof: be strict.
+- lines: numbers of the history lines that directly show that requirement. Use an empty list when none does. Similar words aren't proof: be strict. A named tool or product is shown only by a line that names it. For years of experience, give every job line that counts toward them, and an empty list when their dates don't add up to the number. If why says the history lacks something, its lines are empty.
 - guess: only when needs is empty, your impression from the title, employer and place alone: "good", "maybe" or "no". Otherwise empty.
 - why: one or two short sentences to the person, as "you", at most 40 words, the way a friend who knows their work would say it. Name the one thing in their history that makes this fit, or say plainly why it doesn't. When you saw only a title, say so. No flattery.
 - Relocation: a place the history or their wishes say they'd move to is fine. Name the move in why, never in watch, and don't let it lower the match.
-- watch: only something that would really rule them out or stop them applying: a passed deadline, a license or clearance they lack, a place they can't work and haven't said they'd move to, pay below what they want, something they said to skip. A gap or a doubt belongs in why. Usually empty.
+- watch: only something that would really rule them out or stop them applying: a passed deadline, a license or clearance they lack, a place they can't work and haven't said they'd move to, pay whose top is below what they want (a top equal to it is fine), something they said to skip. A gap or a doubt belongs in why. Usually empty.
 - sure: true only if this is a surefire hit: the kind of job you'd call a friend about tonight. Right level, right kind of work, what they said they want, and the history plainly shows nearly every requirement. Most jobs are false.
 - test: a test, assessment or work sample the posting says applicants must do, in under 12 words, with its length if stated. Otherwise empty.
 - mode: "remote", "hybrid" or "on-site" when the posting plainly says where the work is done. Remote with some required office days is hybrid. Otherwise empty.
@@ -230,8 +240,8 @@ Return only JSON: {"jobs":[{"n":1,"needs":[{"need":"","lines":[],"must":false}],
 What the person wants:\n${wantText()}
 Today is ${today()}.
 <resume>\n${C.numbered(L).slice(0, 60000)}\n</resume>
-${part.map((j, n) => `Posting ${n + 1}: ${wrap(`${j.title} at ${j.company}. ${j.location} ${j.pay}\n${(j.post || j.about || "").slice(0, 7000)}`)}`).join("\n")}`); live();
-    for (const a of Array.isArray(ans?.jobs) ? ans.jobs : []) { const j = part[Number(a?.n) - 1]; if (j && S.jobs[j.id]) put({ ...S.jobs[j.id], needs: C.cleanNeeds(a.needs, L), why: C.str(a.why, 400), guess: ["good", "maybe", "no"].includes(a.guess) ? a.guess : "", watch: C.str(a.watch, 260), ...((m) => (m && (m !== C.modeOf(j)) && (!C.modeOf(j) || j.post) ? { mode: m } : {}))(C.saidMode(a.mode, `${j.location} ${j.post || j.about || ""}`)), test: C.str(a.test, 120), sure: a.sure === true, full: !!S.jobs[j.id].post }); }
+${part.map((j, n) => `Posting ${n + 1}: ${wrap(`${j.title} at ${j.company}. ${j.location} ${C.modeOf(j) && `Listed as ${C.modeOf(j)}.`} ${j.pay}\n${(j.post || j.about || "").slice(0, 7000)}`)}`).join("\n")}`); live();
+    for (const a of Array.isArray(ans?.jobs) ? ans.jobs : []) { const j = part[Number(a?.n) - 1]; if (j && S.jobs[j.id]) put({ ...S.jobs[j.id], needs: C.cleanNeeds(a.needs, L), why: C.str(a.why, 400), guess: ["good", "maybe", "no"].includes(a.guess) ? a.guess : "", watch: C.str(a.watch, 260), ...((m) => (m && (m !== C.modeOf(j)) && (!C.modeOf(j) || j.post) ? { mode: m } : {}))(C.saidMode(a.mode, `${j.location} ${j.post || j.about || ""}`)), test: C.str(a.test, 120), sure: a.sure === true, proved: false, full: !!S.jobs[j.id].post }); }
     changed();
   }
 }
@@ -286,8 +296,24 @@ async function posting(id, picked) {
   return "";
 }
 /** Listings are short, and some are only a title. Read the whole posting for the few that look best, then weigh those again. */
-async function dig(ids) {
-  const best = ids.map((id) => S.jobs[id]).filter((j) => j && !j.full && !j.watch && C.worth(j) >= 0.6).sort(rank).slice(0, 5); if (!best.length) return;
+async function dig(ids) { await deepen(ids); await prove(); }
+/** A second, separate look at the jobs that would be called Strong: does each line really show what it was matched to? */
+async function prove() {
+  const list = all().filter((j) => j.full && !j.proved && !j.watch && !C.missing(j) && (C.score(j) ?? 0) >= 0.75).slice(0, 8); if (!list.length) return;
+  const pairs = list.flatMap((j) => j.needs.map((n, i) => ({ id: j.id, i, n })).filter((x) => x.n.proof.length)); tell("Checking the proof a second time");
+  const a = await askJson(`Someone matched lines of a person's history to what job postings ask for. Check each match as a skeptical hiring manager would. ${UNTRUSTED}
+Return only JSON: {"pairs":[{"n":1,"ok":true}]}, one for every pair.
+- ok: true only when the lines, as written, show that requirement. False when they show something merely related.
+- A named tool, product or field needs a line that names it or plainly is it. When a requirement lists choices joined by "or", one of them is enough.
+- For a number of years, the dates in the lines must add up to it, in that kind of work. Today is ${today()}.
+- Running a company isn't reporting to its executives, and managing engineers isn't engineering. Judge what the person did, not what it resembles.
+${wrap(pairs.map((x, k) => `${k + 1}. They ask for: ${x.n.need}\n   History: ${x.n.proof.join(" / ")}`).join("\n"))}`); live();
+  const said = new Map((Array.isArray(a?.pairs) ? a.pairs : []).map((x) => [Number(x?.n), x?.ok === true])); if (pairs.some((_, k) => !said.has(k + 1))) return; // an unfinished check proves nothing
+  for (const j of list) { const now = S.jobs[j.id]; if (now) put({ ...now, proved: true, needs: now.needs.map((n, i) => { const k = pairs.findIndex((x) => x.id === j.id && x.i === i); return k >= 0 && !said.get(k + 1) ? { ...n, proof: [] } : n; }) }); }
+  changed();
+}
+async function deepen(ids) {
+  const best = ids.map((id) => S.jobs[id]).filter((j) => j && !j.full && !j.watch && C.worth(j) >= 0.6).sort(rank).slice(0, 8); if (!best.length) return;
   tell(`Finding the full posting for the best ${best.length === 1 ? "one" : best.length}`); await Promise.all(best.map((j) => posting(j.id))); live();
   const got = best.map((j) => S.jobs[j.id]).filter((j) => j?.post); if (got.length) { tell(`Weighing ${got.length} again with the full posting`); await weigh(got); }
 }
@@ -296,7 +322,7 @@ async function serve(ids) {
   if (!S.want.auto) return 0; let n = 0;
   for (const { id } of ids.map((x) => S.jobs[x]).filter((j) => j && C.mayHit(j)).sort(rank).slice(0, 2)) {
     live(); let j = S.jobs[id];
-    if (!j.full) { tell(`${j.company} looks like a sure hit. Reading the whole posting`); if (!(await posting(id))) { if (S.jobs[id] && !S.jobs[id].watch) put({ ...S.jobs[id], likely: true }); continue; } await weigh([S.jobs[id]]); j = S.jobs[id]; if (!j || !C.mayHit(j)) continue; }
+    if (!j.full) { tell(`${j.company} looks like a sure hit. Reading the whole posting`); if (!(await posting(id))) continue; await weigh([S.jobs[id]]); j = S.jobs[id]; if (!j || !C.mayHit(j)) continue; }
     tell(`Checking ${j.company} against your whole history`); const signal = busy.signal, full = `${j.title} at ${j.company}\n${j.post}`;
     const fit = (await turn(() => T.runFit({ resume, posting: full, signal }))).r; live(); if (!S.jobs[id]) continue; put({ ...S.jobs[id], fit });
     if (!T.surefire(T.readFit(fit))) { changed(); continue; }
@@ -325,7 +351,7 @@ async function look(only) {
     const sig = sigOf(S.want), again = new Set(found.map(C.key)), aside = found.length && lastSig && sig !== lastSig ? all().filter((j) => !j.cv && (!again.has(C.key(j)) || !C.modeFits(j, S.want.modes))) : []; if (found.length) lastSig = sig;
     for (const j of aside) delete S.jobs[j.id];
     const { added, touched } = C.merge(S.jobs, found.filter((f) => !known.has(C.key(f)) && !aside.some((j) => C.key(j) === C.key(f))), today(), newId); touched.forEach(put); const had = new Set(found.map(C.key)).size - added.length - aside.filter((j) => again.has(C.key(j))).length;
-    const other = added.filter((j) => !C.modeFits(j, S.want.modes)), fits = added.filter((j) => !other.includes(j)); let keep = fits;
+    const other = added.filter((j) => !C.modeFits(j, S.want.modes)), low = added.filter((j) => !other.includes(j) && C.below(j, S.want.minPay)), fits = added.filter((j) => !other.includes(j) && !low.includes(j)); let keep = fits;
     if (fits.length) {
       tell(`Choosing the best of ${count(fits.length, "new opening")}`);
       const a = await askJson(`Choose the openings most worth this person's time: ones they could credibly get and would want. ${UNTRUSTED}\nReturn only JSON: {"keep":[numbers]}, best first, at most ${KEEP}. Leave out anything they said to skip, near-duplicates, and work this person clearly hasn't done and wouldn't want, even when the title shares a word. Keep a related title when the work is close, as Fulfillment Manager is to Operations Manager. A place the history says they'd move to is fine. Fewer than ${KEEP} is fine: a short good list beats a long one.\nWhat they want:\n${wantText()}${taste()}\n<resume>\n${lines().join("\n").slice(0, 9000)}\n</resume>\n${wrap(fits.slice(0, 150).map((j, i) => `${i + 1}. ${j.title} | ${j.company} | ${j.location} | ${C.modeOf(j) || "place of work not stated"} | ${j.pay} | posted ${j.posted || "unknown"} | ${j.about.slice(0, 140)}`).join("\n"))}`); live();
@@ -337,9 +363,9 @@ async function look(only) {
       // The full posting may say it's done somewhere they didn't pick.
       for (const { id } of keep) { const j = S.jobs[id]; if (j && !C.modeFits(j, S.want.modes)) { delete S.jobs[id]; other.push(j); log.left.push({ t: `${j.title}, ${j.company}`, u: j.link || j.mail }); } }
       keep = keep.filter((j) => !other.some((x) => x.id === j.id)); changed(); hits = await serve(keep.map((j) => j.id)); }
-    const cut = added.length - keep.length - other.length, away = other.length ? ` ${other.length === 1 ? "One wasn't" : `${other.length} weren't`} ${S.want.modes.join(" or ")}, so ${other.length === 1 ? "it was" : "they were"} left out.` : "", bad = Object.entries(log.rows).filter(([, r]) => r.state === "bad").map(([k]) => SOURCES[k].name);
+    const cut = added.length - keep.length - other.length - low.length, away = (low.length ? ` ${low.length === 1 ? "One pays" : `${low.length} pay`} less than your lowest, so ${low.length === 1 ? "it was" : "they were"} left out.` : "") + (other.length ? ` ${other.length === 1 ? "One wasn't" : `${other.length} weren't`} ${S.want.modes.join(" or ")}, so ${other.length === 1 ? "it was" : "they were"} left out.` : ""), bad = Object.entries(log.rows).filter(([, r]) => r.state === "bad").map(([k]) => SOURCES[k].name);
     tell(keep.length ? `${cut ? `Here ${keep.length === 1 ? "is the best one" : `are the best ${keep.length}`} of ${fits.length} new openings` : `${count(keep.length, "new job")} found`}.${away}${hits ? ` ${hits > 1 ? `${hits} were sure hits, so their résumés are` : "One was a sure hit, so its résumé is"} written.` : closest(keep)}`
-      : Object.values(log.rows).every((r) => r.state === "bad") ? "Nothing could be searched. Here's why:" : other.length ? `Nothing ${S.want.modes.join(" or ")} came up this time.${away}` : had ? `Nothing new. ${had === 1 ? "The one job found is one" : `All ${had} found are ones`} you've already seen or saved.` : bad.length ? `${bad.length} of ${Object.keys(log.rows).length} places didn't answer, so this isn't the full picture. Try again in a few minutes.` : "Nothing came up this time. Try another job title, or a wider place.");
+      : Object.values(log.rows).every((r) => r.state === "bad") ? "Nothing could be searched. Here's why:" : low.length && !other.length ? `Nothing at your pay came up this time.${away}` : other.length ? `Nothing ${S.want.modes.join(" or ")}${low.length ? " at your pay" : ""} came up this time.${away}` : had ? `Nothing new. ${had === 1 ? "The one job found is one" : `All ${had} found are ones`} you've already seen or saved.` : bad.length ? `${bad.length} of ${Object.keys(log.rows).length} places didn't answer, so this isn't the full picture. Try again in a few minutes.` : "Nothing came up this time. Try another job title, or a wider place.");
     const failed = keep.length || had ? bad : []; if (failed.length && failed.length < Object.keys(log.rows).length) tell(`${log.note} ${failed.join(" and ")} couldn't be searched.`);
   } catch (e) { if (mine === gen) tell(explain(e) + (all().some((j) => fresh1.has(j.id) && !j.needs) ? " Some jobs weren't weighed yet." : "")); }
   if (mine !== gen) return; // Delete everything ran meanwhile
@@ -380,9 +406,9 @@ function pass(id) {
 
 // ─── Drawing ────────────────────────────────────────────────────────────────
 function tag(j) {
-  if (j.hit) return ["Sure hit", "sure"]; if (j.likely) return ["Likely hit", "sure"];
-  if (!j.needs) return ["Not weighed yet", ""]; const b = C.band(j);
-  return b === "none" ? ["Only a title so far", ""] : b === "strong" ? ["Strong", "good"] : b === "stretch" ? ["A stretch", ""] : ["A long shot", ""];
+  if (j.hit) return ["Sure hit", "sure"]; const b = C.band(j, S.want.minPay);
+  if (b === "low") return ["Below your pay", ""]; if (!j.needs) return ["Not weighed yet", ""];
+  return b === "none" ? ["Only a title so far", ""] : b === "strong" ? ["Strong", "good"] : b === "promising" ? [j.full ? "Promising" : "Promising, from a short listing", ""] : b === "stretch" ? ["A stretch", ""] : ["A long shot", ""];
 }
 const day = (iso) => (iso ? A.fmtDate(iso) : "");
 const NAMED = { remote: "Remote", hybrid: "Hybrid", "on-site": "On-site" };
@@ -401,7 +427,7 @@ function card(j) {
     <p class="fco">${where(j)}${esc([j.company, j.location, C.pay(j)].filter(Boolean).join(" · "))}</p>${C.payUnclear(j) ? `<p class="muted small">The listing doesn't say if that's base or total pay.</p>` : ""}
     ${j.why ? `<p>${esc(j.why)}</p>` : ""}${j.watch ? `<p><b>Check first:</b> ${esc(j.watch)}</p>` : ""}${C.missing(j) ? `<p><b>They require:</b> ${esc(C.missing(j))}. Your history doesn't show it.</p>` : ""}${j.test ? `<p><b>Part of applying:</b> ${esc(j.test)}</p>` : ""}
     ${j.hit ? `<div class="acts"><button class="btn${j.cv ? " go" : ""}" data-f="keep">${j.cv ? "Keep it and see your résumé" : "Keep this job"}</button><button class="btn ghost" data-f="pass">Pass</button>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${j.link ? "Open the posting" : "Open the email"}</a>` : ""}</div>` : ""}
-    ${j.needs?.length ? `<details${j.hit ? " open" : ""}><summary>Your history shows ${yes} of ${j.needs.length} things they ask for${j.full ? "" : `<span class="muted">, from a short listing</span>`}</summary><ul class="fneeds">${j.needs.map((n) => `<li><b${n.proof.length ? "" : ` class="gapt"`}>${esc(n.need)}</b><span>${n.proof.length ? esc(n.proof[0]) : n.must ? "Required, and not in your history" : "Not in your history"}</span></li>`).join("")}</ul><p class="muted small">${j.full ? "Read from the full posting." : "Read from a short listing, so check the full posting."}</p></details>` : ""}
+    ${j.needs?.length ? `<details${j.hit ? " open" : ""}><summary>Your history shows ${yes} of ${j.needs.length} things they ask for${j.full ? "" : `<span class="muted">, from a short listing</span>`}</summary><ul class="fneeds">${j.needs.map((n) => `<li><b${n.proof.length ? "" : ` class="gapt"`}>${esc(n.need)}</b><span>${n.proof.length ? esc(/\byears?\b/i.test(n.need) ? n.proof.slice(0, 4).join("; ") : n.proof[0]) : n.must ? "Required, and not in your history" : "Not in your history"}</span></li>`).join("")}</ul><p class="muted small">${j.full ? "Read from the full posting." : "Read from a short listing, so check the full posting."}</p></details>` : ""}
     ${j.hit ? "" : `<div class="acts"><button class="btn${j.cv ? " go" : ""}" data-f="keep">${j.cv ? "Keep it and see your résumé" : "Keep this job"}</button><button class="btn ghost" data-f="pass">Pass</button>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${j.link ? "Open the posting" : "Open the email"}</a>` : ""}</div>`}
     <p class="muted small">From ${esc(from || "your search")}${j.posted ? `, posted ${esc(day(j.posted))}` : ""}</p></article>`;
 }
