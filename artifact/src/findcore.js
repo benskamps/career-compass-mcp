@@ -195,7 +195,7 @@
   /** What to show for pay: the posting's own words, and never a guess at what the number covers. */
   /** "165000 - 200000" as a person would write it. The numbers stay as sent. */
   const payText = (p) => (/^[\d.,\s$–-]+$/.test(p) && /\d{5}/.test(p) ? p.replace(/\$?\s?(\d{4,})(?:\.\d+)?/g, (_, n) => money(Number(n))).replace(/\s*[–-]\s*/, " to ").trim() : p);
-  const pay = (j) => payText(j.pay || "") || "Pay not stated";
+  const pay = (j) => payText(j.pay || "") || "No pay found yet";
   const payUnclear = (j) => /\d/.test(j.pay || "") && !/base|total|salary|ote|hour|\bhr\b|equity|bonus|commission|not stated/i.test(j.pay);
   const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number), t = new Date(y, m - 1, d + n); return day(t); };
   const day = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;

@@ -5,7 +5,7 @@ let bad = 0; const test = (n, f) => { try { f(); console.log("PASS", n); } catch
 const need = (yes) => ({ need: "x", proof: yes ? ["line"] : [] }), job = (o) => ({ title: "Harbor Planner", company: "Juniper Quay", pay: "", needs: [need(1), need(1), need(1), need(1)], ...o });
 test("reads the top of a yearly pay range, however it is written", () => {
   for (const [p, n] of [["$90K to $110K plus equity", 110000], ["USD 84,000.00 - 96,900.00 per year", 96900], ["65000 - 70000", 70000], ["$84,000", 84000]]) assert.equal(C.topPay(p), n, p);
-  for (const p of ["", "$80 to $95 an hour", "From $90,000", "$100K+", "$80,000 to $90,000, an estimate", "Pay not stated", "401k match"]) assert.equal(C.topPay(p), 0, p);
+  for (const p of ["", "$80 to $95 an hour", "From $90,000", "$100K+", "$80,000 to $90,000, an estimate", "No pay found yet", "401k match"]) assert.equal(C.topPay(p), 0, p);
 });
 test("pay below the lowest is never a match, and a top equal to it is fine", () => {
   assert.equal(C.band(job({ full: true, proved: true, pay: "$80K to $90K" }), 100000), "low"); assert.equal(C.band(job({ full: true, proved: true, pay: "$80K to $100K" }), 100000), "strong"); assert.equal(C.band(job({ full: true, proved: true, pay: "$80K" }), ""), "strong");
